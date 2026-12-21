@@ -1,0 +1,54 @@
+name: Bug report / Fehlerbericht
+description: Something does not work as described. / Etwas funktioniert nicht wie beschrieben.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please remove tokens, keys, passwords, addresses and anything else private from logs before you paste them. Security problems: not here, see SECURITY.md.
+        Bitte Tokens, Schlüssel, Passwörter, Adressen und alles andere Private aus Protokollen entfernen, bevor du sie einfügst. Sicherheitsprobleme: nicht hier, siehe SECURITY.md.
+  - type: input
+    id: techo5
+    attributes:
+      label: TECHO5 version / TECHO5-Version
+      description: "`install.py status` (line techo5), or the settings page. / `install.py status` (Zeile techo5) oder die Einstellungsseite."
+      placeholder: v1.6.84
+    validations:
+      required: true
+  - type: input
+    id: reloaded
+    attributes:
+      label: techo5-openhab (reloaded) version / Version
+      description: "`install.py status` (line version). / `install.py status` (Zeile version)."
+      placeholder: v1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device / Gerät
+      options:
+        - Echo Show 5, 2nd gen / 2. Generation (cronos)
+        - Other / Anderes
+    validations:
+      required: true
+  - type: input
+    id: openhab
+    attributes:
+      label: openHAB version (and Music Assistant, if involved) / openHAB-Version (und Music Assistant, falls beteiligt)
+      placeholder: openHAB 5.2.0
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect? / Was ist passiert, und was hast du erwartet?
+      description: Steps to reproduce, the sentence you said, what the screen showed. / Schritte zum Nachstellen, der gesagte Satz, was der Bildschirm zeigte.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log excerpt / Protokollausschnitt
+      description: "Output of `python3 tools/install.py logs --boot ...` and the matching part of `python3 tools/install.py logs ...`. / Ausgabe von `install.py logs --boot` und der passende Teil von `install.py logs`."
+      render: text
+    validations:
+      required: true

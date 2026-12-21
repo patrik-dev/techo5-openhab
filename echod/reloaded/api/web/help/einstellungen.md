@@ -1,0 +1,178 @@
+# Einstellungen
+
+Diese Seite läuft auf dem Echo Show selbst. Sie braucht kein Internet und lädt nichts von fremden Servern.
+Das **?** neben einem Abschnitt öffnet die passende Erklärung von hier.
+Am PC führt die Leiste links zu den Abschnitten, am Handy das Menü **Bereiche** oben.
+
+## Anmelden
+
+1. Am Show oben in der Seitenleiste das **Zahnrad** antippen.
+2. Unter „Webseite“ stehen die Adresse dieser Seite und ein QR-Code (für das Handy).
+3. Daneben steht „Code 123 456 · noch 4 min“. Diesen Code hier eingeben und **Anmelden** drücken.
+
+Ein Code gilt **5 Minuten** und **nur einmal**. Nach fünf falschen Versuchen verfällt er; ein neues Öffnen des
+Zahnrads zeigt einen neuen. Die Anmeldung bleibt **7 Tage** bestehen, auch wenn der Show neu startet.
+**Abmelden** beendet sie sofort.
+
+Geht der Touchscreen nicht, meldest du dich mit dem **API-Token** an („Mit API-Token anmelden“).
+
+## Erste Einrichtung
+
+Ein neuer Show startet ohne Zugänge: Er läuft, zeigt das Bedienfeld und diese Seite, fragt aber weder openHAB
+noch Gemini. Wer ihn anspricht, liest auf dem Bildschirm „Ich bin noch nicht eingerichtet. Öffne die
+Einstellungsseite.“ (sprechen kann er erst mit Gemini). Oben auf dieser Seite steht dann „Dieser Show ist noch
+nicht eingerichtet“.
+
+1. Anmelden wie oben beschrieben (der Code steht am Show unter dem Zahnrad).
+2. **Zugänge** öffnen: openHAB-Adresse und Token eintragen, dazu den Gemini-Schlüssel.
+3. **Speichern.** Der Show startet neu und verbindet sich.
+
+Beides geht auch einzeln: ohne Gemini schaltet das Bedienfeld schon openHAB, ohne openHAB antwortet die
+Stimme schon auf Fragen. Ein API-Token für openHAB (Ansagen, Kamera) ist erst danach nötig.
+
+## Speichern und Neustart
+
+Unten steht immer die Leiste mit **Speichern**. Sie zeigt auch, ob noch Änderungen offen sind.
+
+Sofort, ohne Neustart, wirken:
+
+- **Nacht** (alle Felder außer „Türgong in der Ruhezeit“),
+- **Helligkeit** und **Ruhe-Helligkeit**,
+- die **Startlautstärke** der Musik.
+
+Alles andere braucht einen **Neustart**. Die Seite zeigt dann „Wird übernommen – der Show startet neu (ca.
+15 s), Musik stoppt.“ und lädt von selbst neu, sobald der Show wieder da ist.
+
+## Kacheln
+
+Hier legst du fest, welche Geräte auf dem Bedienfeld stehen.
+
+- **Hinzufügen:** Im Suchfeld einen Teil des Namens eingeben (etwa „Küche“) und bei einem Treffer
+  **+ Kachel** drücken. Erreicht die Seite openHAB nicht, trägst du den Item-Namen von Hand ein.
+- **Reihenfolge:** am Griff ☰ ziehen (am PC) oder ↑ und ↓ antippen (am Handy). ✕ entfernt die Kachel.
+- **Name:** Leer lassen zeigt die Bezeichnung aus openHAB. Ist sie zu lang, trägst du hier einen kürzeren
+  Namen ein; er steht auf dem Bedienfeld auf bis zu zwei Zeilen und gilt nur dort.
+- **Art:** „automatisch“ wählt der Show nach dem openHAB-Typ. Sonst Schalter, Dimmer, Rollladen, Zahl,
+  Sollwert, Kontakt, Text oder Szene.
+- **Symbol:** „automatisch“ oder eines aus der Liste.
+- **Raster:** Spalten (3 bis 5) und Zeilen (2 oder 3) pro Seite; 4 × 3 passt für die meisten Namen gut.
+
+Höchstens 40 Kacheln sind möglich; was nicht auf eine Seite passt, kommt auf die nächste.
+
+## Strom-Anzeigen
+
+Bis zu drei kleine Anzeigen links im Bedienfeld, zum Beispiel Solar, Hausverbrauch und Netz. Das Item muss
+eine Leistung in W oder kW liefern. Name und Symbol sind frei wählbar.
+
+## Wetter
+
+Zwei Wege, die du auch mischen kannst:
+
+- **Breite und Länge** deines Orts: Das Wetter kommt dann alle 15 Minuten aus dem Internet. Beide Felder
+  gehören zusammen; Komma oder Punkt sind beide erlaubt.
+- **Eigene Items** für Temperatur, Höchst- und Tiefstwert, etwa von einer Wetterstation in openHAB. Sie haben
+  Vorrang vor dem Wert aus dem Internet.
+
+## Musik
+
+- **Radio-Favoriten:** Name und Adresse des Streams (mit http oder https am Anfang). Diese Sender spielt der
+  Show zuerst, wenn du ihren Namen sagst. Mehr unter [Radio](musik.md#radio).
+- **Startlautstärke** (0 bis 10): so laut beginnt die Musik.
+- **Absenkung bei Ansagen und Sprache:** um so viel wird die Musik leiser, während der Show spricht, eine
+  Ansage macht oder ein Timer klingelt.
+
+## Music Assistant
+
+Über Music Assistant spielt der Show Lieder per Sprache. Mehr unter [Music Assistant](musik.md#music-assistant).
+
+- **Adresse:** so, wie Music Assistant im Browser aufgeht, mit http am Anfang und dem Port (meist 8095). Nur
+  Adressen im eigenen Netz sind erlaubt.
+- **Token:** wird nie angezeigt. „gesetzt ✓“ heißt, dass einer gespeichert ist; ein leeres Feld behält ihn. Ändert
+  sich die Adresse, musst du den Token neu eingeben, denn der gespeicherte geht nicht an einen anderen Server.
+- **Erweitert, Player-Kennung:** nur nötig, wenn Music Assistant den Show unter einem anderen Namen führt.
+- **Verbindung testen:** prüft mit dem, was im Formular steht, ob Music Assistant antwortet, der Token passt
+  und der Show dort als Lautsprecher bekannt ist. Der Test speichert nichts.
+
+Eine Änderung braucht einen Neustart des Show.
+
+## AirPlay
+
+Mit AirPlay spielen iPhone, Mac und Music Assistant Musik auf dem Show. Mehr unter [AirPlay](musik.md#airplay).
+
+- **AirPlay einschalten:** Wer im WLAN ist, darf dann ohne Passwort auf den Show spielen, auch Gäste.
+- **Name:** so erscheint der Show auf dem iPhone und in Music Assistant (höchstens 40 Zeichen).
+- **Modus:** „AirPlay 2“ ist empfohlen. „Klassisches AirPlay“ ist nur wählbar, wenn der Show es eingerichtet hat.
+- Darunter steht, ob AirPlay gerade läuft.
+
+Eine Änderung braucht einen Neustart des Show.
+
+## Nacht
+
+- **Nachtmodus** an oder aus, **von** und **bis**.
+- **Bildschirm in der Nacht:** dunkle Uhr, gedimmtes Bedienfeld oder aus.
+- **Nacht-Helligkeit:** wie hell die dunkle Uhr oder das gedimmte Bedienfeld leuchtet.
+- **Sprachsteuerung nachts:** Ist sie aus, hört „Alexa“ nachts nicht (so weckt eine Fehlauslösung niemanden).
+- **Türgong in der Ruhezeit:** Klingelt es nachts, ertönt der Gong trotzdem. Ansagen erscheinen nachts immer
+  nur als Banner.
+
+Wie sich der Show nachts verhält, steht unter [Nacht](bedienung.md#nacht).
+
+## Anzeige und Ansagen
+
+- **Helligkeit:** 30 Sekunden nach einer Berührung und bei Banner, Antwort oder Kamera.
+- **Ruhe-Helligkeit:** so hell bleibt der Schirm danach.
+- **Ansage-Lautstärke** (0 bis 10) für Ansagen aus openHAB.
+- **Banner-Dauer:** wie lange ein Banner stehen bleibt, in Sekunden.
+- **Feste Ansagesätze:** Diese Sätze legt der Show vorab als Ton ab, damit sie auch ohne Internet sofort
+  klingen, etwa „Es hat an der Haustür geklingelt.“
+
+## Sprache
+
+- **Weckwort:** das Wort, auf das der Show hört.
+- **Empfindlichkeit:** „Normal“ passt meistens. Empfindlicher hört auch leise Rufe, reagiert aber öfter
+  versehentlich; strenger reagiert nur auf deutlich Gesprochenes.
+- **Freigaben für die Sprachsteuerung:** Leer heißt: alles, was openHAB freigibt. Wählst du hier Items aus,
+  darf die Stimme nur noch diese schalten. Das Bedienfeld hält sich an dieselben Freigaben (Schloss auf der
+  Kachel).
+
+## Zugänge
+
+Gespeicherte Schlüssel, Token und Passwörter zeigt die Seite **nie** an; bei einem gespeicherten Wert steht
+nur „gesetzt ✓“.
+
+- Ein **leeres Feld** behält den gespeicherten Wert. Wer etwas einträgt, ersetzt ihn.
+- **openHAB:** Adresse so, wie openHAB im Browser aufgeht (mit http oder https am Anfang, meist mit Port
+  8080), und der Token. Zeigt die Adresse auf einen **anderen Server**, musst du den Token neu eingeben. So
+  landet er nie bei einem fremden Server.
+- **Gemini:** der API-Schlüssel für das Sprachmodell.
+- **Kameras:** Name, Adresse (nur Rechnername oder IP), Benutzer, Passwort, Bild (Haupt- oder Unterstream)
+  und Anzeigedauer. Ändert sich die Adresse, musst du das Passwort neu eingeben.
+- **Auslöse-Item** (je Kamera, optional): ein Schalter (Switch) aus openHAB, über die Suche nach Name oder
+  Bezeichnung gewählt, oder keins. Schaltet das Item auf AN, zeigt der Show das Bild dieser Kamera. Beim
+  Speichern prüft die Seite, ob es das Item gibt und ob es ein Schalter ist; ist openHAB gerade nicht
+  erreichbar, wird es ungeprüft gespeichert. Jedes Item kann nur eine Kamera auslösen.
+- **API-Token:** Damit meldet sich openHAB beim Show (Ansagen, Kamera). **API-Token neu erzeugen** zeigt den
+  neuen Token **genau einmal**. Kopieren und in openHAB eintragen. Danach gilt der alte nicht mehr, andere
+  angemeldete Browser werden abgemeldet, und der Show startet neu.
+
+## Wenn beim Speichern etwas nicht stimmt
+
+- **Feld rot:** Der Wert ist ungültig, etwa eine Breite über 90. Die Erklärung steht unter dem Feld, der
+  Abschnitt klappt von selbst auf. Gespeichert wurde **nichts**.
+- **„Die Einstellungen wurden inzwischen geändert …“:** Jemand hat in der Zwischenzeit am Zahnrad oder in einem
+  anderen Fenster gespeichert. Die Seite überschreibt das nicht. **Neu laden** holt den aktuellen Stand;
+  deine Eingaben trägst du danach noch einmal ein.
+- **„Die Anmeldung ist abgelaufen“:** Neuen Code am Zahnrad holen und anmelden. Deine Eingaben bleiben
+  erhalten; danach noch einmal **Speichern**.
+- **„Zuletzt hat TECHO5 übernommen“:** Was das heißt, steht unter
+  [Wenn TECHO5 übernimmt](betrieb.md#wenn-techo5-uebernimmt).
+  Mit **Gelesen** blendest du den Hinweis aus; er verschwindet auch, wenn reloaded neu eingerichtet wird.
+
+## Sicherheit
+
+- Die Seite läuft ohne Verschlüsselung im Heimnetz. Wer im Heimnetz mitlesen kann, könnte deine Anmeldung
+  mitlesen. Nutze die Seite nur im eigenen Netz und melde dich danach ab.
+- Sie lässt sich nur über die Adresse oder den Namen des Geräts öffnen; andere Webseiten können darüber
+  nichts ändern.
+- Wer absichtlich falsche Codes probiert, kann die Anmeldung für kurze Zeit sperren, aber nicht einbrechen.
+  Einige Minuten warten und neu versuchen.

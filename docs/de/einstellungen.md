@@ -1,0 +1,171 @@
+[English](../en/settings.md) · **Deutsch**
+
+# Einstellungen im Browser
+
+Der Echo Show hat eine eigene Einstellungsseite. Sie läuft auf dem Gerät selbst, braucht kein
+Internet und lädt nichts von fremden Servern. Sie funktioniert am Rechner und am Handy. Die Seite ist
+deutsch.
+
+## Seite öffnen
+
+1. Am Echo Show im Bedienfeld oben das **Zahnrad** antippen.
+2. Unter „Webseite“ stehen die Adresse (zum Beispiel `http://192.0.2.10:8181/`) und ein QR-Code.
+   Die Adresse im Browser eingeben oder den QR-Code mit dem Handy scannen.
+3. Daneben steht „Code 123 456 · noch 4 min“. Diesen Code auf der Seite eingeben und „Anmelden“.
+   Ein Code gilt **5 Minuten** und **nur einmal**. Nach fünf falschen Versuchen verfällt er. Wenn
+   du das Zahnrad erneut öffnest, erscheint ein neuer Code.
+
+Die Anmeldung bleibt 7 Tage bestehen, auch wenn der Show neu startet. „Abmelden“ oben rechts beendet
+sie sofort. Alternativ kannst du dich mit dem API-Token anmelden („Mit API-Token anmelden“).
+
+Die Seite lässt sich nur im eigenen Netz öffnen, und zwar über die IP-Adresse oder den Namen des Geräts.
+Andere Webseiten können darüber nichts ändern.
+
+## Erste Einrichtung
+
+Ein frisch installierter Show ohne Zugänge läuft schon: Er zeigt das Bedienfeld und diese Seite, fragt
+aber weder openHAB noch Gemini. Wer ihn anspricht, liest auf dem Bildschirm „Ich bin noch nicht
+eingerichtet. Öffne die Einstellungsseite.“ Oben auf der Seite steht „Dieser Show ist noch nicht
+eingerichtet“.
+
+1. Anmelden wie oben beschrieben.
+2. **Zugänge** öffnen: openHAB-Adresse (etwa `http://openhab.local:8080`) und openHAB-API-Token eintragen,
+   dazu den Gemini-Schlüssel.
+3. **Speichern.** Der Show startet neu und verbindet sich.
+
+Beides geht auch einzeln: ohne Gemini schaltet das Bedienfeld schon openHAB, ohne openHAB antwortet die
+Stimme schon auf Fragen. Den API-Token des Show (für Ansagen und Kamera aus openHAB) erzeugst du danach
+unter **Zugänge**.
+
+## Was es auf der Seite gibt
+
+Am Rechner steht links eine Leiste mit den Abschnitten und „Hilfe“; ein Klick öffnet den Abschnitt und
+springt hin. Ab etwa 1000 Punkten Breite nutzt die Seite die Breite: Kacheln, Sender, Strom-Anzeigen und
+Kameras stehen nebeneinander, kurze Felder in zwei Spalten. Am Handy (bis 700 Punkte) bleibt alles in einer
+Spalte, und die Abschnitte stehen oben unter „Bereiche“.
+
+| Karte | Inhalt |
+|---|---|
+| **Kacheln** | Ein Item suchen und hinzufügen, für jede Kachel Name, Symbol und Art wählen. Die Reihenfolge änderst du, indem du eine Kachel am Griff ☰ ziehst oder ↑ und ↓ antippst (am Handy). Dazu das Raster: Spalten (3–5), Zeilen (2–3). Ist ein Name aus openHAB zu lang für die Kachel, trag hier einen kürzeren ein; er gilt nur auf dem Bedienfeld. |
+| **Strom-Anzeigen** | bis zu drei Strom-Items mit Name und Symbol |
+| **Wetter** | Breite/Länge (Open-Meteo) oder eigene Items |
+| **Musik** | Radio-Favoriten (Name und Stream-Adresse), Startlautstärke, Absenkung bei Ansagen (Spotify und AirPlay: Karten Music Assistant und AirPlay) |
+| **Nacht** | Nachtmodus an/aus, von/bis, Bildschirm (dunkle Uhr, gedimmt, aus), Nacht-Helligkeit, Sprachsteuerung nachts, Türgong in der Ruhezeit |
+| **Anzeige & Ansagen** | Helligkeit, Ruhe-Helligkeit, Ansage-Lautstärke, Banner-Dauer, feste Ansagesätze |
+| **Sprache** | Weckwort, Empfindlichkeit, Freigaben: welche Items die Sprache schalten darf (leer = alle, die openHAB freigibt) |
+| **Music Assistant** | Serveradresse (zum Beispiel `http://192.0.2.20:8095`), Token (nur schreibbar), unter „Erweitert“ die Player-Kennung, und der Knopf **Verbindung testen** |
+| **AirPlay** | AirPlay ein/aus, Name, Modus (AirPlay 2 empfohlen oder klassisch) und eine Zeile mit dem Zustand |
+| **Zugänge** | openHAB-Adresse und -Token, Gemini-Schlüssel, Kameras (je Kamera optional ein Auslöse-Item), neuer API-Token |
+
+**Music Assistant:** Trag die Adresse so ein, wie Music Assistant im Browser aufgeht (mit `http` und Port,
+nur im eigenen Netz), und den langlebigen Token aus MA (Einrichtung: [Music Assistant](music-assistant.md)).
+**Verbindung testen** fragt MA mit den Werten auf der Seite (leere Felder = die gespeicherten) und antwortet
+in einem Satz: erreichbar und welche Version, Token abgelehnt, nicht erreichbar, und ob MA den Show als
+Lautsprecher kennt. Der Test speichert nichts. Die Player-Kennung brauchst du nur, wenn MA den Show unter
+einem anderen Namen führt. Ohne Adresse und Token geht nur die Sprachsuche nach Liedern nicht; Radio und
+AirPlay laufen weiter.
+
+**AirPlay:** Wer im WLAN ist, darf ohne Passwort auf dem Show abspielen (auch Gäste). AirPlay 2 öffnet dafür
+eine Tür in der Firewall des Geräts, solange es läuft; „klassisch“ lässt sich nur wählen, wenn das Programm
+dafür auf dem Show vorhanden ist. Der Zustand steht auf der Karte („läuft als AirPlay 2“, „läuft klassisch“
+oder ein Fehler). Der Name erscheint auf dem iPhone und in MA (höchstens 40 Zeichen). Änderungen an beiden
+Karten starten den Show neu.
+
+**Kameras** (unter Zugänge): Name, Adresse, Benutzer und Passwort einer Dahua-Türstation, Stream (main oder
+sub) und Anzeigedauer; Einrichtung unter [Kamera](kamera.md). **Auslöse-Item einer Kamera** (optional): ein
+Schalter (Switch) aus openHAB, über die Suche nach Name oder Bezeichnung gewählt (die Liste zeigt nur
+Switch-Items), oder „keins“. Schaltet das Item auf AN, zeigt der Show das Bild dieser Kamera – so, als hätte
+openHAB `POST /api/camera` gerufen, aber ohne Regel in openHAB. Der Show schaltet das Item nie selbst. Beim
+Speichern prüft die Seite das Item („Das Item gibt es nicht“, „Nur Schalter (Switch) sind erlaubt“); ist
+openHAB gerade nicht erreichbar, wird es ungeprüft gespeichert. Einzelheiten:
+[HTTP-Schnittstelle](api.md#alternative-auslöse-item-ohne-regel-in-openhab).
+
+Unten steht immer die Leiste mit **Speichern**. Sie zeigt auch, ob noch Änderungen offen sind.
+
+**Hilfe:** Der Knopf „Hilfe“ oben (auch vor der Anmeldung) zeigt die Anleitung für den Alltag: Bedienung,
+Einstellungen, Musik, Betrieb und Notweg. Das **?** neben jedem Abschnitt öffnet die passende Stelle direkt
+dort. Die Texte liegen als Markdown in `echod/reloaded/api/web/help/` und werden mit dem Programm
+ausgeliefert (`GET /help/<seite>.md`, ohne Anmeldung); die Seite zeichnet sie selbst, ohne HTML aus den
+Texten zu übernehmen.
+
+### Schlüssel und Passwörter
+
+Gespeicherte Schlüssel, Token und Passwörter zeigt die Seite **nie** an. Bei einem gespeicherten
+Wert steht nur „gesetzt ✓“.
+
+- Wenn du das Feld leer lässt, bleibt der gespeicherte Wert erhalten.
+- Wenn du etwas einträgst, ersetzt das den gespeicherten Wert.
+- Zeigt die **openHAB-Adresse** auf einen anderen Server, musst du den openHAB-Token neu eingeben.
+  Das gilt ebenso für das Passwort einer Kamera, deren **Adresse** sich ändert, und für den
+  **Music-Assistant-Token**, wenn du die Adresse von Music Assistant änderst (ohne neuen Token wird der alte
+  gelöscht, nie an den neuen Server geschickt). So landet ein Token nie bei einem fremden Server. Die Seite
+  weist an der Stelle darauf hin.
+
+**API-Token neu erzeugen**: Der neue Token erscheint **genau einmal**. Kopiere ihn mit
+„Kopieren“ und trag ihn in openHAB ein. Bei manchen Browsern klappt das Kopieren über eine
+einfache http-Adresse nicht. Dann ist der Token markiert, und du kopierst ihn von Hand. Nach dem
+neuen Token gilt Folgendes:
+- Der alte Token gilt nicht mehr.
+- Andere angemeldete Browser werden abgemeldet.
+- Der Show startet neu.
+
+## Was sofort wirkt und was einen Neustart braucht
+
+Diese Einstellungen wirken **sofort**, ohne Neustart:
+- Nacht (alle Felder außer „Türgong in der Ruhezeit“)
+- Helligkeit und Ruhe-Helligkeit
+- Startlautstärke der Musik
+
+Alle anderen Änderungen (Kacheln, Radio, Ansagen, Sprache, Zugänge, Kameras, Music Assistant, AirPlay)
+brauchen einen **Neustart**. Die Seite zeigt dann:
+
+> Wird übernommen – der Show startet neu (ca. 15 s), Musik stoppt.
+
+Danach lädt die Seite von selbst neu, sobald der Show wieder da ist. Kommt er nach 90 Sekunden nicht
+zurück, steht das auf der Seite. Startet reloaded mehrmals hintereinander nicht, übernimmt TECHO5.
+Oben auf der Seite steht dann „Zuletzt hat TECHO5 übernommen“ mit dem Grund (siehe [Betrieb](betrieb.md)).
+
+## Wenn beim Speichern etwas nicht stimmt
+
+- **Feld rot**: Der Wert ist ungültig, zum Beispiel eine Breite über 90. Die Erklärung steht unter
+  dem Feld, und die Karte klappt von selbst auf. Gespeichert wurde **nichts**, die Datei auf dem
+  Gerät bleibt unverändert.
+- **„Die Einstellungen wurden inzwischen geändert …“**: Jemand hat in der Zwischenzeit am Gerät
+  (Zahnrad) oder in einem anderen Browserfenster gespeichert. Die Seite überschreibt das nicht.
+  Mit „Neu laden“ holst du den aktuellen Stand. Deine Eingaben auf der Seite gehen dabei verloren,
+  trag sie danach noch einmal ein.
+- **„Die Anmeldung ist abgelaufen“**: Neuen Code am Zahnrad holen und anmelden. Die Eingaben auf
+  der Seite bleiben erhalten, danach noch einmal „Speichern“ drücken.
+
+## Wo die Konfiguration liegt
+
+Seite und Zahnrad schreiben die Konfiguration **auf dem Gerät**, in `/data/misc/techo-reloaded/config.json`
+(Modus 0600). Der Installer schreibt sie nur bei der ersten Installation und nur, wenn es noch keine gibt;
+`update` und eine erneute Installation lassen sie, wie sie ist. `uninstall --purge` löscht sie. Den Aufbau
+mit Platzhaltern zeigt [config.example.json](../config.example.json).
+
+## Das Zahnrad am Gerät
+
+Das Zahnrad oben in der Seitenleiste öffnet ein Blatt mit Helligkeit, Lautstärke (je ein Streifen aus
+Segmenten), dem Nachtmodus (an/aus) sowie Adresse, QR-Code und Anmeldecode der Webseite. Ohne Antippen
+schließt es sich nach 30 Sekunden. Kacheln und WLAN lassen sich hier nicht ändern: Kacheln stellst du auf
+der Webseite ein, das WLAN bleibt Sache von TECHO5.
+
+Jedes Öffnen des Blatts erzeugt einen **neuen Code**. Der Code gilt 5 Minuten, danach steht dort
+„Code abgelaufen“. Dann das Blatt schließen und neu öffnen.
+
+## Grenzen und Sicherheit
+
+- **Kein HTTPS.** Die Seite läuft mit einfachem `http` im Heimnetz. Wer im Heimnetz den Datenverkehr
+  mitlesen kann, sieht den Sitzungs-Cookie und könnte die Seite dann nutzen. Der Cookie gilt nicht nur für
+  den Port der Seite, weil Cookies keine Ports kennen. Nutze die Seite nur im eigenen Netz und melde dich
+  danach ab.
+- **Falsche Adresse im Netz.** Wer dem Browser eine falsche Adresse für den Show vortäuschen will (mDNS),
+  muss dazu schon im Heimnetz sein.
+- **Anmeldung sperren.** Jemand im Heimnetz kann durch absichtlich falsche Versuche die Anmeldung für kurze
+  Zeit sperren (die Begrenzung gilt für alle gemeinsam). Einbrechen kann er so nicht. Einige Minuten warten
+  und neu versuchen.
+- **Touch kaputt.** Ohne funktionierenden Touchscreen gibt es keinen Anmeldecode. Dann meldest du dich auf
+  der Seite mit dem **API-Token** an („Mit API-Token anmelden“).
+- **IPv6-Zonenangaben** (zum Beispiel `fe80::1%eth0`) lehnt die Seite ab. Nutze den Gerätenamen oder die
+  IPv4-Adresse.

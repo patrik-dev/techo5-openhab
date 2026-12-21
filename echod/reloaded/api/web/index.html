@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<title>Echo Show – Einstellungen</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="ground" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
+
+<div class="shell">
+<nav id="sidenav" class="sidenav" aria-label="Bereiche">
+  <div class="nav-brand"><strong>Echo Show</strong><span>Einstellungen</span></div>
+  <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="nav-list">Bereiche</button>
+  <ul id="nav-list" class="nav-list">
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-tiles">Kacheln</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-power">Strom</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-weather">Wetter</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-music">Musik</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-ma">Music Assistant</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-airplay">AirPlay</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-night">Nacht</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-display">Anzeige &amp; Ansagen</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-voice">Sprache</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-access">Zugänge</button></li>
+    <li class="nav-help"><button type="button" class="nav-link" data-target="help">Hilfe</button></li>
+  </ul>
+</nav>
+
+<main class="page">
+  <header class="top">
+    <div>
+      <h1>Einstellungen</h1>
+      <p class="sub">Echo Show · techo-reloaded</p>
+    </div>
+    <div class="top-actions">
+      <button type="button" id="help-open" class="btn ghost small">Hilfe</button>
+      <button type="button" id="logout" class="btn ghost small" hidden>Abmelden</button>
+    </div>
+  </header>
+
+  <div id="fallback" class="banner warn" hidden>
+    <strong>Zuletzt hat TECHO5 übernommen.</strong>
+    <span id="fallback-when"></span>
+    <span>Grund: <span id="fallback-text"></span></span>
+    <span class="row"><button type="button" id="fallback-read" class="btn ghost small">Gelesen</button></span>
+  </div>
+  <div id="techo5-note" class="banner warn" hidden>
+    <span id="techo5-text"></span>
+  </div>
+  <div id="setup-note" class="banner warn" hidden>
+    <strong>Dieser Show ist noch nicht eingerichtet.</strong>
+    <span id="setup-text"></span>
+    <span class="row">
+      <button type="button" id="setup-open" class="btn primary small">Zugänge öffnen</button>
+      <button type="button" class="help-btn" data-help="einstellungen#erste-einrichtung" aria-label="Hilfe: Erste Einrichtung" title="Hilfe">?</button>
+    </span>
+  </div>
+  <div id="stale" class="banner warn" hidden>
+    <span id="stale-text"></span>
+    <span class="row">
+      <button type="button" id="stale-reload" class="btn primary small">Neu laden</button>
+      <span class="hint">Deine Änderungen auf dieser Seite gehen dabei verloren.</span>
+    </span>
+  </div>
+  <div id="notice" class="banner" role="status" hidden></div>
+
+  <!-- Anmelden -->
+  <section id="login" class="card login" hidden>
+    <h2 class="with-help">Anmelden <button type="button" class="help-btn" data-help="einstellungen#anmelden" aria-label="Hilfe: Anmelden" title="Hilfe">?</button></h2>
+    <p class="hint">Den Code zeigt der Echo Show: im Bedienfeld oben das Zahnrad antippen, unter „Webseite“ steht „Code 123 456“. Ein Code gilt 5 Minuten und nur einmal.</p>
+    <form id="login-form" autocomplete="off">
+      <label class="field" id="login-code-field">
+        <span class="label">Code vom Gerät</span>
+        <input id="login-code" type="text" inputmode="numeric" maxlength="7" placeholder="123 456" autocomplete="one-time-code">
+      </label>
+      <label class="field" id="login-token-field" hidden>
+        <span class="label">API-Token</span>
+        <input id="login-token" type="password" autocomplete="off" spellcheck="false">
+      </label>
+      <p id="login-error" class="error" hidden></p>
+      <div class="row">
+        <button type="submit" id="login-submit" class="btn primary">Anmelden</button>
+        <button type="button" id="login-mode" class="btn ghost small">Mit API-Token anmelden</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Hilfe -->
+  <section id="help" class="card help" hidden>
+    <div class="help-head">
+      <h2>Hilfe</h2>
+      <button type="button" id="help-close" class="btn small">Zurück</button>
+    </div>
+    <nav class="help-tabs" aria-label="Hilfe-Seiten">
+      <button type="button" class="help-tab" data-page="bedienung">Bedienung</button>
+      <button type="button" class="help-tab" data-page="einstellungen">Einstellungen</button>
+      <button type="button" class="help-tab" data-page="musik">Musik</button>
+      <button type="button" class="help-tab" data-page="betrieb">Betrieb &amp; Notweg</button>
+    </nav>
+    <article id="help-body" class="md"></article>
+  </section>
+
+  <form id="settings" autocomplete="off" hidden>
+
+  <!-- Kacheln -->
+  <details class="card" id="card-tiles" open>
+    <summary><span class="title">Kacheln</span><button type="button" class="help-btn" data-help="einstellungen#kacheln" aria-label="Hilfe: Kacheln" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <p class="hint">Reihenfolge per Ziehen am Griff ☰ oder mit ↑ und ↓. Ohne Name zeigt die Kachel die Bezeichnung aus openHAB; Symbol und Art „automatisch“ wählt der Show selbst.</p>
+      <ol id="tiles" class="list tiles" data-field="panel.tiles"></ol>
+      <p id="tiles-empty" class="hint" hidden>Noch keine Kacheln – unten ein Item suchen und hinzufügen.</p>
+
+      <div class="adder">
+        <label class="field">
+          <span class="label">Item suchen und als Kachel hinzufügen</span>
+          <input id="item-search" type="search" placeholder="Name oder Bezeichnung, z. B. Küche" spellcheck="false">
+        </label>
+        <p id="items-state" class="hint"></p>
+        <ul id="item-results" class="list results"></ul>
+        <div id="manual-add" class="row" hidden>
+          <input id="manual-item" type="text" placeholder="Item-Name, z. B. Licht_Kueche" spellcheck="false" list="item-names">
+          <button type="button" id="manual-add-btn" class="btn small">Hinzufügen</button>
+        </div>
+      </div>
+
+      <h3>Raster</h3>
+      <div class="grid2">
+        <label class="field"><span class="label">Spalten</span>
+          <select data-field="panel.columns" data-kind="int"><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
+        </label>
+        <label class="field"><span class="label">Zeilen</span>
+          <select data-field="panel.rows" data-kind="int"><option value="2">2</option><option value="3">3</option></select>
+        </label>
+      </div>
+
+    </div>
+  </details>
+
+  <!-- Strom -->
+  <details class="card" id="card-power">
+    <summary><span class="title">Strom-Anzeigen</span><button type="button" class="help-btn" data-help="einstellungen#strom-anzeigen" aria-label="Hilfe: Strom-Anzeigen" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <p class="hint">Bis zu drei Pillen links im Bedienfeld, unter dem Wetter, z. B. Solar, Hausverbrauch, Netz. Das Item liefert eine Leistung in W oder kW.</p>
+      <ol id="power" class="list" data-field="panel.power"></ol>
+      <button type="button" id="power-add" class="btn small">+ Strom-Anzeige</button>
+
+    </div>
+  </details>
+
+  <!-- Wetter -->
+  <details class="card" id="card-weather">
+    <summary><span class="title">Wetter</span><button type="button" class="help-btn" data-help="einstellungen#wetter" aria-label="Hilfe: Wetter" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <p class="hint">Entweder den Ort als Breite und Länge (Wetter aus dem Internet) oder eigene openHAB-Items – Items haben Vorrang.</p>
+      <div class="grid2">
+        <label class="field"><span class="label">Breite</span>
+          <input data-field="panel.weather.latitude" data-kind="coord" type="text" inputmode="decimal" placeholder="z. B. 52,52">
+        </label>
+        <label class="field"><span class="label">Länge</span>
+          <input data-field="panel.weather.longitude" data-kind="coord" type="text" inputmode="decimal" placeholder="z. B. 13,40">
+        </label>
+      </div>
+      <div class="grid3">
+        <label class="field"><span class="label">Item Temperatur</span>
+          <input data-field="panel.weather.temp_item" data-kind="text" type="text" list="item-names" spellcheck="false">
+        </label>
+        <label class="field"><span class="label">Item Höchstwert</span>
+          <input data-field="panel.weather.high_item" data-kind="text" type="text" list="item-names" spellcheck="false">
+        </label>
+        <label class="field"><span class="label">Item Tiefstwert</span>
+          <input data-field="panel.weather.low_item" data-kind="text" type="text" list="item-names" spellcheck="false">
+        </label>
+      </div>
+    </div>
+  </details>
+
+  <!-- Musik -->
+  <details class="card" id="card-music">
+    <summary><span class="title">Musik</span><button type="button" class="help-btn" data-help="einstellungen#musik" aria-label="Hilfe: Musik" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <h3>Radio-Favoriten</h3>
+      <p class="hint">Diese Sender bietet der Show zuerst an – per Sprache und im Musik-Blatt.</p>
+      <ol id="radio" class="list" data-field="radio.favorites"></ol>
+      <button type="button" id="radio-add" class="btn small">+ Sender</button>
+
+      <h3>Lautstärke</h3>
+      <label class="field"><span class="label">Startlautstärke <output data-for="music.volume"></output></span>
+        <input data-field="music.volume" data-kind="int" type="range" min="0" max="10" step="1">
+      </label>
+      <label class="field"><span class="label">Absenkung bei Ansagen und Sprache <output data-for="music.duck_db" data-unit=" dB"></output></span>
+        <input data-field="music.duck_db" data-kind="int" type="range" min="-60" max="0" step="1">
+        <span class="hint">Um so viel wird die Musik leiser, während der Show spricht, ansagt oder ein Wecker klingelt.</span>
+      </label>
+    </div>
+  </details>
+
+  <!-- Music Assistant -->
+  <details class="card" id="card-ma">
+    <summary><span class="title">Music Assistant</span><button type="button" class="help-btn" data-help="einstellungen#music-assistant" aria-label="Hilfe: Music Assistant" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <p class="hint">Music Assistant ist deine Musikzentrale im Heimnetz (Streamingdienste, eigene Mediathek und mehr). Der Show spielt darüber Lieder, die du ihm per Sprache nennst. Ohne Adresse und Token bleibt es beim Radio.</p>
+      <label class="field"><span class="label">Adresse</span>
+        <input id="ma-url" data-field="music_assistant.url" data-kind="text" type="url" spellcheck="false" placeholder="Rechner im Heimnetz mit Port 8095">
+        <span class="hint">So, wie Music Assistant im Browser aufgeht: mit http am Anfang und dem Port (meist 8095). Nur Adressen im eigenen Netz sind erlaubt.</span>
+      </label>
+      <label class="field secret"><span class="label">Token <span class="state" data-secret-state="music_assistant.token"></span></span>
+        <input id="ma-token" data-secret="music_assistant.token" data-field="music_assistant.token" type="password" autocomplete="new-password" spellcheck="false" placeholder="unverändert lassen">
+        <span class="hint">Den Token legst du in Music Assistant unter Einstellungen an. Er wird nie angezeigt.</span>
+        <span class="hint warn-text" id="ma-token-again" hidden>Die Adresse zeigt jetzt auf einen anderen Server – bitte den Token hier erneut eingeben.</span>
+      </label>
+      <details class="advanced" id="ma-advanced">
+        <summary>Erweitert</summary>
+        <label class="field"><span class="label">Player-Kennung</span>
+          <input id="ma-player" data-field="music_assistant.player" data-kind="text" type="text" spellcheck="false" maxlength="100" placeholder="leer = automatisch">
+          <span class="hint">Nur nötig, wenn Music Assistant den Show unter einem anderen Namen führt: dann Name oder Kennung des Players dort eintragen.</span>
+        </label>
+      </details>
+      <div class="row">
+        <button type="button" id="ma-test" class="btn">Verbindung testen</button>
+        <button type="button" class="help-btn" data-help="musik#music-assistant" aria-label="Hilfe: Music Assistant und Sprachbefehle für Lieder" title="Hilfe">?</button>
+      </div>
+      <p id="ma-test-result" class="test-result" role="status" hidden></p>
+    </div>
+  </details>
+
+  <!-- AirPlay -->
+  <details class="card" id="card-airplay">
+    <summary><span class="title">AirPlay</span><button type="button" class="help-btn" data-help="einstellungen#airplay" aria-label="Hilfe: AirPlay" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <p class="hint">Mit AirPlay spielen iPhone, Mac und Music Assistant Musik auf dem Show. Wer im WLAN ist, darf das ohne Passwort. Eine Änderung hier startet den Show neu.</p>
+      <label class="switch-row"><span class="label">AirPlay einschalten</span>
+        <input data-field="airplay.enabled" data-kind="bool" type="checkbox" class="switch">
+      </label>
+      <label class="field"><span class="label">Name</span>
+        <input id="airplay-name" data-field="airplay.name" data-kind="text" type="text" maxlength="40" spellcheck="false">
+        <span class="hint">So erscheint der Show auf dem iPhone und in Music Assistant (höchstens 40 Zeichen).</span>
+      </label>
+      <label class="field"><span class="label">Modus</span>
+        <select id="airplay-mode" data-field="airplay.mode" data-kind="text">
+          <option value="airplay2">AirPlay 2 (empfohlen)</option>
+          <option value="classic">Klassisches AirPlay</option>
+        </select>
+        <span class="hint" id="airplay-mode-hint" hidden>Klassisches AirPlay ist auf diesem Show nicht eingerichtet.</span>
+      </label>
+      <p id="airplay-state" class="status-line" hidden></p>
+    </div>
+  </details>
+
+  <!-- Nacht -->
+  <details class="card" id="card-night">
+    <summary><span class="title">Nacht</span><button type="button" class="help-btn" data-help="einstellungen#nacht" aria-label="Hilfe: Nacht" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body form2">
+      <label class="switch-row"><span class="label">Nachtmodus</span>
+        <input data-field="night.enabled" data-kind="bool" type="checkbox" class="switch">
+      </label>
+      <div class="grid2">
+        <label class="field"><span class="label">Von</span>
+          <input data-field="night.from" data-kind="time" type="time" step="60">
+        </label>
+        <label class="field"><span class="label">Bis</span>
+          <input data-field="night.to" data-kind="time" type="time" step="60">
+        </label>
+      </div>
+      <label class="field"><span class="label">Bildschirm in der Nacht</span>
+        <select data-field="night.screen" data-kind="text">
+          <option value="clock">Dunkle Uhr</option>
+          <option value="dim">Bedienfeld gedimmt</option>
+          <option value="off">Aus</option>
+        </select>
+      </label>
+      <label class="field"><span class="label">Nacht-Helligkeit <output data-for="night.brightness"></output></span>
+        <input data-field="night.brightness" data-kind="int" type="range" min="0" max="255" step="1">
+      </label>
+      <label class="switch-row"><span class="label">Sprachsteuerung nachts<span class="hint">Das Weckwort wirkt auch in der Nacht.</span></span>
+        <input data-field="night.wake" data-kind="bool" type="checkbox" class="switch">
+      </label>
+      <label class="switch-row"><span class="label">Türgong in der Ruhezeit<span class="hint">Klingelt es nachts, ertönt der Gong trotzdem. Ansagen erscheinen nachts nur als Banner.</span></span>
+        <input data-field="announce.ring_in_quiet" data-kind="bool" type="checkbox" class="switch">
+      </label>
+    </div>
+  </details>
+
+  <!-- Anzeige & Ansagen -->
+  <details class="card" id="card-display">
+    <summary><span class="title">Anzeige &amp; Ansagen</span><button type="button" class="help-btn" data-help="einstellungen#anzeige-und-ansagen" aria-label="Hilfe: Anzeige und Ansagen" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body form2">
+      <label class="field"><span class="label">Helligkeit <output data-for="display.brightness"></output></span>
+        <input data-field="display.brightness" data-kind="int" type="range" min="0" max="255" step="1">
+      </label>
+      <label class="field"><span class="label">Ruhe-Helligkeit <output data-for="display.idle_brightness"></output></span>
+        <input data-field="display.idle_brightness" data-kind="int" type="range" min="0" max="255" step="1">
+        <span class="hint">So hell bleibt der Bildschirm, wenn eine Weile niemand ihn berührt.</span>
+      </label>
+      <label class="field"><span class="label">Ansage-Lautstärke <output data-for="announce.volume"></output></span>
+        <input data-field="announce.volume" data-kind="int" type="range" min="0" max="10" step="1">
+      </label>
+      <label class="field"><span class="label">Banner-Dauer in Sekunden</span>
+        <input data-field="announce.banner_seconds" data-kind="dur" type="number" min="1" max="600" step="1" inputmode="numeric">
+      </label>
+      <h3>Feste Ansagesätze</h3>
+      <p class="hint">Diese Sätze legt der Show vorab als Ton ab, damit sie auch ohne Internet sofort klingen, z. B. „Es hat an der Haustür geklingelt.“</p>
+      <ol id="phrases" class="list" data-field="announce.phrases"></ol>
+      <button type="button" id="phrase-add" class="btn small">+ Satz</button>
+    </div>
+  </details>
+
+  <!-- Sprache -->
+  <details class="card" id="card-voice">
+    <summary><span class="title">Sprache</span><button type="button" class="help-btn" data-help="einstellungen#sprache" aria-label="Hilfe: Sprache" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <label class="field"><span class="label">Weckwort</span>
+        <select id="wake-model" data-field="wake.model" data-kind="text"></select>
+      </label>
+      <label class="field"><span class="label">Empfindlichkeit</span>
+        <select id="wake-cutoff" data-field="wake.cutoff" data-kind="float">
+          <option value="0">Normal (empfohlen)</option>
+          <option value="0.6">Sehr empfindlich – hört auch leise Rufe, reagiert öfter versehentlich</option>
+          <option value="0.7">Empfindlich</option>
+          <option value="0.8">Etwas empfindlicher</option>
+          <option value="0.9">Etwas strenger</option>
+          <option value="0.95">Streng – nur deutlich gesprochen</option>
+        </select>
+      </label>
+      <h3>Freigaben für die Sprachsteuerung</h3>
+      <p class="hint">Leer = alle, die openHAB freigibt. Wer hier Items auswählt, erlaubt der Sprache nur noch diese.</p>
+      <div id="voice-chosen" class="chips" data-field="openhab.voice_items"></div>
+      <label class="field">
+        <span class="label">Items durchsuchen</span>
+        <input id="voice-search" type="search" placeholder="Name oder Bezeichnung" spellcheck="false">
+      </label>
+      <ul id="voice-results" class="list results"></ul>
+    </div>
+  </details>
+
+  <!-- Zugänge -->
+  <details class="card" id="card-access">
+    <summary><span class="title">Zugänge</span><button type="button" class="help-btn" data-help="einstellungen#zugaenge" aria-label="Hilfe: Zugänge" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <p class="hint">Gespeicherte Schlüssel und Passwörter werden nie angezeigt. Ein leeres Feld behält den gespeicherten Wert – nur wer etwas einträgt, ersetzt ihn.</p>
+      <h3>openHAB</h3>
+      <label class="field"><span class="label">Adresse</span>
+        <input id="openhab-url" data-field="openhab.url" data-kind="text" type="url" spellcheck="false">
+        <span class="hint">So, wie openHAB im Browser aufgeht: mit http oder https am Anfang, meist mit Port 8080.</span>
+      </label>
+      <label class="field secret"><span class="label">Token <span class="state" data-secret-state="openhab.token"></span></span>
+        <input data-secret="openhab.token" data-field="openhab.token" type="password" autocomplete="new-password" spellcheck="false" placeholder="unverändert lassen">
+        <span class="hint warn-text" id="openhab-token-again" hidden>Die Adresse zeigt jetzt auf einen anderen Server – bitte den Token hier erneut eingeben.</span>
+      </label>
+      <h3>Gemini</h3>
+      <label class="field secret"><span class="label">API-Schlüssel <span class="state" data-secret-state="gemini.api_key"></span></span>
+        <input data-secret="gemini.api_key" data-field="gemini.api_key" type="password" autocomplete="new-password" spellcheck="false" placeholder="unverändert lassen">
+      </label>
+
+      <h3>Kameras</h3>
+      <p class="hint">Je Kamera optional ein Auslöse-Item: Schaltet das Item auf AN, zeigt der Show das Bild dieser Kamera – ohne Regel in openHAB. Ohne Auslöse-Item zeigt openHAB die Kamera über die Schnittstelle (API-Token).</p>
+      <ol id="cameras" class="list" data-field="cameras"></ol>
+      <div class="row">
+        <input id="camera-new-name" type="text" placeholder="Name, z. B. haustuer" spellcheck="false" maxlength="40">
+        <button type="button" id="camera-add" class="btn small">+ Kamera</button>
+      </div>
+      <p id="camera-add-error" class="error" hidden></p>
+
+      <h3>API-Token</h3>
+      <p class="hint">Mit diesem Token meldet sich openHAB beim Show (Ansagen, Kamera). Ein neuer Token gilt sofort: openHAB braucht dann den neuen, und andere angemeldete Browser werden abgemeldet. <span class="state" data-secret-state="api.token"></span></p>
+      <button type="button" id="token-new" class="btn">API-Token neu erzeugen</button>
+    </div>
+  </details>
+
+  <div class="spacer"></div>
+  </form>
+</main>
+</div>
+
+<div id="savebar" class="savebar" hidden>
+  <div class="savebar-inner">
+    <span id="save-state" class="save-state" role="status"></span>
+    <button type="button" id="save" class="btn primary">Speichern</button>
+  </div>
+</div>
+
+<div id="overlay" class="overlay" hidden>
+  <div class="card overlay-card" role="alertdialog" aria-live="polite">
+    <div class="spinner" id="overlay-spinner" aria-hidden="true"></div>
+    <p id="overlay-text"></p>
+    <button type="button" id="overlay-reload" class="btn primary" hidden>Seite neu laden</button>
+  </div>
+</div>
+
+<div id="token-box" class="overlay top-layer" hidden>
+  <div class="card overlay-card token-card" role="dialog" aria-modal="true" aria-labelledby="token-title">
+    <h2 id="token-title">Neuer API-Token</h2>
+    <p class="hint">Wird nur dieses eine Mal angezeigt. Jetzt kopieren und in openHAB eintragen.</p>
+    <code id="token-value" class="token"></code>
+    <div class="row center">
+      <button type="button" id="token-copy" class="btn primary">Kopieren</button>
+      <button type="button" id="token-done" class="btn ghost">Notiert – schließen</button>
+    </div>
+    <p id="token-copied" class="hint" role="status" hidden></p>
+  </div>
+</div>
+
+<datalist id="item-names"></datalist>
+<script src="app.js"></script>
+</body>
+</html>

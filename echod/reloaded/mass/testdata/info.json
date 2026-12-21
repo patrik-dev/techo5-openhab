@@ -1,0 +1,17 @@
+{
+  "server_id": "abc123",
+  "server_version": "2.11.1",
+  "schema_version": 133,
+  "min_supported_schema_version": 28,
+  "base_url": "https://example.test/stream",
+  "homeassistant_addon": false,
+  "onboard_done": true,
+  "name": "Testplayer",
+  "status": "running",
+  "internal_url": "https://example.test/stream",
+  "external_url": null,
+  "has_remote_access": false,
+  "unsupported_install": false,
+  "dev_mode": false,
+  "unsupported_cpu": false
+}

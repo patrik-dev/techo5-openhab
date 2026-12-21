@@ -1,0 +1,22 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "functionCall": {"name": "heard", "args": {"text": "Schalte bitte das Licht im Wohnzimmer ein."}},
+            "thoughtSignature": "c2lnLTE="
+          },
+          {
+            "functionCall": {"name": "send_command", "args": {"item": "Licht_Wohnzimmer", "command": "ON"}}
+          }
+        ]
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {"promptTokenCount": 289, "candidatesTokenCount": 40, "totalTokenCount": 329},
+  "modelVersion": "gemini-3.5-flash-lite"
+}

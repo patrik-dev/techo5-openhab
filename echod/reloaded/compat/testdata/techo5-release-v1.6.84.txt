@@ -1,0 +1,1 @@
+techo5 rootfs v1.6.84 built 2026-12-19T13:55Z, daemon echod version v1.6.84 (ef8ee67, 2026-12-19T13:48:44Z)

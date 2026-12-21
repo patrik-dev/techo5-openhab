@@ -1,0 +1,168 @@
+package api
+
+import (
+	"encoding/json"
+	"io/fs"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/patrik-dev/techo5-openhab/echod/internal/lib/mdi"
+)
+
+// pageFiles are the page's three files as the server answers them.
+func pageFiles(t *testing.T) map[string]string {
+	t.Helper()
+	e := newWebEnv(t)
+	out := map[string]string{}
+	for _, p := range []string{"/", "/app.js", "/app.css"} {
+		w := e.req("GET", p, "")
+		if w.Code != 200 {
+			t.Fatalf("%s: %d", p, w.Code)
+		}
+		out[p] = w.Body.String()
+	}
+	return out
+}
+
+func TestStaticNoExternalURLs(t *testing.T) {
+	for p, b := range pageFiles(t) {
+		low := strings.ToLower(b)
+		for _, bad := range []string{"http://", "https://", "url(//", `src="//`, "src='//", `href="//`, "@import"} {
+			if strings.Contains(low, bad) {
+				t.Errorf("%s contains %q", p, bad)
+			}
+		}
+	}
+}
+
+var (
+	scriptTag  = regexp.MustCompile(`(?is)<script\b([^>]*)>(.*?)</script\s*>`)
+	styleAttr  = regexp.MustCompile(`(?i)\sstyle\s*=`)
+	eventAttr  = regexp.MustCompile(`(?i)\son[a-z]+\s*=`)
+	styleTag   = regexp.MustCompile(`(?i)<style\b`)
+	jsURL      = regexp.MustCompile(`(?i)javascript:`)
+	setAttrBad = regexp.MustCompile(`setAttribute\(\s*['"](style|on[a-z]+|href|src)['"]`)
+)
+
+func TestStaticNoInlineScriptOrStyle(t *testing.T) {
+	f := pageFiles(t)
+	html := f["/"]
+	tags := scriptTag.FindAllStringSubmatch(html, -1)
+	if len(tags) == 0 {
+		t.Fatal("index.html loads no script")
+	}
+	if strings.Count(strings.ToLower(html), "<script") != len(tags) {
+		t.Error("a <script> tag is not closed")
+	}
+	for _, m := range tags {
+		if !strings.Contains(m[1], "src=") || strings.TrimSpace(m[2]) != "" {
+			t.Errorf("inline script: %q", m[0])
+		}
+	}
+	for name, re := range map[string]*regexp.Regexp{"style=": styleAttr, "on…=": eventAttr, "<style>": styleTag, "javascript:": jsURL} {
+		if re.MatchString(html) {
+			t.Errorf("index.html has %s", name)
+		}
+	}
+	// The script makes its elements without inline styles or handlers, and sets no addresses.
+	js := f["/app.js"]
+	if setAttrBad.MatchString(js) {
+		t.Errorf("app.js sets an inline style, handler or address: %q", setAttrBad.FindString(js))
+	}
+	if strings.Contains(js, ".style.") || strings.Contains(js, ".style=") || jsURL.MatchString(js) {
+		t.Error("app.js changes inline styles or uses javascript:")
+	}
+}
+
+func TestStaticNoInnerHTML(t *testing.T) {
+	js := pageFiles(t)["/app.js"]
+	for _, bad := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "eval(", "new Function", "document.write", "setTimeout('", `setTimeout("`} {
+		if strings.Contains(js, bad) {
+			t.Errorf("app.js contains %q", bad)
+		}
+	}
+}
+
+func TestIndexServedWithCSP(t *testing.T) {
+	e := newWebEnv(t)
+	w := e.req("GET", "/", "")
+	if w.Code != 200 || w.Header().Get("Content-Security-Policy") != csp {
+		t.Fatalf("%d %v", w.Code, w.Header())
+	}
+	b := w.Body.String()
+	for _, want := range []string{`lang="de"`, `<script src="app.js"`, `href="app.css"`, "Einstellungen"} {
+		if !strings.Contains(b, want) {
+			t.Errorf("index.html lacks %q", want)
+		}
+	}
+	// The icon font is served from the device itself.
+	f := e.req("GET", "/mdi.ttf", "")
+	if f.Code != 200 || f.Header().Get("Content-Type") != "font/ttf" || f.Body.Len() != len(mdi.Font) {
+		t.Fatalf("mdi.ttf: %d %v %d", f.Code, f.Header().Get("Content-Type"), f.Body.Len())
+	}
+	if f.Header().Get("Content-Security-Policy") != csp {
+		t.Error("mdi.ttf without CSP")
+	}
+}
+
+func TestIconsListValid(t *testing.T) {
+	e := newWebEnv(t)
+	if w := e.req("GET", "/web/icons", ""); w.Code != 401 {
+		t.Fatalf("icons without session: %d", w.Code)
+	}
+	l := e.login()
+	w := e.authed(l, "GET", "/web/icons", "")
+	if w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	var list []struct {
+		Name string `json:"name"`
+		Code int    `json:"code"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list) == 0 || len(list) > 60 {
+		t.Fatalf("%d icons, want 1..60", len(list))
+	}
+	seen := map[string]bool{}
+	for _, ic := range list {
+		r, ok := mdi.Rune(ic.Name)
+		if !ok || int(r) != ic.Code {
+			t.Errorf("icon %q: rune %U ok=%v, answered %U", ic.Name, r, ok, rune(ic.Code))
+		}
+		if seen[ic.Name] {
+			t.Errorf("icon %q twice", ic.Name)
+		}
+		seen[ic.Name] = true
+	}
+	// The panel's own defaults are offered, so a tile can be set back to what it shows anyway.
+	for _, n := range []string{"lightbulb", "power", "window-shutter", "thermostat", "gauge", "palette", "window-closed-variant", "solar-power-variant", "transmission-tower", "home-lightning-bolt-outline"} {
+		if !seen[n] {
+			t.Errorf("icon %q missing", n)
+		}
+	}
+}
+
+// Nothing the page serves, help included, names Spotify any more.
+func TestStaticNoSpotify(t *testing.T) {
+	n := 0
+	err := fs.WalkDir(staticFiles, "web", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		n++
+		b, err := staticFiles.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		if strings.Contains(strings.ToLower(string(b)), "spotify") {
+			t.Errorf("%s still names Spotify", p)
+		}
+		return nil
+	})
+	if err != nil || n < 5 {
+		t.Fatalf("walked %d files: %v", n, err)
+	}
+}

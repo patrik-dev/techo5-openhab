@@ -1,0 +1,7 @@
+key/
+*.key
+.superpowers/
+secrets*
+.env
+local/
+bin/

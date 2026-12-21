@@ -1,0 +1,15 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          {"inlineData": {"mimeType": "audio/L16;codec=pcm;rate=24000", "data": "AQD//wCA"}}
+        ]
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {"promptTokenCount": 12, "totalTokenCount": 100}
+}

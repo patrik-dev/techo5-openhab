@@ -1,0 +1,187 @@
+{
+  "artists": [
+    {
+      "item_id": "abc123",
+      "provider": "spotify--abc123",
+      "name": "Testkünstler",
+      "version": "",
+      "sort_name": "testkunstler",
+      "uri": "spotify--abc123://artist/abc123",
+      "external_ids": [],
+      "is_playable": true,
+      "media_type": "artist",
+      "provider_mappings": [
+        {
+          "item_id": "abc123",
+          "provider_domain": "spotify",
+          "provider_instance": "spotify--abc123",
+          "available": true,
+          "in_library": null,
+          "is_unique": null,
+          "audio_format": {
+            "content_type": "?",
+            "codec_type": "?",
+            "sample_rate": 44100,
+            "bit_depth": 16,
+            "channels": 2,
+            "output_format_str": "?",
+            "bit_rate": 0
+          },
+          "url": null,
+          "details": null
+        }
+      ],
+      "metadata": {},
+      "favorite": false,
+      "position": null,
+      "date_added": null,
+      "artist_type": null
+    }
+  ],
+  "albums": [],
+  "genres": [
+    {
+      "item_id": "6",
+      "provider": "library",
+      "name": "Testgenre",
+      "version": "",
+      "sort_name": "testgenre",
+      "uri": "library://genre/6",
+      "external_ids": [],
+      "is_playable": true,
+      "media_type": "genre",
+      "provider_mappings": [],
+      "metadata": {
+        "description": "Testgenre",
+        "description_language": null,
+        "life_span": null,
+        "artist_entity_type": null,
+        "review": null,
+        "explicit": null,
+        "images": [
+          {
+            "type": "thumb",
+            "path": "genres/blues.svg",
+            "provider": "builtin",
+            "remotely_accessible": false,
+            "proxy_id": "abc123"
+          }
+        ],
+        "grouping": null,
+        "genres": null,
+        "mood": null,
+        "style": null,
+        "copyright": null,
+        "lyrics": null,
+        "lrc_lyrics": null,
+        "transcript": null,
+        "transcript_cues": null,
+        "has_transcript": null,
+        "label": null,
+        "links": null,
+        "performers": null,
+        "preview": null,
+        "popularity": null,
+        "release_date": null,
+        "languages": null,
+        "chapters": null,
+        "collections": null,
+        "last_refresh": null,
+        "last_musicbrainz_lookup": null
+      },
+      "favorite": null,
+      "position": null,
+      "date_added": "2026-12-20T14:22:24+00:00",
+      "content_type": null,
+      "genre_aliases": [
+        "Delta Blues",
+        "Jazz Blues",
+        "African Blues",
+        "Acoustic Blues",
+        "blues",
+        "Jump Blues",
+        "Jug Band",
+        "Modern Blues",
+        "Classic Blues",
+        "Boogie Rock",
+        "Country Blues",
+        "Blues Rock",
+        "Electric Texas Blues",
+        "Desert Blues",
+        "Piedmont Blues",
+        "Boogie-Woogie",
+        "Piano Blues",
+        "Soul Blues",
+        "Swamp Blues",
+        "Electric Blues"
+      ]
+    }
+  ],
+  "tracks": [
+    {
+      "item_id": "abc123",
+      "provider": "spotify--abc123",
+      "name": "Testlied",
+      "version": "",
+      "sort_name": "testlied",
+      "uri": "spotify--abc123://track/abc123",
+      "external_ids": [],
+      "is_playable": true,
+      "media_type": "track",
+      "provider_mappings": [
+        {
+          "item_id": "abc123",
+          "provider_domain": "spotify",
+          "provider_instance": "spotify--abc123",
+          "available": true,
+          "in_library": null,
+          "is_unique": null,
+          "audio_format": {
+            "content_type": "?",
+            "codec_type": "?",
+            "sample_rate": 44100,
+            "bit_depth": 16,
+            "channels": 2,
+            "output_format_str": "?",
+            "bit_rate": 0
+          },
+          "url": null,
+          "details": null
+        }
+      ],
+      "metadata": {},
+      "favorite": false,
+      "position": null,
+      "date_added": null,
+      "duration": 200,
+      "artists": [
+        {
+          "item_id": "abc123",
+          "provider": "spotify--abc123",
+          "name": "Testkünstler",
+          "version": "",
+          "sort_name": "testkunstler",
+          "uri": "spotify--abc123://artist/abc123",
+          "external_ids": [],
+          "is_playable": true,
+          "media_type": "artist",
+          "translation_key": null,
+          "available": true,
+          "image": null,
+          "year": null
+        }
+      ],
+      "last_played": null,
+      "album": null,
+      "disc_number": null,
+      "track_number": null,
+      "audio_metadata": null,
+      "disc_subtitle": null
+    }
+  ],
+  "playlists": [],
+  "radio": [],
+  "audiobooks": [],
+  "podcasts": [],
+  "sound_effects": []
+}

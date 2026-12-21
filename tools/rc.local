@@ -1,0 +1,8 @@
+#!/bin/sh
+# techo-reloaded (tools/install.ps1)
+# Started by TECHO5 at the end of every boot. A reloaded that does not even start (a broken or
+# half-copied file) must not hold TECHO5 back: only one that answers -version makes the hold, and a
+# hold left from before (a deploy or install keeps it while it swaps) is removed if it does not.
+/data/techo-reloaded/reloaded -version >/dev/null 2>&1 || { rm -f /run/techo5/hold; exit 0; }
+mkdir -p /run/techo5 && : > /run/techo5/hold
+exec /data/techo-reloaded/reloaded -supervise >> /data/techo-reloaded/supervise.log 2>&1

@@ -1,0 +1,16 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          {"text": "Überlege kurz.", "thought": true},
+          {"text": "Das Licht im Wohnzimmer ist jetzt an."}
+        ]
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {"promptTokenCount": 289, "candidatesTokenCount": 12, "totalTokenCount": 301}
+}

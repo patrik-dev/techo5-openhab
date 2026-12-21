@@ -1,0 +1,61 @@
+# Musik
+
+Der Show spielt Radio und, über Music Assistant, Lieder aus deiner Musikzentrale. Es spielt immer nur eine
+Quelle: Startest du einen Sender oder ein Lied, endet die bisherige Musik.
+
+## Musik per Sprache
+
+Nach „Alexa“ zum Beispiel:
+
+| Gesagt | Was passiert |
+|---|---|
+| „Spiel SWR3“ | Der Favorit mit diesem Namen, sonst ein passender Sender aus dem Internet |
+| „Spiel Wonderwall von Oasis“ | Das Lied, über Music Assistant (nur wenn es eingerichtet ist) |
+| „Pause“ / „Fortsetzen“ | Die Musik anhalten bzw. weiterspielen |
+| „Nächstes Lied“ | Bei Musik aus Music Assistant das nächste Lied; beim Radio sagt der Show, dass das nicht geht |
+| „Stopp“ | Musik aus |
+| „Lauter“ / „Leiser“ | Eine Stufe lauter oder leiser |
+| „Lautstärke 3“ | Lautstärke 0 bis 10 |
+| „Was läuft gerade?“ | Der Sender und, wenn der Sender ihn meldet, der Titel |
+
+- „**Weiter**“ heißt bei pausierter Musik fortsetzen.
+- Klingelt ein **Timer**, beendet „Alexa, stopp“ nur das Klingeln; ein zweites „Alexa, stopp“ beendet die
+  Musik.
+- Passen mehrere Sender zu einem vagen Wunsch, spielt der Show nichts und fragt nach, welcher gemeint ist.
+- Es gibt **eine Lautstärke** für Musik, Antworten und Gerätetöne; Ansagen haben ihre eigene. Timer und Gong
+  sind immer mindestens auf Stufe 3 zu hören. Während der Show spricht, wird die Musik leiser gestellt, nicht
+  angehalten.
+
+## Music Assistant
+
+Music Assistant ist die Musikzentrale in deinem Heimnetz: Dort sind deine Musikquellen
+eingerichtet. Der Show ist dort ein Lautsprecher und spielt per AirPlay, was Music Assistant ihm schickt. So
+suchst und startest du Lieder per Sprache; Pause, Fortsetzen, Nächstes Lied und Stopp wirken auf diese Musik.
+
+Unter **Music Assistant** auf der Einstellungsseite trägst du die Adresse und den Token ein und prüfst mit
+**Verbindung testen**, ob alles zusammenpasst. Ohne Adresse und Token bleibt es beim Radio.
+
+## AirPlay
+
+Über **AirPlay** können auch dein iPhone oder Mac Musik auf den Show schicken. Wer im WLAN ist, darf das,
+auch Gäste, ohne Passwort. Der Name, unter dem der Show erscheint, und der Modus stehen unter **AirPlay**.
+Die Lautstärke am iPhone und in Music Assistant stellt die Lautstärke des Show.
+
+## Radio
+
+Unter **Musik** trägst du **Radio-Favoriten** ein: einen Namen und die Adresse des Streams (mit http oder
+https am Anfang, ins Internet, nicht ins Heimnetz). Einen Favoriten nimmt der Show immer zuerst. Beim
+Vergleich zählen Groß- und Kleinschreibung, Umlaute, Leerzeichen und ein vorangestelltes „Radio“ nicht:
+„Radio SWR 3“ findet den Favoriten „SWR3“.
+
+Ohne passenden Favoriten sucht der Show im freien Senderverzeichnis im Internet. Bricht ein Sender ab,
+verbindet der Show bis zu dreimal neu; danach sagt er, dass der Sender nicht erreichbar ist.
+
+## Wenn etwas nicht klappt
+
+| Der Show sagt / die Seite zeigt | Was hilft |
+|---|---|
+| „Der Sender ist gerade nicht erreichbar.“ | Der Radiosender antwortet nicht; später noch einmal oder die Adresse des Favoriten prüfen. |
+| „Verbunden …“, aber „der Show ist dort noch nicht bekannt“ | AirPlay am Show muss an sein, und in Music Assistant muss der AirPlay-Anbieter laufen; dann den Test wiederholen. |
+| „Music Assistant ist unter dieser Adresse nicht erreichbar.“ | Adresse und Port prüfen (meist 8095) und ob der Rechner mit Music Assistant läuft. |
+| „Der Token wird abgelehnt.“ | In Music Assistant einen neuen Token anlegen und hier eintragen. |

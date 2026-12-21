@@ -1,0 +1,490 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/patrik-dev/techo5-openhab/echod/internal/update"
+)
+
+// deployed is the manifest as every device released before the binaries map existed parses it. Those
+// devices update through these four fields and nothing else, so a release that stops filling them in
+// leaves every one of them stuck on the build it is running.
+type deployed struct {
+	Version string `json:"version"`
+	URL     string `json:"url"`
+	SHA256  string `json:"sha256"`
+	Size    int64  `json:"size"`
+}
+
+func write(t *testing.T) (deployed, update.Manifest) {
+	t.Helper()
+	dir := t.TempDir()
+
+	for name, body := range map[string]string{"echod-arm64": "sixty four", "echod-arm": "thirty two"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	out := filepath.Join(dir, "manifest.json")
+	err := run(update.Manifest{Version: "0.0.7"}, "https://example/download/0.0.7", map[string]string{
+		"arm64": filepath.Join(dir, "echod-arm64"),
+		"arm":   filepath.Join(dir, "echod-arm"),
+	}, nil, nil, out)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	encoded, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var old deployed
+	var now update.Manifest
+	if err := json.Unmarshal(encoded, &old); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(encoded, &now); err != nil {
+		t.Fatal(err)
+	}
+	return old, now
+}
+
+func TestADeployedDeviceCanStillReadIt(t *testing.T) {
+	old, now := write(t)
+
+	if old.Version == "" || old.URL == "" || len(old.SHA256) != 64 || old.Size <= 0 {
+		t.Fatalf("a device on the old manifest reads %+v, which it will refuse", old)
+	}
+
+	// Those fields have to be the arm64 build: every deployed device is one.
+	arm64 := now.Binaries["arm64"]
+	if old.URL != arm64.URL || old.SHA256 != arm64.SHA256 || old.Size != arm64.Size {
+		t.Errorf("the top-level fields describe %+v, want the arm64 build %+v", old, arm64)
+	}
+}
+
+func TestEachArchitectureGetsItsOwnBuild(t *testing.T) {
+	_, now := write(t)
+
+	if err := now.Valid(); err != nil {
+		t.Fatal(err)
+	}
+
+	for arch, want := range map[string]string{
+		"arm64": "https://example/download/0.0.7/echod-arm64",
+		"arm":   "https://example/download/0.0.7/echod-arm",
+	} {
+		b, err := now.For(arch)
+		if err != nil {
+			t.Errorf("%s: %v", arch, err)
+			continue
+		}
+		if b.URL != want {
+			t.Errorf("%s: offered %s, want %s", arch, b.URL, want)
+		}
+	}
+
+	if now.Binaries["arm64"].SHA256 == now.Binaries["arm"].SHA256 {
+		t.Error("both architectures were measured as the same file")
+	}
+}
+
+// The tag says which device a build is for (dot-vX.Y.Z), the binary built from it is stamped with the
+// version alone, and Home Assistant offers an update whenever the two differ. Passing the tag here is
+// what put a permanent update card on every Dot and Spot, so a release stops at this point rather than
+// writing a manifest no device can ever clear.
+func TestARunRefusesATagName(t *testing.T) {
+	for version, want := range map[string]bool{
+		"v0.7.13":          true,
+		"v0.4.10-beta.4":   true,
+		"0.5.10":           true,
+		"v0.5.10_20260922": true,
+		"dot-v0.5.10":      false,
+		"spot-v0.4.10":     false,
+		"":                 false,
+		"v0.5":             false,
+	} {
+		dir := t.TempDir()
+		build := filepath.Join(dir, "echod-arm")
+		if err := os.WriteFile(build, []byte("thirty two"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		out := filepath.Join(dir, "manifest.json")
+
+		err := run(update.Manifest{Version: version}, "https://example/download",
+			map[string]string{"arm": build}, nil, nil, out)
+		switch {
+		case want && err != nil:
+			t.Errorf("%q was refused: %v", version, err)
+			continue
+		case !want && err == nil:
+			t.Errorf("%q was accepted, and a release would publish it", version)
+		case strings.HasPrefix(version, "dot-") || strings.HasPrefix(version, "spot-"):
+			if !strings.Contains(err.Error(), "tag name") {
+				t.Errorf("%q was refused without saying a tag name was passed: %v", version, err)
+			}
+		}
+		if _, statErr := os.Stat(out); want == (statErr != nil) {
+			t.Errorf("%q: manifest written %v, wanted %v", version, statErr == nil, want)
+		}
+	}
+}
+
+// The Dot's build and rootfs are keyed apart from the Show's, and neither lands in the flat fields an
+// older device reads.
+func TestTheDotIsKeyedApart(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{"echod-arm": "show", "echod-arm-dot": "dot", "show.tar.gz": "s", "dot.tar.gz": "d"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := filepath.Join(dir, "manifest.json")
+	err := run(update.Manifest{Version: "0.0.8"}, "https://example/download/0.0.8",
+		map[string]string{"arm": filepath.Join(dir, "echod-arm"), "arm-dot": filepath.Join(dir, "echod-arm-dot")},
+		map[string]string{"arm": filepath.Join(dir, "show.tar.gz"), "arm-dot": filepath.Join(dir, "dot.tar.gz")}, nil, out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m update.Manifest
+	if err := json.Unmarshal(encoded, &m); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Binaries["arm-dot"].URL; got != "https://example/download/0.0.8/echod-arm-dot" {
+		t.Errorf("dot binary at %q", got)
+	}
+	if got := m.Rootfs["arm-dot"].URL; got != "https://example/download/0.0.8/dot.tar.gz" {
+		t.Errorf("dot rootfs at %q", got)
+	}
+	if got := m.Rootfs["arm"].URL; got != "https://example/download/0.0.8/show.tar.gz" {
+		t.Errorf("show rootfs at %q", got)
+	}
+	if m.URL != "https://example/download/0.0.8/echod-arm" {
+		t.Errorf("flat fields carry %q, want the Show's arm build", m.URL)
+	}
+}
+
+// The Echo Dot 3's build and rootfs sit beside the Dot 2's on the same channel, each under its own key:
+// a Dot 2 handed the Dot 3's daemon, or the other way round, would come up on the wrong hardware.
+func TestTheDot3IsKeyedApartFromTheDot2(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{"echod-arm-dot": "dot", "echod-arm-donut": "donut", "dot.tar.gz": "d", "donut.tar.gz": "n"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := filepath.Join(dir, "manifest.json")
+	err := run(update.Manifest{Version: "1.0.31"}, "https://example/download/dot-v1.0.31",
+		map[string]string{"arm-dot": filepath.Join(dir, "echod-arm-dot"), "arm-donut": filepath.Join(dir, "echod-arm-donut")},
+		map[string]string{"arm-dot": filepath.Join(dir, "dot.tar.gz"), "arm-donut": filepath.Join(dir, "donut.tar.gz")}, nil, out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m update.Manifest
+	if err := json.Unmarshal(encoded, &m); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Binaries["arm-donut"].URL; got != "https://example/download/dot-v1.0.31/echod-arm-donut" {
+		t.Errorf("donut binary at %q", got)
+	}
+	if got := m.Rootfs["arm-donut"].URL; got != "https://example/download/dot-v1.0.31/donut.tar.gz" {
+		t.Errorf("donut rootfs at %q", got)
+	}
+	if m.Binaries["arm-dot"].SHA256 == m.Binaries["arm-donut"].SHA256 {
+		t.Error("the two Dots' builds carry the same hash")
+	}
+}
+
+// The Echo Dot 4th gen (brownie) sits beside the Dot 2, Dot 3 and Dot 5 on the same Dot channel, each
+// under its own binary and rootfs key so no Dot is ever offered another generation's image.
+func TestTheDot4IsKeyedApartFromTheOtherDots(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"echod-arm-dot":                        "dot2-bin",
+		"echod-arm-donut":                      "dot3-bin",
+		"echod-arm-cannoli":                    "dot5-bin",
+		"echod-arm-brownie":                    "dot4-bin",
+		"techo5-dot-rootfs-1.0.104.tar.gz":     "dot2-rootfs",
+		"techo5-donut-rootfs-1.0.104.tar.gz":   "dot3-rootfs",
+		"techo5-cannoli-rootfs-1.0.104.tar.gz": "dot5-rootfs",
+		"techo5-brownie-rootfs-1.0.104.tar.gz": "dot4-rootfs",
+	}
+	for name, body := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := filepath.Join(dir, "manifest.json")
+	from := "https://example/download/dot-v1.0.104"
+	err := run(update.Manifest{Version: "1.0.104"}, from,
+		map[string]string{
+			"arm-dot":     filepath.Join(dir, "echod-arm-dot"),
+			"arm-donut":   filepath.Join(dir, "echod-arm-donut"),
+			"arm-cannoli": filepath.Join(dir, "echod-arm-cannoli"),
+			"arm-brownie": filepath.Join(dir, "echod-arm-brownie"),
+		},
+		map[string]string{
+			"arm-dot":     filepath.Join(dir, "techo5-dot-rootfs-1.0.104.tar.gz"),
+			"arm-donut":   filepath.Join(dir, "techo5-donut-rootfs-1.0.104.tar.gz"),
+			"arm-cannoli": filepath.Join(dir, "techo5-cannoli-rootfs-1.0.104.tar.gz"),
+			"arm-brownie": filepath.Join(dir, "techo5-brownie-rootfs-1.0.104.tar.gz"),
+		}, nil, out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m update.Manifest
+	if err := json.Unmarshal(encoded, &m); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Binaries["arm-brownie"].URL; got != from+"/echod-arm-brownie" {
+		t.Errorf("brownie binary at %q, want %q", got, from+"/echod-arm-brownie")
+	}
+	if got := m.Rootfs["arm-brownie"].URL; got != from+"/techo5-brownie-rootfs-1.0.104.tar.gz" {
+		t.Errorf("brownie rootfs at %q, want %q", got, from+"/techo5-brownie-rootfs-1.0.104.tar.gz")
+	}
+	if got := m.Binaries["arm-cannoli"].URL; got != from+"/echod-arm-cannoli" {
+		t.Errorf("cannoli binary at %q, want %q", got, from+"/echod-arm-cannoli")
+	}
+	if got := m.Rootfs["arm-cannoli"].URL; got != from+"/techo5-cannoli-rootfs-1.0.104.tar.gz" {
+		t.Errorf("cannoli rootfs at %q, want %q", got, from+"/techo5-cannoli-rootfs-1.0.104.tar.gz")
+	}
+	if m.Binaries["arm-brownie"].SHA256 == m.Binaries["arm-cannoli"].SHA256 {
+		t.Error("brownie and cannoli binaries carry the same hash")
+	}
+	if m.Rootfs["arm-brownie"].SHA256 == m.Rootfs["arm-cannoli"].SHA256 {
+		t.Error("brownie and cannoli rootfs entries carry the same hash")
+	}
+	if m.URL != "" || m.SHA256 != "" || m.Size != 0 {
+		t.Errorf("flat fields were populated on a Dot-only release: url=%q sha256=%q size=%d", m.URL, m.SHA256, m.Size)
+	}
+	b, err := m.For("arm-brownie")
+	if err != nil {
+		t.Fatalf("For(arm-brownie): %v", err)
+	}
+	if b.URL != from+"/echod-arm-brownie" {
+		t.Errorf("For(arm-brownie) returned %q", b.URL)
+	}
+
+	// A release carrying only arm-brownie is accepted on its own too, without requiring another build flag.
+	onlyOut := filepath.Join(dir, "brownie-only.json")
+	if err := run(update.Manifest{Version: "1.0.104"}, from,
+		map[string]string{"arm-brownie": filepath.Join(dir, "echod-arm-brownie")},
+		map[string]string{"arm-brownie": filepath.Join(dir, "techo5-brownie-rootfs-1.0.104.tar.gz")},
+		nil, onlyOut); err != nil {
+		t.Fatalf("brownie-only run failed: %v", err)
+	}
+
+	// The Echo Pop's builds are keyed arm64-churro and are accepted on their own.
+	for name, body := range map[string]string{"echod-arm64-churro": "pop-bin", "techo5-churro-rootfs-1.0.104.tar.gz": "pop-rootfs"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	popOut := filepath.Join(dir, "churro-only.json")
+	if err := run(update.Manifest{Version: "1.0.104"}, from,
+		map[string]string{"arm64-churro": filepath.Join(dir, "echod-arm64-churro")},
+		map[string]string{"arm64-churro": filepath.Join(dir, "techo5-churro-rootfs-1.0.104.tar.gz")},
+		nil, popOut); err != nil {
+		t.Fatalf("churro-only run failed: %v", err)
+	}
+	pop, err := os.ReadFile(popOut)
+	if err != nil || !strings.Contains(string(pop), from+"/echod-arm64-churro") {
+		t.Errorf("churro manifest %q, %v", pop, err)
+	}
+}
+
+// The 2nd gen Show 8's rootfs is keyed apart from the other Shows' even though the two share the arm
+// binary: each would fail to boot on the other.
+func TestTheAthenaRootfsIsKeyedApart(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{"echod-arm": "show", "techo5-rootfs-0.0.8.tar.gz": "s", "techo5-rootfs-athena-0.0.8.tar.gz": "a"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := filepath.Join(dir, "manifest.json")
+	err := run(update.Manifest{Version: "0.0.8"}, "https://example/download/0.0.8",
+		map[string]string{"arm": filepath.Join(dir, "echod-arm")},
+		map[string]string{"arm": filepath.Join(dir, "techo5-rootfs-0.0.8.tar.gz"), "arm-athena": filepath.Join(dir, "techo5-rootfs-athena-0.0.8.tar.gz")}, nil, out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m update.Manifest
+	if err := json.Unmarshal(encoded, &m); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Rootfs["arm-athena"].URL; got != "https://example/download/0.0.8/techo5-rootfs-athena-0.0.8.tar.gz" {
+		t.Errorf("athena rootfs at %q", got)
+	}
+	if got := m.Rootfs["arm"].URL; got != "https://example/download/0.0.8/techo5-rootfs-0.0.8.tar.gz" {
+		t.Errorf("show rootfs at %q", got)
+	}
+	if m.Rootfs["arm"].SHA256 == m.Rootfs["arm-athena"].SHA256 {
+		t.Error("the two rootfs entries carry the same hash")
+	}
+}
+
+// The boot images, kernels and rescue bundles an installer downloads are named in the manifest so the
+// release key's signature covers them. Before this they were checked against the release's SHA256SUMS,
+// which nothing signs, so anything that could hand an installer a manifest of its own could hand it a
+// matching SHA256SUMS and a payload to go with it.
+func TestTheNamedAssetsAreMeasuredUnderTheirPublishedNames(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"echod-arm":              "show",
+		"techo5-boot-v0.0.9.img": "a boot image",
+		"techo5-spot-rescue.tar": "scripts this computer runs",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := filepath.Join(dir, "manifest.json")
+	err := run(update.Manifest{Version: "0.0.9"}, "https://example/download/0.0.9",
+		map[string]string{"arm": filepath.Join(dir, "echod-arm")}, nil,
+		[]string{filepath.Join(dir, "techo5-boot-v0.0.9.img"), filepath.Join(dir, "techo5-spot-rescue.tar")}, out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m update.Manifest
+	if err := json.Unmarshal(encoded, &m); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{
+		"techo5-boot-v0.0.9.img": "https://example/download/0.0.9/techo5-boot-v0.0.9.img",
+		"techo5-spot-rescue.tar": "https://example/download/0.0.9/techo5-spot-rescue.tar",
+	} {
+		b, ok := m.Asset(name)
+		if !ok {
+			t.Errorf("%s is not named in the manifest, so no installer can check it", name)
+			continue
+		}
+		if b.URL != want {
+			t.Errorf("%s is at %q, want %q", name, b.URL, want)
+		}
+		if len(b.SHA256) != 64 || b.Size <= 0 {
+			t.Errorf("%s was not measured: %+v", name, b)
+		}
+	}
+	if m.Assets["techo5-boot-v0.0.9.img"].SHA256 == m.Assets["techo5-spot-rescue.tar"].SHA256 {
+		t.Error("both assets were measured as the same file")
+	}
+
+	// A device reads the same manifest, and the fields it updates through are untouched by any of this.
+	var old deployed
+	if err := json.Unmarshal(encoded, &old); err != nil {
+		t.Fatal(err)
+	}
+	if old.Version != "0.0.9" || old.URL == "" || len(old.SHA256) != 64 || old.Size <= 0 {
+		t.Errorf("a device reading this manifest sees %+v, which it will refuse", old)
+	}
+}
+
+// Two files published under one name would overwrite each other in the manifest, and the installer
+// would then check one download against the other's hash. A release stops rather than publish that.
+func TestTwoAssetsUnderOneNameAreRefused(t *testing.T) {
+	dir := t.TempDir()
+	build := filepath.Join(dir, "echod-arm")
+	one, two := filepath.Join(dir, "one"), filepath.Join(dir, "two")
+	for _, d := range []string{one, two} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(d, "techo5-spot-rescue.tar"), []byte(d), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(build, []byte("show"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "manifest.json")
+	err := run(update.Manifest{Version: "0.0.9"}, "https://example/download/0.0.9",
+		map[string]string{"arm": build}, nil,
+		[]string{filepath.Join(one, "techo5-spot-rescue.tar"), filepath.Join(two, "techo5-spot-rescue.tar")}, out)
+	if err == nil {
+		t.Fatal("two files under one name were accepted, and a release would publish the manifest")
+	}
+	if !strings.Contains(err.Error(), "twice") {
+		t.Errorf("refused without saying why: %v", err)
+	}
+}
+
+// A rootfs under a key no flag names, as a board's own is, is published with -rootfs KEY=FILE beside
+// the named ones; a key given twice, or both ways, is refused.
+func TestARootfsUnderAKeyOfItsOwn(t *testing.T) {
+	extra := rootfsFiles{}
+	for _, bad := range []string{"", "arm-tablet", "=f.tar.gz", "arm-tablet=", "arm tablet=f.tar.gz"} {
+		if err := extra.Set(bad); err == nil {
+			t.Errorf("-rootfs %q was taken", bad)
+		}
+	}
+
+	dir := t.TempDir()
+	for name, body := range map[string]string{"echod-arm": "show", "techo5-rootfs-0.0.8.tar.gz": "s", "techo5-rootfs-tablet-0.0.8.tar.gz": "t"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := extra.Set("arm-tablet=" + filepath.Join(dir, "techo5-rootfs-tablet-0.0.8.tar.gz")); err != nil {
+		t.Fatal(err)
+	}
+	if err := extra.Set("arm-tablet=" + filepath.Join(dir, "techo5-rootfs-0.0.8.tar.gz")); err == nil {
+		t.Error("-rootfs arm-tablet was taken twice")
+	}
+	if err := withRootfs(map[string]string{"arm-tablet": "named.tar.gz"}, extra); err == nil {
+		t.Error("a key given by its own flag and by -rootfs was taken")
+	}
+
+	rootfses := map[string]string{"arm": filepath.Join(dir, "techo5-rootfs-0.0.8.tar.gz"), "arm-athena": ""}
+	if err := withRootfs(rootfses, extra); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "manifest.json")
+	if err := run(update.Manifest{Version: "0.0.8"}, "https://example/download/0.0.8",
+		map[string]string{"arm": filepath.Join(dir, "echod-arm")}, rootfses, nil, out); err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m update.Manifest
+	if err := json.Unmarshal(encoded, &m); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.Rootfs["arm-tablet"].URL; got != "https://example/download/0.0.8/techo5-rootfs-tablet-0.0.8.tar.gz" {
+		t.Errorf("the board's rootfs at %q", got)
+	}
+	if got := m.Rootfs["arm"].URL; got != "https://example/download/0.0.8/techo5-rootfs-0.0.8.tar.gz" {
+		t.Errorf("the Show's rootfs at %q", got)
+	}
+	if _, ok := m.Rootfs["arm-athena"]; ok {
+		t.Error("an empty rootfs flag was published")
+	}
+}

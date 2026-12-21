@@ -1,0 +1,82 @@
+name: ci
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: go test and vet
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: echod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5' # same as the toolchain line in echod/go.mod and the race container
+          cache-dependency-path: echod/go.sum
+      # Some tests need the "streaming" system user (same as the race container below).
+      - name: Create the streaming user
+        run: sudo useradd -r -M streaming
+        working-directory: .
+      - name: Test (host)
+        run: go test ./reloaded/... ./cmd/reloaded/... ./cmd/reloaded-compatjson/...
+      # The vendored TECHO5 packages are ARM-only: host vet covers only our own packages.
+      - name: Vet (host)
+        run: go vet ./reloaded/... ./cmd/reloaded/... ./cmd/reloaded-compatjson/...
+      - name: Vet (linux/arm v7)
+        run: go vet ./...
+        env:
+          GOOS: linux
+          GOARCH: arm
+          GOARM: '7'
+          CGO_ENABLED: '0'
+      - name: Build (linux/arm v7)
+        run: go build -trimpath -o /dev/null ./cmd/reloaded
+        env:
+          GOOS: linux
+          GOARCH: arm
+          GOARM: '7'
+          CGO_ENABLED: '0'
+
+  race:
+    name: go test -race
+    runs-on: ubuntu-latest
+    container: golang:1.27.5-bookworm
+    env:
+      GOFLAGS: -buildvcs=false
+    defaults:
+      run:
+        working-directory: echod
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test with the race detector
+        run: useradd -r -M streaming && go test -race ./reloaded/... ./cmd/reloaded/...
+
+  python:
+    name: installer tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ['3.9', '3.12']
+        # setup-python has no 3.9 build for the current ubuntu-latest image; the
+        # macOS and Windows cells still cover 3.9.
+        exclude:
+          - os: ubuntu-latest
+            python: '3.9'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit tests
+        run: python -m unittest discover tools/tests

@@ -1,0 +1,288 @@
+package setup
+
+import (
+	"fmt"
+	"html"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/patrik-dev/techo5-openhab/echod/internal/config"
+	"github.com/patrik-dev/techo5-openhab/echod/internal/feature/media"
+	"github.com/patrik-dev/techo5-openhab/echod/internal/feature/phone"
+	"github.com/patrik-dev/techo5-openhab/echod/internal/feature/voice"
+	"github.com/patrik-dev/techo5-openhab/echod/internal/hardware/speaker"
+	"github.com/patrik-dev/techo5-openhab/echod/internal/lib/safe"
+	"github.com/patrik-dev/techo5-openhab/echod/internal/lib/wake"
+)
+
+// speakerSection is what is changed most on Sound: the volume, the wake word, quiet hours, do
+// not disturb, and on a device with a jack where the sound goes. The Dot has no screen to set these on.
+//
+// Each field carries what the page showed beside it, and a save changes only what was changed on the
+// page: a volume turned up by voice while the page sat open is not put back by saving the wake word.
+func speakerSection(w http.ResponseWriter, token string) {
+	c := config.Get()
+	p := media.Get()
+	sectionOpen(w, "speaker", tr("web_speaker_title"), speakerSummary(p.Volume(), p.Quiet(), c.Home.DoNotDisturb)...)
+	fmt.Fprint(w, `<form method="post" action="/setup/save">`)
+	hidden(w, token, "speaker")
+	vol := p.Volume()
+	fmt.Fprintf(w, `<label for="volume">%s</label>
+	 <input id="volume" name="volume" type="number" min="0" max="%d" value="%d"><input type="hidden" name="was_volume" value="%d">`,
+		trf("web_speaker_volume_d", media.VolumeSteps), media.VolumeSteps, vol, vol)
+	if p.SpeakerGainAvailable() {
+		gain := p.SpeakerGain()
+		fmt.Fprintf(w, `<label for="gain">%s</label>
+	 <input id="gain" name="gain" type="number" min="0" max="%d" step="1" value="%d"><input type="hidden" name="was_gain" value="%d">
+	 <p>%s</p>`,
+			tr("web_speaker_gain"), config.SpeakerGainMax, gain, gain, tr("web_speaker_gain_note"))
+	}
+	if p.LouderTopAvailable() {
+		top := p.LouderTop()
+		fmt.Fprintf(w, `<p><label><input type="checkbox" name="top" value="yes" style="width:auto"%s> %s</label><input type="hidden" name="was_top" value="%t"></p>`, checkedIf(top), tr("web_speaker_louder_top"), top)
+	}
+	if p.JackSleepAvailable() {
+		js := p.JackSleep()
+		fmt.Fprintf(w, `<p><label><input type="checkbox" name="jack_sleep" value="yes" style="width:auto"%s> %s</label><input type="hidden" name="was_jack_sleep" value="%t"></p>`, checkedIf(js), tr("web_speaker_jack_sleep"), js)
+	}
+	louder := c.Speaker.LouderSpeech
+	fmt.Fprintf(w, `<p><label><input type="checkbox" name="louder" value="yes" style="width:auto"%s> %s</label><input type="hidden" name="was_louder" value="%t"></p>`, checkedIf(louder), tr("web_speaker_louder_speech"), louder)
+
+	if models := wake.Lib().AssistantModels(); len(models) > 0 {
+		cur := c.Wake.Slot(0).ID
+		fmt.Fprintf(w, `<label for="wakeword">%s</label><select id="wakeword" name="wakeword">`, tr("web_speaker_wake_word"))
+		// What is in force now is always the one shown, even when it is none of these (off, or a word
+		// since removed): otherwise the list would show the first, and a save would put it in force.
+		listed := false
+		for _, m := range models {
+			listed = listed || m.ID == cur
+		}
+		if !listed {
+			label := tr("web_off")
+			if cur != "" {
+				label = strings.ReplaceAll(cur, "_", " ")
+			}
+			fmt.Fprintf(w, `<option value="%s" selected>%s</option>`, html.EscapeString(cur), html.EscapeString(label))
+		}
+		for _, m := range models {
+			label := m.Phrase
+			if label == "" {
+				label = strings.ReplaceAll(m.ID, "_", " ")
+			}
+			fmt.Fprintf(w, `<option value="%s"%s>%s</option>`, html.EscapeString(m.ID), selected(m.ID == cur), html.EscapeString(label))
+		}
+		fmt.Fprintf(w, `</select><input type="hidden" name="was_wakeword" value="%s">`, html.EscapeString(cur))
+	}
+
+	choiceField(w, "quiet", tr("web_speaker_quiet_hours"), p.QuietChoices(), p.Quiet())
+	night := p.NightVolume()
+	fmt.Fprintf(w, `<label for="night">%s</label>
+	 <input id="night" name="night" type="number" min="0" max="%d" value="%d"><input type="hidden" name="was_night" value="%d">`,
+		tr("web_speaker_night_volume"), media.VolumeSteps, night, night)
+	voiceOff, callOff := p.VoiceOffset(), p.CallOffset()
+	fmt.Fprintf(w, `<label for="voicevol">%s</label>
+	 <input id="voicevol" name="voicevol" type="number" min="-%d" max="%d" value="%d"><input type="hidden" name="was_voicevol" value="%d">
+	 <label for="callvol">%s</label>
+	 <input id="callvol" name="callvol" type="number" min="-%d" max="%d" value="%d"><input type="hidden" name="was_callvol" value="%d">`,
+		tr("web_speaker_voice_volume"), media.VolumeSteps, media.VolumeSteps, voiceOff, voiceOff,
+		tr("web_speaker_call_volume"), media.VolumeSteps, media.VolumeSteps, callOff, callOff)
+	if speaker.HasJack {
+		choiceField(w, "output", tr("web_speaker_audio_output"), media.OutputChoices(), p.Output())
+	}
+	if speaker.Get().CanStereo() {
+		st := p.Stereo()
+		fmt.Fprintf(w, `<p><label><input type="checkbox" name="stereo" value="yes" style="width:auto"%s> %s</label><input type="hidden" name="was_stereo" value="%t"></p>`, checkedIf(st), tr("web_speaker_stereo"), st)
+	}
+
+	dnd := c.Home.DoNotDisturb
+	fmt.Fprintf(w, `<p><label><input type="checkbox" name="dnd" value="yes" style="width:auto"%s> %s</label><input type="hidden" name="was_dnd" value="%t"></p>`, checkedIf(dnd), tr("web_speaker_dnd"), dnd)
+	alsoOnRow(w, token, "speaker")
+	fmt.Fprintf(w, `<p><button type="submit">%s</button></p></form>`, tr("web_save"))
+	sectionClose(w)
+}
+
+// speakerSummary is the speaker's line on its shut card: the volume, quiet hours when there are any,
+// and do not disturb when it is on.
+func speakerSummary(volume int, quiet string, dnd bool) []string {
+	out := []string{trf("web_speaker_sum_volume_d_d", volume, media.VolumeSteps)}
+	if quiet != "" && quiet != "Off" {
+		out = append(out, trf("web_speaker_sum_quiet_hours_s", quiet))
+	}
+	if dnd {
+		out = append(out, tr("web_speaker_sum_dnd"))
+	}
+	return out
+}
+
+// choiceField is a list of choices with what the page showed beside it.
+func choiceField(w http.ResponseWriter, name, label string, choices []string, cur string) {
+	fmt.Fprintf(w, `<label for="%s">%s</label><select id="%s" name="%s">`, name, html.EscapeString(label), name, name)
+	for _, o := range choices {
+		fmt.Fprintf(w, `<option%s>%s</option>`, selected(o == cur), html.EscapeString(o))
+	}
+	fmt.Fprintf(w, `</select><input type="hidden" name="was_%s" value="%s">`, name, html.EscapeString(cur))
+}
+
+func checkedIf(on bool) string {
+	if on {
+		return " checked"
+	}
+	return ""
+}
+
+// changed is a field's value when the page sent one that differs from what it showed.
+func changed(r *http.Request, name string) (string, bool) {
+	if _, ok := r.PostForm[name]; !ok {
+		return "", false
+	}
+	v := r.PostFormValue(name)
+	return v, v != r.PostFormValue("was_"+name)
+}
+
+// level reads a 0..VolumeSteps field that changed, and whether it did; a bad one is a problem to show,
+// the words of the key bad with the most it can be.
+func level(r *http.Request, name, bad string) (n int, ok bool, problem string) {
+	v, ok := changed(r, name)
+	if !ok {
+		return 0, false, ""
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || n < 0 || n > media.VolumeSteps {
+		return 0, false, trf(bad, media.VolumeSteps)
+	}
+	return n, true, ""
+}
+
+// offset reads a -VolumeSteps..VolumeSteps field that changed, as level does for a level.
+func offset(r *http.Request, name, bad string) (n int, ok bool, problem string) {
+	v, ok := changed(r, name)
+	if !ok {
+		return 0, false, ""
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || n < -media.VolumeSteps || n > media.VolumeSteps {
+		return 0, false, trf(bad, media.VolumeSteps, media.VolumeSteps)
+	}
+	return n, true, ""
+}
+
+func saveSpeaker(r *http.Request) string {
+	_ = r.ParseForm()
+	p := media.Get()
+	// The numbers are read before anything is saved, so a mistyped one saves nothing rather than half.
+	vol, volChanged, problem := level(r, "volume", "web_speaker_bad_volume_d")
+	if problem != "" {
+		return problem
+	}
+	night, nightChanged, problem := level(r, "night", "web_speaker_bad_night_volume_d")
+	if problem != "" {
+		return problem
+	}
+	voiceOff, voiceChanged, problem := offset(r, "voicevol", "web_speaker_bad_voice_volume_d_d")
+	if problem != "" {
+		return problem
+	}
+	callOff, callChanged, problem := offset(r, "callvol", "web_speaker_bad_call_volume_d_d")
+	if problem != "" {
+		return problem
+	}
+	gain, gainChanged, problem := gainLevel(r, p.SpeakerGainAvailable())
+	if problem != "" {
+		return problem
+	}
+	if gainChanged {
+		if err := p.SetSpeakerGain(gain); err != nil {
+			return trf("web_speaker_gain_not_saved_s", err.Error())
+		}
+	}
+	if volChanged {
+		p.Adjust(vol - p.Volume())
+	}
+	// Off is shown, but not chosen here: the page offers words, and the screen or Home Assistant turns it off.
+	if v, ok := changed(r, "wakeword"); ok && v != "" {
+		known := false
+		for _, m := range wake.Lib().AssistantModels() {
+			known = known || m.ID == v
+		}
+		if !known {
+			return tr("web_speaker_unknown_wake_word")
+		}
+		// Loading a model takes a moment; the screen does it aside too.
+		safe.Go("wake word from the setup page", func() { voice.Get().ChooseWakeWord(v) })
+	}
+	if v, ok := changed(r, "quiet"); ok {
+		if !oneOf(v, p.QuietChoices()) {
+			return tr("web_speaker_unknown_quiet_hours")
+		}
+		p.SetQuiet(v)
+	}
+	if nightChanged {
+		p.SetNightVolume(night)
+	}
+	if voiceChanged {
+		p.SetVoiceOffset(voiceOff)
+	}
+	if callChanged {
+		p.SetCallOffset(callOff)
+	}
+	if v, ok := changed(r, "output"); ok && speaker.HasJack {
+		if !oneOf(v, media.OutputChoices()) {
+			return tr("web_speaker_unknown_output")
+		}
+		p.SetOutput(v)
+	}
+	// A checkbox left clear sends nothing, so these are read from whether they came.
+	if was := r.PostFormValue("was_stereo"); was != "" && speaker.Get().CanStereo() {
+		if on := r.PostFormValue("stereo") == "yes"; strconv.FormatBool(on) != was {
+			p.SetStereo(on)
+		}
+	}
+	if was := r.PostFormValue("was_top"); was != "" && p.LouderTopAvailable() {
+		if on := r.PostFormValue("top") == "yes"; strconv.FormatBool(on) != was {
+			p.SetLouderTop(on)
+		}
+	}
+	if was := r.PostFormValue("was_jack_sleep"); was != "" && p.JackSleepAvailable() {
+		if on := r.PostFormValue("jack_sleep") == "yes"; strconv.FormatBool(on) != was {
+			p.SetJackSleep(on)
+		}
+	}
+	if was := r.PostFormValue("was_louder"); was != "" {
+		if on := r.PostFormValue("louder") == "yes"; strconv.FormatBool(on) != was {
+			p.SetLouderSpeech(on)
+		}
+	}
+	if was := r.PostFormValue("was_dnd"); was != "" {
+		if on := r.PostFormValue("dnd") == "yes"; strconv.FormatBool(on) != was {
+			phone.Get().SetDoNotDisturb(on)
+		}
+	}
+	slog.Info("setup page: speaker and voice saved")
+	return ""
+}
+
+func gainLevel(r *http.Request, available bool) (n int, ok bool, problem string) {
+	v, ok := changed(r, "gain")
+	if !ok {
+		return 0, false, ""
+	}
+	if !available {
+		return 0, false, tr("web_speaker_gain_unsupported")
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || n < 0 || n > config.SpeakerGainMax {
+		return 0, false, trf("web_speaker_bad_gain_d", config.SpeakerGainMax)
+	}
+	return n, true, ""
+}
+
+func oneOf(v string, list []string) bool {
+	for _, o := range list {
+		if o == v {
+			return true
+		}
+	}
+	return false
+}

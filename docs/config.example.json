@@ -1,0 +1,99 @@
+{
+  "gemini": {
+    "api_key": "<GEMINI_KEY>",
+    "model": "gemini-3.5-flash-lite",
+    "live_model": "gemini-3.8-live",
+    "tts_model": "gemini-3.8-flash-lite-tts",
+    "tts_fallback": "gemini-3.8-flash-tts",
+    "tts_voice": "Kore"
+  },
+  "openhab": {
+    "url": "http://<OPENHAB_HOST>:8080",
+    "token": "<OPENHAB_TOKEN>",
+    "voice_items": []
+  },
+  "wake": {
+    "model": "alexa",
+    "cutoff": 0
+  },
+  "voice": {
+    "mode": "live",
+    "max_listen": "8s",
+    "follow_up": "6s",
+    "timeout": "10s"
+  },
+  "api": {
+    "listen": ":8181",
+    "token": "<API_TOKEN>"
+  },
+  "announce": {
+    "volume": 6,
+    "ring_in_quiet": true,
+    "phrases": [
+      "Es klingelt an der Haustür."
+    ],
+    "banner_seconds": "20s"
+  },
+  "cameras": {
+    "haustuer": {
+      "host": "<CAMERA_HOST>",
+      "user": "<CAMERA_USER>",
+      "password": "<CAMERA_PASSWORD>",
+      "stream": "main",
+      "view_seconds": "60s",
+      "trigger_item": ""
+    }
+  },
+  "display": {
+    "brightness": 160,
+    "idle_brightness": 40
+  },
+  "music": {
+    "volume": 4,
+    "duck_db": -15
+  },
+  "radio": {
+    "favorites": [
+      { "name": "<STATION_NAME>", "url": "https://<STREAM_HOST>/<STREAM_PATH>" }
+    ]
+  },
+  "airplay": {
+    "enabled": true,
+    "name": "Echo Show",
+    "mode": "airplay2"
+  },
+  "music_assistant": {
+    "url": "http://<adresse>:8095",
+    "token": "",
+    "player": ""
+  },
+  "panel": {
+    "columns": 4,
+    "rows": 2,
+    "tiles": [
+      { "item": "<ITEM_NAME>", "label": "<LABEL>", "icon": "lightbulb", "kind": "" },
+      { "item": "<ITEM_NAME>", "label": "", "icon": "", "kind": "scene" }
+    ],
+    "power": [
+      { "item": "<POWER_ITEM_NAME>", "label": "<LABEL>", "icon": "" }
+    ],
+    "weather": {
+      "latitude": null,
+      "longitude": null,
+      "temp_item": "",
+      "high_item": "",
+      "low_item": ""
+    }
+  },
+  "night": {
+    "enabled": true,
+    "from": "23:00",
+    "to": "07:00",
+    "screen": "clock",
+    "brightness": 8,
+    "wake": false
+  },
+  "web": {
+    "enabled": true
+  }
+}

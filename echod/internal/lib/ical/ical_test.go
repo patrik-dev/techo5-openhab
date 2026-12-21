@@ -1,0 +1,258 @@
+package ical
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func cal(events ...string) string {
+	return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + strings.Join(events, "") + "END:VCALENDAR\r\n"
+}
+
+func ev(lines ...string) string {
+	return "BEGIN:VEVENT\r\n" + strings.Join(lines, "\r\n") + "\r\nEND:VEVENT\r\n"
+}
+
+func events(t *testing.T, ics string, from, to time.Time) []Event {
+	t.Helper()
+	out, err := Events(strings.NewReader(ics), from, to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func denver(t *testing.T) *time.Location {
+	t.Helper()
+	l, err := time.LoadLocation("America/Denver")
+	if err != nil {
+		t.Skip("no zone database")
+	}
+	return l
+}
+
+func TestOneOffAndAllDay(t *testing.T) {
+	old := time.Local
+	time.Local = denver(t)
+	defer func() { time.Local = old }()
+	ics := cal(
+		ev("UID:a", "SUMMARY:Dentist", "DTSTART;TZID=America/Denver:20261005T140000", "DTEND;TZID=America/Denver:20261005T150000"),
+		ev("UID:b", "SUMMARY:Trip", "DTSTART;VALUE=DATE:20261010", "DTEND;VALUE=DATE:20261013", "LOCATION:Lake\\, cabin"),
+		ev("UID:c", "SUMMARY:Call", "DTSTART:20261007T200000Z", "DURATION:PT30M"),
+	)
+	got := events(t, ics, time.Date(2026, 10, 1, 0, 0, 0, 0, time.Local), time.Date(2026, 11, 1, 0, 0, 0, 0, time.Local))
+	if len(got) != 3 {
+		t.Fatalf("got %d events: %+v", len(got), got)
+	}
+	if got[0].Summary != "Dentist" || got[0].Start.Hour() != 14 || got[0].End.Sub(got[0].Start) != time.Hour {
+		t.Errorf("dentist: %+v", got[0])
+	}
+	if got[1].Summary != "Call" || got[1].Start.Hour() != 14 || got[1].End.Sub(got[1].Start) != 30*time.Minute {
+		t.Errorf("call at 20:00 UTC is 14:00 in Denver: %+v", got[1])
+	}
+	if !got[2].AllDay || got[2].Start.Day() != 10 || got[2].End.Day() != 13 || got[2].Location != "Lake, cabin" {
+		t.Errorf("trip: %+v", got[2])
+	}
+}
+
+// A weekly class on Tuesdays and Thursdays, one week skipped, keeps its hour across the change of clocks.
+func TestWeeklyWithAnExceptionAcrossTheClockChange(t *testing.T) {
+	old := time.Local
+	time.Local = denver(t)
+	defer func() { time.Local = old }()
+	ics := cal(ev("UID:w", "SUMMARY:Class", "DTSTART;TZID=America/Denver:20261020T180000", "DTEND;TZID=America/Denver:20261020T190000",
+		"RRULE:FREQ=WEEKLY;BYDAY=TU,TH;UNTIL=20261115T235959Z", "EXDATE;TZID=America/Denver:20261029T180000"))
+	got := events(t, ics, time.Date(2026, 10, 1, 0, 0, 0, 0, time.Local), time.Date(2026, 12, 1, 0, 0, 0, 0, time.Local))
+	var days []int
+	for _, e := range got {
+		days = append(days, e.Start.Day())
+		if e.Start.Hour() != 18 {
+			t.Errorf("%v is not at six in the evening", e.Start)
+		}
+	}
+	want := []int{20, 22, 27, 3, 5, 10, 12} // the 29th is skipped; the rule ends on the 15th
+	if len(days) != len(want) {
+		t.Fatalf("days %v, want %v", days, want)
+	}
+	for i := range want {
+		if days[i] != want[i] {
+			t.Fatalf("days %v, want %v", days, want)
+		}
+	}
+}
+
+func TestMonthlyAndYearly(t *testing.T) {
+	ics := cal(
+		ev("UID:m", "SUMMARY:Payday", "DTSTART:20260130T090000", "RRULE:FREQ=MONTHLY;BYDAY=-1FR"),
+		ev("UID:y", "SUMMARY:Birthday", "DTSTART;VALUE=DATE:19900314", "RRULE:FREQ=YEARLY"),
+		ev("UID:t", "SUMMARY:Thanksgiving", "DTSTART;VALUE=DATE:20201126", "RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=4TH"),
+		ev("UID:31", "SUMMARY:Rent", "DTSTART:20260131T080000", "RRULE:FREQ=MONTHLY;COUNT=4"),
+	)
+	got := events(t, ics, time.Date(2026, 1, 1, 0, 0, 0, 0, time.Local), time.Date(2027, 1, 1, 0, 0, 0, 0, time.Local))
+	count := map[string][]string{}
+	for _, e := range got {
+		count[e.Summary] = append(count[e.Summary], e.Start.Format("01-02"))
+	}
+	if len(count["Payday"]) != 12 || count["Payday"][9] != "10-30" {
+		t.Errorf("last Fridays: %v", count["Payday"])
+	}
+	if len(count["Birthday"]) != 1 || count["Birthday"][0] != "03-14" {
+		t.Errorf("birthday: %v", count["Birthday"])
+	}
+	if len(count["Thanksgiving"]) != 1 || count["Thanksgiving"][0] != "11-26" {
+		t.Errorf("thanksgiving 2026: %v", count["Thanksgiving"])
+	}
+	// The 31st happens in January, March, May and July: four times, none of them moved into another month.
+	if strings.Join(count["Rent"], " ") != "01-31 03-31 05-31 07-31" {
+		t.Errorf("rent: %v", count["Rent"])
+	}
+}
+
+// With both BYDAY and BYMONTHDAY a month's days are those that are both: Friday the 13th, not every Friday.
+func TestMonthDayAndWeekday(t *testing.T) {
+	ics := cal(
+		ev("UID:f", "SUMMARY:Friday 13th", "DTSTART:20260213T190000", "RRULE:FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13"),
+		ev("UID:y", "SUMMARY:November", "DTSTART:20201113T190000", "RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=FR;BYMONTHDAY=13"),
+		ev("UID:l", "SUMMARY:Month end", "DTSTART:20260131T170000", "RRULE:FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=3"),
+	)
+	got := events(t, ics, time.Date(2026, 1, 1, 0, 0, 0, 0, time.Local), time.Date(2027, 1, 1, 0, 0, 0, 0, time.Local))
+	days := map[string][]string{}
+	for _, e := range got {
+		days[e.Summary] = append(days[e.Summary], e.Start.Format("01-02"))
+	}
+	for _, c := range []struct{ summary, want string }{
+		{"Friday 13th", "02-13 03-13 11-13"},
+		{"November", "11-13"},
+		{"Month end", "01-31 02-28 03-31"}, // BYMONTHDAY alone is as before
+	} {
+		if got := strings.Join(days[c.summary], " "); got != c.want {
+			t.Errorf("%s: %q, want %q", c.summary, got, c.want)
+		}
+	}
+}
+
+// A daily rule with BYDAY happens only on those days, as Thunderbird writes "every weekday": COUNT counts
+// only the days that happen, INTERVAL steps before the days are picked, and a rule none of whose
+// steps fall on its days still ends.
+func TestDailyByDay(t *testing.T) {
+	ics := cal(
+		ev("UID:wd", "SUMMARY:Weekday", "DTSTART:20261005T090000", "RRULE:FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR"),
+		ev("UID:c", "SUMMARY:Counted", "DTSTART:20261005T090000", "RRULE:FREQ=DAILY;BYDAY=MO,WE,FR;COUNT=4"),
+		ev("UID:i", "SUMMARY:Every other", "DTSTART:20261005T090000", "RRULE:FREQ=DAILY;INTERVAL=2;BYDAY=MO,TU,WE,TH,FR"),
+		ev("UID:n", "SUMMARY:Never", "DTSTART:20261005T090000", "RRULE:FREQ=DAILY;INTERVAL=7;BYDAY=TU"),
+	)
+	got := events(t, ics, time.Date(2026, 10, 5, 0, 0, 0, 0, time.Local), time.Date(2026, 10, 14, 0, 0, 0, 0, time.Local))
+	days := map[string][]string{}
+	for _, e := range got {
+		days[e.Summary] = append(days[e.Summary], e.Start.Format("01-02"))
+	}
+	for _, c := range []struct{ summary, want string }{
+		{"Weekday", "10-05 10-06 10-07 10-08 10-09 10-12 10-13"}, // not Saturday the 10th or Sunday the 11th
+		{"Counted", "10-05 10-07 10-09 10-12"},
+		{"Every other", "10-05 10-07 10-09 10-13"}, // the step to Sunday the 11th is left out
+		{"Never", ""},
+	} {
+		if got := strings.Join(days[c.summary], " "); got != c.want {
+			t.Errorf("%s: %q, want %q", c.summary, got, c.want)
+		}
+	}
+}
+
+// A DURATION in days is days on the calendar, not 24 hours each (RFC 5545 3.3.6): across the change of
+// clocks a day is 23 or 25 hours, so an all-day event still ends at midnight and a timed one at its hour.
+func TestDurationInDaysAcrossTheClockChange(t *testing.T) {
+	old := time.Local
+	time.Local = denver(t)
+	defer func() { time.Local = old }()
+	ics := cal(
+		ev("UID:s", "SUMMARY:Sundays", "DTSTART;VALUE=DATE:20260301", "DURATION:P1D", "RRULE:FREQ=WEEKLY;COUNT=2"),
+		ev("UID:f", "SUMMARY:Retreat", "DTSTART;TZID=America/Denver:20261031T120000", "DURATION:P1DT30M"),
+	)
+	got := events(t, ics, time.Date(2026, 1, 1, 0, 0, 0, 0, time.Local), time.Date(2027, 1, 1, 0, 0, 0, 0, time.Local))
+	if len(got) != 3 {
+		t.Fatalf("got %d events: %+v", len(got), got)
+	}
+	if want := time.Date(2026, 3, 9, 0, 0, 0, 0, time.Local); !got[1].End.Equal(want) {
+		t.Errorf("the Sunday clocks go forward ends %v, want %v", got[1].End, want)
+	}
+	if want := time.Date(2026, 11, 1, 12, 30, 0, 0, time.Local); !got[2].End.Equal(want) {
+		t.Errorf("a day and half an hour from noon the day before clocks go back ends %v, want %v", got[2].End, want)
+	}
+	if got := events(t, ics, time.Date(2026, 3, 9, 0, 0, 0, 0, time.Local), time.Date(2026, 3, 10, 0, 0, 0, 0, time.Local)); len(got) != 0 {
+		t.Errorf("the Sunday spills into Monday: %+v", got)
+	}
+}
+
+// WKST is the day a rule's weeks start on, which picks the days of a weekly rule with an INTERVAL: RFC
+// 5545's own example, every other week on Tuesday and Sunday, is other Sundays when weeks start on Sunday.
+func TestWeeklyWeekStart(t *testing.T) {
+	ics := cal(
+		ev("UID:mo", "SUMMARY:Monday", "DTSTART:19970805T090000", "RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYDAY=TU,SU;WKST=MO"),
+		ev("UID:su", "SUMMARY:Sunday", "DTSTART:19970805T090000", "RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYDAY=TU,SU;WKST=SU"),
+		ev("UID:no", "SUMMARY:Default", "DTSTART:19970805T090000", "RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=4;BYDAY=TU,SU"),
+	)
+	got := events(t, ics, time.Date(1997, 8, 1, 0, 0, 0, 0, time.Local), time.Date(1997, 10, 1, 0, 0, 0, 0, time.Local))
+	days := map[string][]string{}
+	for _, e := range got {
+		days[e.Summary] = append(days[e.Summary], e.Start.Format("01-02"))
+	}
+	for _, c := range []struct{ summary, want string }{
+		{"Monday", "08-05 08-10 08-19 08-24"},
+		{"Sunday", "08-05 08-17 08-19 08-31"},
+		{"Default", "08-05 08-10 08-19 08-24"}, // weeks start on Monday when the rule does not say
+	} {
+		if got := strings.Join(days[c.summary], " "); got != c.want {
+			t.Errorf("%s: %q, want %q", c.summary, got, c.want)
+		}
+	}
+}
+
+func TestMovedAndCanceledOccurrences(t *testing.T) {
+	ics := cal(
+		ev("UID:s", "SUMMARY:Standup", "DTSTART:20261005T090000", "DTEND:20261005T091500", "RRULE:FREQ=DAILY;COUNT=5"),
+		ev("UID:s", "SUMMARY:Standup (late)", "RECURRENCE-ID:20261006T090000", "DTSTART:20261006T110000", "DTEND:20261006T111500"),
+		ev("UID:s", "SUMMARY:Standup", "RECURRENCE-ID:20261008T090000", "DTSTART:20261008T090000", "STATUS:CANCELLED"),
+	)
+	got := events(t, ics, time.Date(2026, 10, 1, 0, 0, 0, 0, time.Local), time.Date(2026, 11, 1, 0, 0, 0, 0, time.Local))
+	var s []string
+	for _, e := range got {
+		s = append(s, e.Start.Format("02 15:04")+" "+e.Summary)
+	}
+	want := "05 09:00 Standup|06 11:00 Standup (late)|07 09:00 Standup|09 09:00 Standup"
+	if strings.Join(s, "|") != want {
+		t.Errorf("got %q\nwant %q", strings.Join(s, "|"), want)
+	}
+}
+
+// Outlook names zones its own way, long lines are folded, and alarms inside an event are not events.
+func TestOutlookZonesFoldingAndAlarms(t *testing.T) {
+	old := time.Local
+	time.Local = denver(t)
+	defer func() { time.Local = old }()
+	ics := cal(ev("UID:o", "SUMMARY:A meeting with a very long", " name that was folded",
+		"DTSTART;TZID=Eastern Standard Time:20261012T100000", "DTEND;TZID=Eastern Standard Time:20261012T110000",
+		"BEGIN:VALARM", "TRIGGER:-PT15M", "SUMMARY:not an event", "END:VALARM"))
+	got := events(t, ics, time.Date(2026, 10, 1, 0, 0, 0, 0, time.Local), time.Date(2026, 11, 1, 0, 0, 0, 0, time.Local))
+	if len(got) != 1 {
+		t.Fatalf("got %+v", got)
+	}
+	if got[0].Summary != "A meeting with a very longname that was folded" || got[0].Start.Hour() != 8 {
+		t.Errorf("got %+v (10:00 Eastern is 8:00 Mountain)", got[0])
+	}
+}
+
+// An event starting in the hour repeated when the clocks go back ends after it starts: 01:30 MST
+// (the second 01:30) plus PT30M is 02:00 MST, not 01:00 MST.
+func TestDurationInTheRepeatedHour(t *testing.T) {
+	den, err := time.LoadLocation("America/Denver")
+	if err != nil {
+		t.Skip("no tz database:", err)
+	}
+	start := time.Date(2026, 11, 1, 8, 30, 0, 0, time.UTC).In(den) // 01:30 MST, after the change
+	v := &vevent{duration: 30 * time.Minute}
+	end := v.endFor(start)
+	if got := end.Sub(start); got != 30*time.Minute {
+		t.Errorf("end %v is %v after start %v, want 30m", end, got, start)
+	}
+}

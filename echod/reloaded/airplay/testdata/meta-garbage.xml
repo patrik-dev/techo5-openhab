@@ -1,0 +1,13 @@
+nonsense that is no item at all
+<item><type>zz</type><code>q</code></item>
+<item><type>636f7265</type><code>6d696e6d</code><length>15</length>
+<data encoding="base64">
+!!!notbase64!!!</data></item>
+</bogus>
+<<<>>>&&&
+<item><type>636f7265</type><code>6d696e6d</code><length>8</length>
+<data encoding="base64">
+RGFuYWNo</data></item>
+<item><type>73736e63</type><code>70656e64</code><length>0</length>
+<data encoding="base64">
+</data></item>

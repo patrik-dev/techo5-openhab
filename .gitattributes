@@ -1,0 +1,21 @@
+# Shell scripts and everything that lands on the device must stay LF whatever
+# the checkout platform does; the rest follows the platform.
+* text=auto
+*.sh text eol=lf
+*.py text eol=lf
+*.ps1 text eol=crlf
+*.patch text eol=lf
+tools/*.sh text eol=lf
+tools/linux/** text eol=lf
+*.png binary
+*.tflite binary
+*.ttf binary
+*.pcm binary
+*.ulaw binary
+# The icon names are read at run time and must not grow a CR on a Windows checkout.
+echod/internal/lib/mdi/names.txt text eol=lf
+# Golden test data: binary, byte for byte.
+echod/internal/lib/mwwfront/testdata/* binary
+echod/third_party/microwakeword/testdata/*.bin binary
+echod/internal/feature/person/testdata/*.gray binary
+tools/rc.local text eol=lf

@@ -1,0 +1,248 @@
+[
+  {
+    "player_id": "abc123",
+    "provider": "airplay",
+    "type": "player",
+    "name": "Testplayer",
+    "available": true,
+    "device_info": {
+      "model": "TestModel",
+      "manufacturer": "000000000000",
+      "software_version": null,
+      "model_id": null,
+      "manufacturer_id": null,
+      "identifiers": {
+        "mac_address": "abc123",
+        "ip_address": "abc122",
+        "airplay_id": "abc125"
+      }
+    },
+    "supported_features": [
+      "volume_set",
+      "set_members",
+      "volume_mute"
+    ],
+    "playback_state": "idle",
+    "elapsed_time": null,
+    "elapsed_time_last_updated": null,
+    "powered": true,
+    "volume_level": 20,
+    "volume_muted": null,
+    "group_members": [],
+    "static_group_members": [],
+    "can_group_with": [],
+    "synced_to": null,
+    "active_sound_mode": null,
+    "sound_mode_list": [],
+    "options": [],
+    "active_source": "abc123",
+    "source_list": [
+      {
+        "id": "abc123",
+        "name": "Testplayer",
+        "passive": false,
+        "is_input": false,
+        "owner_player_id": null,
+        "can_play_pause": true,
+        "can_seek": true,
+        "can_next_previous": true,
+        "can_shuffle": false,
+        "can_repeat": false,
+        "shuffle_enabled": null,
+        "repeat_mode": null,
+        "account_id": null
+      }
+    ],
+    "active_group": null,
+    "current_media": {
+      "uri": "builtin://radio/https://example.test/stream",
+      "media_type": "radio",
+      "title": "TestTitle",
+      "artist": null,
+      "album": "TestAlbum",
+      "album_artist": null,
+      "image_url": null,
+      "palette": null,
+      "duration": null,
+      "stream_duration": null,
+      "source_id": "abc123",
+      "queue_item_id": "abc123",
+      "custom_data": null,
+      "elapsed_time": 223.5,
+      "elapsed_time_last_updated": 1797782411.027627
+    },
+    "enabled": true,
+    "hide_in_ui": false,
+    "private": false,
+    "expose_to_ha": true,
+    "icon": "speaker",
+    "group_volume": 20,
+    "group_volume_muted": null,
+    "extra_attributes": {},
+    "power_control": "none",
+    "volume_control": "abc125",
+    "mute_control": "abc125",
+    "output_protocols": [
+      {
+        "output_protocol_id": "native",
+        "name": "Testplayer",
+        "protocol_domain": "sendspin",
+        "is_native": true,
+        "priority": 0,
+        "available": false,
+        "derived_from": null
+      },
+      {
+        "output_protocol_id": "abc125",
+        "name": "Testplayer",
+        "protocol_domain": "airplay",
+        "is_native": false,
+        "priority": 10,
+        "available": true,
+        "derived_from": null
+      }
+    ],
+    "active_output_protocol": null,
+    "needs_setup": false,
+    "setup_reason": null,
+    "has_setup_flow": true,
+    "sleep_timer_expires_at": null,
+    "sleep_timer_mode": null,
+    "active_source_audio": null,
+    "legacy_ids": [],
+    "last_seen": 1797782528.967352,
+    "unavailable_since": null,
+    "protocols": [
+      {
+        "protocol_id": "abc125",
+        "domain": "airplay",
+        "provider": "airplay",
+        "role": "audio",
+        "available": true,
+        "active": false
+      },
+      {
+        "protocol_id": "ap-000000000000",
+        "domain": "sendspin",
+        "provider": "sendspin",
+        "role": "native",
+        "available": false,
+        "active": false
+      }
+    ],
+    "channel_layout": null,
+    "display_name": "Testplayer",
+    "state": "idle"
+  },
+  {
+    "player_id": "abc124",
+    "provider": "airplay",
+    "type": "player",
+    "name": "Testplayer",
+    "available": false,
+    "device_info": {
+      "model": "TestModel",
+      "manufacturer": "000000000000",
+      "software_version": null,
+      "model_id": null,
+      "manufacturer_id": null,
+      "identifiers": {}
+    },
+    "supported_features": [],
+    "playback_state": "idle",
+    "elapsed_time": null,
+    "elapsed_time_last_updated": null,
+    "powered": true,
+    "volume_level": null,
+    "volume_muted": null,
+    "group_members": [],
+    "static_group_members": [],
+    "can_group_with": [],
+    "synced_to": null,
+    "active_sound_mode": null,
+    "sound_mode_list": [],
+    "options": [],
+    "active_source": "abc124",
+    "source_list": [
+      {
+        "id": "abc124",
+        "name": "Testplayer",
+        "passive": false,
+        "is_input": false,
+        "owner_player_id": null,
+        "can_play_pause": false,
+        "can_seek": false,
+        "can_next_previous": false,
+        "can_shuffle": false,
+        "can_repeat": false,
+        "shuffle_enabled": null,
+        "repeat_mode": null,
+        "account_id": null
+      }
+    ],
+    "active_group": null,
+    "current_media": null,
+    "enabled": true,
+    "hide_in_ui": false,
+    "private": false,
+    "expose_to_ha": true,
+    "icon": "speaker",
+    "group_volume": 0,
+    "group_volume_muted": null,
+    "extra_attributes": {},
+    "power_control": "none",
+    "volume_control": "none",
+    "mute_control": "none",
+    "output_protocols": [
+      {
+        "output_protocol_id": "apabc123",
+        "name": "Testplayer",
+        "protocol_domain": "airplay",
+        "is_native": false,
+        "priority": 10,
+        "available": false,
+        "derived_from": null
+      },
+      {
+        "output_protocol_id": "spb_abc123",
+        "name": "Testplayer",
+        "protocol_domain": "sendspin",
+        "is_native": false,
+        "priority": 40,
+        "available": false,
+        "derived_from": "apabc123"
+      }
+    ],
+    "active_output_protocol": null,
+    "needs_setup": false,
+    "setup_reason": null,
+    "has_setup_flow": false,
+    "sleep_timer_expires_at": null,
+    "sleep_timer_mode": null,
+    "active_source_audio": null,
+    "legacy_ids": [],
+    "last_seen": 1797782098.1126134,
+    "unavailable_since": 1797782098.1126134,
+    "protocols": [
+      {
+        "protocol_id": "apabc123",
+        "domain": "airplay",
+        "provider": "airplay",
+        "role": "audio",
+        "available": false,
+        "active": false
+      },
+      {
+        "protocol_id": "spb_abc123",
+        "domain": "sendspin",
+        "provider": "sendspin",
+        "role": "audio",
+        "available": false,
+        "active": false
+      }
+    ],
+    "channel_layout": null,
+    "display_name": "Testplayer",
+    "state": "idle"
+  }
+]

@@ -1,0 +1,71 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: build and draft release
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # create the draft release
+      id-token: write      # sign the attestation
+      attestations: write
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5' # same as the toolchain line in echod/go.mod and the race container
+          cache-dependency-path: echod/go.sum
+      - name: Build reloaded-arm
+        working-directory: echod
+        env:
+          GOOS: linux
+          GOARCH: arm
+          GOARM: '7'
+          CGO_ENABLED: '0'
+        # Same flags as tools/build.ps1, plus the tag as the version.
+        run: |
+          mkdir -p ../dist
+          go build -trimpath -ldflags "-s -w -X main.version=${TAG}" -o ../dist/reloaded-arm ./cmd/reloaded
+      - name: Write compat.json
+        working-directory: echod
+        run: go run ./cmd/reloaded-compatjson > ../dist/compat.json
+      - name: Write SHA256SUMS
+        working-directory: dist
+        run: sha256sum reloaded-arm compat.json > SHA256SUMS
+      - name: Attest reloaded-arm
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/reloaded-arm
+      # The tested TECHO5 versions head the notes (from compat.json, the one list); gh puts the
+      # generated notes (changes since the last tag) after them.
+      - name: Write the release notes
+        run: |
+          versions=$(jq -r '.techo5 | join(", ")' dist/compat.json)
+          board=$(jq -r '.board' dist/compat.json)
+          if [ "$board" = cronos ]; then device="Echo Show 5 (2nd gen, cronos)"; geraet="Echo Show 5 (2. Generation, cronos)"
+          else device="board $board"; geraet="Board $board"; fi
+          {
+            echo "Tested with TECHO5: ${versions} on ${device}."
+            echo
+            echo "Getestet mit TECHO5: ${versions} auf ${geraet}."
+            echo
+          } > dist/notes.md
+          cat dist/notes.md
+      - name: Create the draft release
+        run: |
+          gh release create "$TAG" --draft --verify-tag --title "$TAG" \
+            --notes-file dist/notes.md --generate-notes \
+            dist/reloaded-arm dist/compat.json dist/SHA256SUMS

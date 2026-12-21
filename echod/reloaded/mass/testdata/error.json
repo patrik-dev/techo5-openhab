@@ -1,0 +1,76 @@
+{
+  "cases": [
+    {
+      "command": "info",
+      "token": "none",
+      "status": 401,
+      "body": ""
+    },
+    {
+      "command": "info",
+      "token": "wrong",
+      "status": 401,
+      "body": ""
+    },
+    {
+      "command": "nonexistent/cmd",
+      "args": {},
+      "status": 400,
+      "body": ""
+    },
+    {
+      "command": "players/get",
+      "args": {},
+      "note": "required argument missing",
+      "status": 400,
+      "body": ""
+    },
+    {
+      "command": "players/get",
+      "args": {
+        "player_id": "abc123"
+      },
+      "note": "unknown id, raise_unavailable not set",
+      "status": 200,
+      "body": null
+    },
+    {
+      "command": "players/get",
+      "args": {
+        "player_id": "abc123",
+        "raise_unavailable": true
+      },
+      "note": "unknown id",
+      "status": 404,
+      "body": ""
+    },
+    {
+      "command": "player_queues/get",
+      "args": {
+        "queue_id": "abc123"
+      },
+      "note": "unknown queue",
+      "status": 200,
+      "body": null
+    },
+    {
+      "command": "player_queues/stop",
+      "args": {
+        "queue_id": "abc123"
+      },
+      "note": "unknown queue",
+      "status": 404,
+      "body": ""
+    },
+    {
+      "command": "music/search",
+      "args": {
+        "search_query": "Testlied",
+        "bogus": 1
+      },
+      "note": "unknown argument is ignored",
+      "status": 200,
+      "body": "SearchResults"
+    }
+  ]
+}

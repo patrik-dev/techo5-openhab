@@ -1,0 +1,50 @@
+{
+  "_comment": "Public part of the export rules for tools/export-public.py. House and owner specific patterns are NOT here: they live in the git-ignored local/export-private.json. 'exclude': paths never copied (a trailing / means the whole folder). 'patterns': generic checks run on every exported file, the commit message and the author. 'allow': exceptions for the generic patterns only, each with 'rule' = 'path:regex' (exact path; the regex must match at the start of the hit), the 'kind' it covers and the reason in 'why'. 'vendored': paths of vendored upstream code, exempt from the generic patterns only (private literals, item names and secrets are still checked there); 'include' and 'except' are globs where ** crosses folders.",
+  "exclude": [
+    "local/",
+    "key/",
+    "bin/",
+    ".superpowers/",
+    "docs/superpowers/",
+    "docs/abnahme.md",
+    "docs/testliste.md",
+    "docs/entscheidungen.md",
+    "docs/mockups/",
+    "docs/device.md",
+    "docs/messung.md"
+  ],
+  "patterns": [
+    {
+      "kind": "private-ipv4",
+      "builtin": "private_ipv4",
+      "why": "RFC 1918 host addresses (10/8, 172.16/12, 192.168/16) point at a real LAN; the documentation ranges 192.0.2.0/24, 198.51.100.0/24 and 203.0.113.0/24 are not private and pass, and so do the three RFC 1918 block definitions themselves (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)"
+    },
+    {
+      "kind": "windows-user-path",
+      "regex": "(?i)C:\\\\Users\\\\",
+      "why": "a Windows profile path names the local account"
+    },
+    {
+      "kind": "posix-user-path",
+      "regex": "(?i)/c/User[s]/",
+      "why": "the same profile path as Git Bash writes it (written User[s] so this file passes its own scan)"
+    }
+  ],
+  "vendored": {
+    "_comment": "TECHO5's public code, v1.6.84, see UPSTREAM.md. Our own code (reloaded) and the module files we rewrote are not vendored.",
+    "include": [
+      "echod/**"
+    ],
+    "except": [
+      "echod/reloaded/**",
+      "echod/cmd/reloaded*/**",
+      "echod/go.mod",
+      "echod/go.sum"
+    ]
+  },
+  "allow": [
+    {"rule": "echod/reloaded/config/lan_test.go:(10\\.20\\.30\\.40|10\\.0\\.0\\.5|10\\.0\\.0\\.1|10\\.9\\.8\\.7|10\\.255\\.255\\.1|192\\.168\\.1\\.2|172\\.16\\.0\\.9)\\b", "kind": "private-ipv4", "why": "inputs of the LAN-only check (config/lan.go): it must accept exactly the private ranges, so these synthetic private addresses are the test data"},
+    {"rule": "echod/reloaded/radio/radio_test.go:(192\\.168\\.1\\.5|10\\.1\\.2\\.3|10\\.0\\.0\\.7)\\b", "kind": "private-ipv4", "why": "inputs of the radio's LAN refusal (redirects, HLS segments and variants, playlists that point into the LAN must not be dialed), so these synthetic private addresses are the test data"},
+    {"rule": "echod/reloaded/radio/search_test.go:192\\.168\\.1\\.9\\b", "kind": "private-ipv4", "why": "input of the station search's LAN refusal (a directory hit that points into the LAN is dropped), so this synthetic private address is the test data"}
+  ]
+}
