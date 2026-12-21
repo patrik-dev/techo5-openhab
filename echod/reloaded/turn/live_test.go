@@ -361,29 +361,42 @@ func TestLiveStopsAfterFourRounds(t *testing.T) {
 	}
 }
 
+// The wake word during the spoken answer: no further chunk plays and the
+// turn counts as interrupted. The barge-in comes inside the write of the
+// first chunk and the server sends the rest only after it, so the order does
+// not hang on the scheduler.
 func TestLiveBargeInStopsPlayback(t *testing.T) {
+	bargedIn := make(chan struct{})
 	e, srv := liveEnv(t, &fakeBrain{}, nil, 2*time.Second, func(c *livetest.Conn) {
 		if !c.Ready() || !c.AwaitQuestion() {
 			return
 		}
-		c.Audio(4800, 1)
-		time.Sleep(100 * time.Millisecond)
-		c.Audio(4800, 2)
-		c.Audio(4800, 3)
+		c.Audio(4800, 11) // 200 ms: past the prebuffer, written at once
+		select {
+		case <-bargedIn:
+		case <-time.After(2 * time.Second):
+			return
+		}
+		c.Audio(4800, 12)
+		c.Audio(4800, 13)
 		c.TurnComplete()
 	})
-	e.voice.written = make(chan struct{}, 8)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go func() {
-		<-e.voice.written
-		cancel() // the wake word again
-	}()
+	var once sync.Once
+	e.voice.onWrite = func() {
+		once.Do(func() {
+			cancel() // the wake word again
+			close(bargedIn)
+		})
+	}
 	if e.r.Handle(ctx, question, Meta{}) {
 		t.Error("followUp after a barge-in")
 	}
 	time.Sleep(150 * time.Millisecond)
-	if got := marks(e.voice.played()); !reflect.DeepEqual(got, []int16{1}) {
+	// Marks 11-13 differ from the phrases' (phraseMark): a phrase after the
+	// barge-in shows as itself.
+	if got := marks(e.voice.played()); !reflect.DeepEqual(got, []int16{11}) {
 		t.Errorf("played %v after the barge-in, want only the first chunk", got)
 	}
 	if e.voice.closed != 1 {

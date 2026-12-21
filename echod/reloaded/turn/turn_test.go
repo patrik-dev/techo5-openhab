@@ -202,6 +202,7 @@ type fakeVoice struct {
 	streams int
 	closed  int
 	written chan struct{} // if set, gets a signal per stream write
+	onWrite func()        // if set, runs in each stream write, before it returns
 }
 
 func (v *fakeVoice) Play(pcm []int16, rate int) {
@@ -221,6 +222,9 @@ type fakeStream struct{ v *fakeVoice }
 
 func (s fakeStream) Write(pcm []int16, rate int) {
 	s.v.Play(pcm, rate)
+	if s.v.onWrite != nil {
+		s.v.onWrite()
+	}
 	if s.v.written != nil {
 		s.v.written <- struct{}{}
 	}

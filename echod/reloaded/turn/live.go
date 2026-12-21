@@ -316,7 +316,11 @@ func (r *Runner) liveTurn(ctx, tctx context.Context, wav []byte, p *Pending, st 
 		case <-thinkOver:
 			return end(classify(ctx, tctx.Err()))
 		case <-speakOver:
-			return end(failOffline)
+			// sctx is a child of ctx: a barge-in ends it as well, and when
+			// both are over by the time the select runs, it may pick this
+			// case. classify tells the barge-in from the spoken answer's
+			// time running out.
+			return end(classify(ctx, sctx.Err()))
 		case <-flushC:
 			// No yield came: the batch is over once no further call follows.
 			if res, used, stop := sendHeld(); stop {
