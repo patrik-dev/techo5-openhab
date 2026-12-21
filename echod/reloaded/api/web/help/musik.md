@@ -23,8 +23,9 @@ Nach „Alexa“ zum Beispiel:
   Musik.
 - Passen mehrere Sender zu einem vagen Wunsch, spielt der Show nichts und fragt nach, welcher gemeint ist.
 - Es gibt **eine Lautstärke** für Musik, Antworten und Gerätetöne; Ansagen haben ihre eigene. Timer und Gong
-  sind immer mindestens auf Stufe 3 zu hören. Während der Show spricht, wird die Musik leiser gestellt, nicht
-  angehalten.
+  sind immer mindestens auf Stufe 3 zu hören. Sobald du „Alexa“ sagst, geht die Musik bis zum Ende der
+  Antwort auf Stufe 1 (Einstellung „Musik beim Zuhören“), nicht auf Pause; danach spielt sie in ihrer
+  eigenen Lautstärke weiter. Bei Ansagen und klingelnden Timern genauso.
 
 ## Music Assistant
 

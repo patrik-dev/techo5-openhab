@@ -16,10 +16,15 @@ repository's folder; `--host` and `--key` as for the [installation](installation
 - **Speaking** (in German): "Alexa", then your wish, such as "Mach das Licht im Flur an" (turn on the
   hall light), "Stell einen Timer auf zehn Minuten" (a ten-minute timer), "Spiel SWR3" (play SWR3). If
   the answer ends with a question, reply without a new "Alexa".
+- **Weather:** "Wie wird das Wetter morgen?" (tomorrow's weather): today and the next six days, at the
+  configured location only.
 - **Panel:** tap a tile to switch, hold it to open its detail sheet, swipe to turn the page. See
   [Panel](panel.md).
 - **Gear:** brightness, volume, night mode and the login to the settings page. See [Settings](settings.md).
 - **Music:** radio, Spotify through Music Assistant, AirPlay from a phone. See [Music](music.md).
+- **Calendar:** with TimeTree (unofficial, read-only) the Show shows your events on the calendar page at the
+  very back of the panel and answers questions such as "Was steht morgen an?" (what is on tomorrow?). See
+  [TimeTree](timetree.md).
 
 ## When the settings page does not open
 
@@ -84,6 +89,6 @@ python3 tools/install.py update --host show.local --key ~/.ssh/id_ed25519
 - [Operation](operation.md): start at power-on, fallback to TECHO5, emergency way, logs
 - [Settings](settings.md): settings page and gear
 - [Panel](panel.md): tiles, gestures, night
-- [Music](music.md), [Radio](radio.md), [Music Assistant](music-assistant.md)
+- [Music](music.md), [Radio](radio.md), [Music Assistant](music-assistant.md), [TimeTree](timetree.md)
 - [HTTP API](api.md), [openHAB rules](openhab-rules.md), [Camera](camera.md)
 - [Gemini](gemini.md): key, models, limits

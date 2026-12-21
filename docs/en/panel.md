@@ -39,9 +39,28 @@ be reached for longer, "openHAB getrennt" (openHAB disconnected) replaces the po
   with a tap beside it or after 20 s without a touch.
 - **Swipe** left or right to turn the pages; after a minute without a touch, page 1 comes back. On page 1, a
   swipe from left to right opens the **radio view** (favourites like on a car radio, see
-  [Music](music.md#radio-view)); a swipe to the left or a minute without a touch brings the panel back.
+  [Music](music.md#radio-view)); a swipe to the left or a minute without a touch brings the panel back. If
+  TimeTree is set up, a swipe to the left on the last tile page opens the **calendar page** (see below).
 - Numbers, contacts and texts only display.
 - A **firm press** (hold) on a banner or on a timer's "Stopp" button works like a tap.
+
+## The calendar page
+
+Only when [TimeTree](timetree.md) is set up, the calendar page lies behind the last tile page, **at the very
+back** in the swipe order (one more dot at the bottom; like the radio view it is a state of the panel, not a
+scene of its own: banners, timers, the camera and night come first). On the left, large, is the **next event that
+has not started yet**, under "Als Nächstes" (next up) with its day, time and a pill saying how soon it comes ("in
+25 Min.", "in 3 Std.", "morgen", "in 2 Wochen"). On the right is the list (up to 7 rows): first what is
+**running** ("läuft bis 18:00", "läuft bis morgen", "heute" for all-day events), then the ones that follow
+("Heute 19:00", "Morgen", "Fr 08.01. 10:00"), each with the calendar's colour dot (a cake for birthdays) and its
+title. While nothing is loaded yet it says "Kalender wird geladen …" (loading), with nothing in the next year
+"Keine Termine im nächsten Jahr" (no events in the next year). If the last sync failed, the events synced last
+stay, with "Stand 13:10 –" (as of) and the reason at the bottom (the error texts are in
+[TimeTree](timetree.md#error-messages)).
+
+Only a swipe to the right counts on the page: it closes it, back on the last tile page. Taps do nothing. After
+**60 seconds** without a touch, page 1 comes back. If TimeTree is taken out of the setup, the page closes by
+itself.
 
 ## Buttons
 

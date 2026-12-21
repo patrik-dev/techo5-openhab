@@ -18,7 +18,7 @@ const (
 
 const (
 	// musicAhead is how much music may wait in the speaker's bed, in frames: about a second. It covers
-	// a pause in the download, and it is what a duck has to rescale at once.
+	// a pause in the download, and it is what the arbiter's duck or a mute has to rescale at once.
 	musicAhead = musicRate
 	// musicPace is how often a waiting write looks whether the bed has room.
 	musicPace = 50 * time.Millisecond
@@ -57,11 +57,14 @@ type laneLevels interface {
 }
 
 // musicOut is the music player's output on the device speaker (music.Out): it writes the music into
-// the speaker's bed about a second ahead, at real-time pace, sets the media volume and ducks the
-// music with a 60 ms gain ramp, what is already queued included. It joins the speaker's backgrounds
-// while it has music to play (bedProducer is its speaker.Producer). It also puts an announcement at
-// its own volume (announce, endAnnounce). Its methods never call back into the music player and never
-// wait for the speaker beyond its own short locks.
+// the speaker's bed about a second ahead, at real-time pace, and sets the media volume. The music
+// player's duck sets the media step to the duck's step while it holds, with replies, chimes and
+// announcements kept at their own step through the voice lane's offset; the speaker moves the level
+// over one period, so what is already queued is quieter at once. A mute and the arbiter's duck are a
+// gain on the music with a 60 ms ramp, what is already queued included. It joins the speaker's
+// backgrounds while it has music to play (bedProducer is its speaker.Producer). It also puts an
+// announcement at its own volume (announce, endAnnounce). Its methods never call back into the music
+// player and never wait for the speaker beyond its own short locks.
 type musicOut struct {
 	bed   bedLane
 	lanes laneLevels
@@ -74,21 +77,21 @@ type musicOut struct {
 
 	bgMu sync.Mutex // serializes joining and leaving the backgrounds, so they happen in order
 
-	// volMu serializes the volume: the music's step, an announcement's and the sound floors.
+	// volMu serializes the volume: the music's step, the duck, an announcement's and the sound floors.
 	volMu     sync.Mutex
 	musicStep int             // the step the music player set
+	ducks     map[string]int  // the music player's duck reasons on, with the step each holds the music at
 	annStep   int             // the step of the announcement speaking now, -1 for none
 	floors    map[uint64]bool // raised sound floors (timer ring, wake chime), by id
 	floorID   uint64
 
-	mu      sync.Mutex
-	gen     uint64        // counts flushes: a write waiting from before one returns without queuing
-	wake    chan struct{} // closed and replaced on a flush, a resume and close
-	held    int           // the arbiter stood the music down (Suspend) this many times
-	rewind  []int16       // what was queued when it was stood down, played again on Resume
-	joined  bool          // in the arbiter's backgrounds
-	closed  bool
-	reasons map[string]int // the music player's duck reasons and their depth
+	mu     sync.Mutex
+	gen    uint64        // counts flushes: a write waiting from before one returns without queuing
+	wake   chan struct{} // closed and replaced on a flush, a resume and close
+	held   int           // the arbiter stood the music down (Suspend) this many times
+	rewind []int16       // what was queued when it was stood down, played again on Resume
+	joined bool          // in the arbiter's backgrounds
+	closed bool
 
 	// write is held while samples go into the bed and while the bed is flushed or rescaled, so a
 	// flush cannot be followed by a write that passed its check before it.
@@ -96,17 +99,16 @@ type musicOut struct {
 	gain, target float32
 	// hist is the gain each frame written was scaled by, the last frame written last; the queued
 	// frames are its tail. A duck rescales them by the new gain over the one they carry.
-	hist     []float32
-	playerDB int  // the music player's duck, in dB under full
-	arbDB    int  // the arbiter's duck
-	muted    bool // an announcement raised the media step over a music volume of 0
+	hist  []float32
+	arbDB int  // the arbiter's duck, in dB under full
+	muted bool // the music is silent while the media step is raised for the voice lane (applyVolume)
 }
 
 var _ music.Out = (*musicOut)(nil)
 
 func newMusicOutWith(bed bedLane, lanes laneLevels, bg backgrounds, ahead int, pace time.Duration) *musicOut {
 	o := &musicOut{bed: bed, lanes: lanes, bg: bg, ahead: ahead, pace: pace, annStep: -1, floors: map[uint64]bool{},
-		wake: make(chan struct{}), reasons: map[string]int{}, gain: 1, target: 1}
+		ducks: map[string]int{}, wake: make(chan struct{}), gain: 1, target: 1}
 	o.prod = &bedProducer{o: o}
 	return o
 }
@@ -117,7 +119,7 @@ func (o *musicOut) signal() {
 	o.wake = make(chan struct{})
 }
 
-// WritePCM queues pcm (48 kHz stereo) once the bed holds less than a second, scaled by the duck. It
+// WritePCM queues pcm (48 kHz stereo) once the bed holds less than a second, scaled by the gain. It
 // returns without queuing if Flush is called while it waits, waits on while the music is stood down
 // and fails once the lane is closed.
 func (o *musicOut) WritePCM(pcm []int16) error {
@@ -223,7 +225,8 @@ func (o *musicOut) Close() {
 }
 
 // SetVolume sets the music's step: the media step, which the music, the replies and the device's own
-// sounds play at. An announcement speaking keeps its own level (applyVolume).
+// sounds play at. An announcement speaking keeps its own level, and while the music player's duck
+// holds the music stays at the duck's step (applyVolume).
 func (o *musicOut) SetVolume(step int) {
 	o.volMu.Lock()
 	defer o.volMu.Unlock()
@@ -273,10 +276,24 @@ func (o *musicOut) raiseFloor() (release func()) {
 	}
 }
 
-// voiceStep is the step the voice lane plays at: an announcement's own, at least floorStep while a
-// floor is raised, or -1 when it follows the music's step. Caller holds volMu.
+// heardStep is the step the music plays at: its own, or the duck's while a duck holds it lower (the
+// lowest of the reasons on). Caller holds volMu.
+func (o *musicOut) heardStep() int {
+	s := o.musicStep
+	for _, d := range o.ducks {
+		s = min(s, d)
+	}
+	return s
+}
+
+// voiceStep is the step the voice lane plays at: an announcement's own, the music's own step while a
+// duck holds the music under it (replies and chimes do not go down with the music), at least
+// floorStep while a floor is raised, or -1 when it follows the music's step. Caller holds volMu.
 func (o *musicOut) voiceStep() int {
 	v := o.annStep
+	if v < 0 && o.heardStep() < o.musicStep {
+		v = o.musicStep
+	}
 	if len(o.floors) > 0 {
 		v = max(v, o.musicStep, floorStep)
 	}
@@ -288,34 +305,37 @@ func (o *musicOut) logLanes(what string) {
 	o.write.Lock()
 	muted := o.muted
 	o.write.Unlock()
-	media, off := o.musicStep, 0
+	heard := o.heardStep()
+	media, off := heard, 0
 	switch v := o.voiceStep(); {
 	case v < 0:
-	case o.musicStep == 0:
+	case heard == 0:
 		media = v
 	default:
-		off = v - o.musicStep
+		off = v - heard
 	}
-	slog.Info("music: lanes", "what", what, "music_step", o.musicStep, "media_step", media, "voice_offset", off, "music_muted", muted)
+	slog.Info("music: lanes", "what", what, "music_step", o.musicStep, "duck_step", heard, "media_step", media, "voice_offset", off, "music_muted", muted)
 }
 
-// applyVolume sets the lanes. An announcement or a sound floor sits at an offset from the music's
-// step; but the speaker keeps every lane silent while the media step is 0, so over a music volume of
-// 0 the media step is raised to the voice lane's and the music, silent at 0, is muted here instead.
-// Caller holds volMu.
+// applyVolume sets the lanes. The music plays at heardStep; an announcement, a sound floor or the
+// replies under a duck sit at an offset from it. But the speaker keeps every lane silent while the
+// media step is 0, so when the music is to be silent (a music volume of 0, or a duck to 0) and the
+// voice lane is not, the media step is raised to the voice lane's and the music is muted here
+// instead, with the 60 ms ramp. Caller holds volMu.
 func (o *musicOut) applyVolume() {
+	heard := o.heardStep()
 	switch v := o.voiceStep(); {
 	case v < 0:
-		o.lanes.SetVolume(o.musicStep)
+		o.lanes.SetVolume(heard)
 		o.lanes.SetVoiceOffset(0)
 		o.setMute(false)
-	case o.musicStep == 0:
+	case heard == 0:
 		o.setMute(true) // before the step goes up
 		o.lanes.SetVolume(v)
 		o.lanes.SetVoiceOffset(0)
 	default:
-		o.lanes.SetVolume(o.musicStep)
-		o.lanes.SetVoiceOffset(v - o.musicStep)
+		o.lanes.SetVolume(heard)
+		o.lanes.SetVoiceOffset(v - heard)
 		o.setMute(false)
 	}
 }
@@ -329,32 +349,32 @@ func (o *musicOut) setMute(on bool) {
 	}
 }
 
-// Duck is the music player's: the music is down by db while any reason is on.
-func (o *musicOut) Duck(why string, db int, on bool) {
-	o.mu.Lock()
+// Duck is the music player's: while any reason is on the music plays at step at most (the lowest of
+// the reasons'), and the music's own step, which SetVolume keeps moving, is where it goes back to.
+func (o *musicOut) Duck(why string, step int, on bool) {
+	o.volMu.Lock()
+	defer o.volMu.Unlock()
 	if on {
-		o.reasons[why] = min(db, 0)
+		o.ducks[why] = max(0, min(step, deviceSteps))
+	} else if _, ok := o.ducks[why]; ok {
+		delete(o.ducks, why)
 	} else {
-		delete(o.reasons, why)
+		return
 	}
-	deepest := 0
-	for _, d := range o.reasons {
-		deepest = min(deepest, d)
+	o.applyVolume()
+	if on {
+		o.logLanes("duck " + why)
+	} else {
+		o.logLanes("duck " + why + " over")
 	}
-	o.mu.Unlock()
-
-	o.write.Lock()
-	defer o.write.Unlock()
-	o.playerDB = deepest
-	o.retarget()
 }
 
-// retarget sets the level the gain moves to (the deeper duck counting, nothing while muted) and
-// rescales what is queued when it goes down: up to a second of music the room would otherwise hear
-// at full volume under the chime. Coming back up is left to drain. Caller holds write.
+// retarget sets the level the gain moves to (the arbiter's duck, nothing while muted) and rescales
+// what is queued when it goes down: up to a second of music the room would otherwise hear at full
+// volume under the chime. Coming back up is left to drain. Caller holds write.
 func (o *musicOut) retarget() {
 	was := o.target
-	o.target = dbGain(min(o.playerDB, o.arbDB))
+	o.target = dbGain(o.arbDB)
 	if o.muted {
 		o.target = 0
 	}

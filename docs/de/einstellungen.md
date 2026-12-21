@@ -49,11 +49,12 @@ Spalte, und die Abschnitte stehen oben unter „Bereiche“.
 | **Kacheln** | Ein Item suchen und hinzufügen, für jede Kachel Name, Symbol und Art wählen. Die Reihenfolge änderst du, indem du eine Kachel am Griff ☰ ziehst oder ↑ und ↓ antippst (am Handy). Dazu das Raster: Spalten (3–5), Zeilen (2–3). Ist ein Name aus openHAB zu lang für die Kachel, trag hier einen kürzeren ein; er gilt nur auf dem Bedienfeld. |
 | **Strom-Anzeigen** | bis zu drei Strom-Items mit Name und Symbol |
 | **Wetter** | Breite/Länge (Open-Meteo) oder eigene Items |
-| **Musik** | Radio-Favoriten: Sender suchen (ab 2 Zeichen, höchstens 8 Treffer, Radio-Browser) und hinzufügen, Reihenfolge ändern (↑ ↓ immer, Ziehen nur mit Maus; die ersten 6 liegen auf den Tasten der Radio-Ansicht), Eintrag von Hand eingeklappt; Startlautstärke, Absenkung bei Ansagen (Spotify und AirPlay: Karten Music Assistant und AirPlay) |
+| **Musik** | Radio-Favoriten: Sender suchen (ab 2 Zeichen, höchstens 8 Treffer, Radio-Browser) und hinzufügen, Reihenfolge ändern (↑ ↓ immer, Ziehen nur mit Maus; die ersten 6 liegen auf den Tasten der Radio-Ansicht), Eintrag von Hand eingeklappt; Startlautstärke, Musik beim Zuhören (0 bis 10) (Spotify und AirPlay: Karten Music Assistant und AirPlay) |
 | **Nacht** | Nachtmodus an/aus, von/bis, Bildschirm (dunkle Uhr, gedimmt, aus), Nacht-Helligkeit, Sprachsteuerung nachts, Türgong in der Ruhezeit |
 | **Anzeige & Ansagen** | Helligkeit, Ruhe-Helligkeit, Ansage-Lautstärke, Banner-Dauer, feste Ansagesätze |
 | **Sprache** | Weckwort, Empfindlichkeit, Freigaben: welche Items die Sprache schalten darf (leer = alle, die openHAB freigibt) |
 | **Music Assistant** | Serveradresse (zum Beispiel `http://192.0.2.20:8095`), Token (nur schreibbar), unter „Erweitert“ die Player-Kennung, und der Knopf **Verbindung testen** |
+| **TimeTree (inoffiziell)** | Ein/Aus, E-Mail und Passwort (nur schreibbar) des TimeTree-Kontos, aus dem der Kalender gelesen wird, und eine Zeile mit dem Stand des Abgleichs; siehe [TimeTree](timetree.md) |
 | **AirPlay** | AirPlay ein/aus, Name, Modus (AirPlay 2 empfohlen oder klassisch) und eine Zeile mit dem Zustand |
 | **Zugänge** | openHAB-Adresse und -Token, Gemini-Schlüssel, Kameras (je Kamera optional ein Auslöse-Item), neuer API-Token |
 
@@ -98,7 +99,8 @@ Wert steht nur „gesetzt ✓“.
 - Zeigt die **openHAB-Adresse** auf einen anderen Server, musst du den openHAB-Token neu eingeben.
   Das gilt ebenso für das Passwort einer Kamera, deren **Adresse** sich ändert, und für den
   **Music-Assistant-Token**, wenn du die Adresse von Music Assistant änderst (ohne neuen Token wird der alte
-  gelöscht, nie an den neuen Server geschickt). So landet ein Token nie bei einem fremden Server. Die Seite
+  gelöscht, nie an den neuen Server geschickt), und für das **TimeTree-Passwort**, wenn du die E-Mail-Adresse
+  änderst. So landet ein Token nie bei einem fremden Server. Die Seite
   weist an der Stelle darauf hin.
 
 **API-Token neu erzeugen**: Der neue Token erscheint **genau einmal**. Kopiere ihn mit
@@ -116,6 +118,7 @@ Diese Einstellungen wirken **sofort**, ohne Neustart:
 - Helligkeit und Ruhe-Helligkeit
 - Startlautstärke der Musik
 - Radio-Favoriten (Suchen, Hinzufügen, Sortieren, Entfernen)
+- TimeTree (Ein/Aus, E-Mail, Passwort)
 
 Alle anderen Änderungen (Kacheln, Ansagen, Sprache, Zugänge, Kameras, Music Assistant, AirPlay)
 brauchen einen **Neustart**. Die Seite zeigt dann:

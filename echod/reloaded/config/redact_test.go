@@ -26,7 +26,7 @@ func TestRedactHidesAllSecrets(t *testing.T) {
 			t.Errorf("set[%q] = false", k)
 		}
 	}
-	if len(set) != 5 {
+	if len(set) != 6 {
 		t.Errorf("set has %d keys: %v", len(set), set)
 	}
 	if c.Cameras["haustuer"].Password != "CAM-SECRET-XYZ" || c.Gemini.APIKey != "GEMINI-SECRET-XYZ" {
@@ -375,5 +375,73 @@ func TestMAURLStoredTrimmed(t *testing.T) {
 	c.ApplyDefaults()
 	if c.MusicAssistant.URL != "" || c.MusicAssistant.Configured() {
 		t.Errorf("blank address: %q configured %v", c.MusicAssistant.URL, c.MusicAssistant.Configured())
+	}
+}
+
+func TestRedactTimeTree(t *testing.T) {
+	c := loadFull(t)
+	c.TimeTree = TimeTree{Enabled: true, Email: "x@example.invalid", Password: "TT-SECRET-XYZ"}
+	r, set := Redact(c)
+	if r.TimeTree.Password != "" || !set[SecretTimeTreePassword] || set["timetree.password"] != true {
+		t.Errorf("password %q set %v", r.TimeTree.Password, set)
+	}
+	if r.TimeTree.Email != "x@example.invalid" || !r.TimeTree.Enabled {
+		t.Errorf("timetree = %+v", r.TimeTree)
+	}
+	if c.TimeTree.Password == "" {
+		t.Error("Redact changed its argument")
+	}
+	if _, set := Redact(loadFull(t)); set[SecretTimeTreePassword] {
+		t.Error("set without a password")
+	}
+}
+
+func TestMergeTimeTreePassword(t *testing.T) {
+	old := loadFull(t)
+	old.TimeTree = TimeTree{Enabled: true, Email: "x@example.invalid", Password: "TT-OLD"}
+	// Same e-mail (case and blanks do not matter): the old password stays.
+	in := old.Clone()
+	in.TimeTree.Password, in.TimeTree.Email = "", "  X@Example.Invalid "
+	got, err := MergeSecrets(old, in, nil)
+	if err != nil || got.TimeTree.Password != "TT-OLD" {
+		t.Fatalf("same e-mail: %v %q", err, got.TimeTree.Password)
+	}
+	// A new password wins.
+	in.TimeTree.Password = "TT-NEW"
+	if got, err = MergeSecrets(old, in, nil); err != nil || got.TimeTree.Password != "TT-NEW" {
+		t.Fatalf("new password: %v %q", err, got.TimeTree.Password)
+	}
+	// Changed e-mail, enabled, no password: asked for again.
+	in = old.Clone()
+	in.TimeTree.Password, in.TimeTree.Email = "", "y@example.invalid"
+	_, err = MergeSecrets(old, in, nil)
+	var fe *FieldError
+	if !errors.As(err, &fe) || fe.Field != "timetree.password" ||
+		fe.Text != "Die E-Mail-Adresse wurde geändert – bitte das TimeTree-Passwort erneut eingeben." {
+		t.Fatalf("changed e-mail: %v", err)
+	}
+	if strings.Contains(fe.Text+fe.Msg, "example.invalid") || strings.Contains(fe.Text+fe.Msg, "TT-OLD") {
+		t.Error("error leaks")
+	}
+	// Changed e-mail but switched off: no error, the old password is not carried over.
+	in.TimeTree.Enabled = false
+	got, err = MergeSecrets(old, in, nil)
+	if err != nil || got.TimeTree.Password != "" {
+		t.Fatalf("changed e-mail, off: %v %q", err, got.TimeTree.Password)
+	}
+	// Clear.
+	in = old.Clone()
+	in.TimeTree.Password = ""
+	got, err = MergeSecrets(old, in, []string{SecretTimeTreePassword})
+	if err != nil || got.TimeTree.Password != "" {
+		t.Fatalf("clear: %v %q", err, got.TimeTree.Password)
+	}
+	if err := got.Validate(); err == nil {
+		t.Error("enabled without a password validates")
+	}
+	// Clearing wins over a value given.
+	in.TimeTree.Password = "TT-NEW"
+	if got, _ = MergeSecrets(old, in, []string{"timetree.password"}); got.TimeTree.Password != "" {
+		t.Error("clear lost against a given value")
 	}
 }

@@ -110,7 +110,9 @@ type Runner struct {
 	live       Live // nil: voice mode "tts"
 	house      House
 	timers     *timer.Timers
-	music      Music // nil: no music tools
+	music      Music    // nil: no music tools
+	weather    Weather  // nil: the weather tool says no location is set
+	calendar   Calendar // nil: calendar_search is not offered
 	voice      Voice
 	voiceItems []string
 	cache      string
@@ -428,9 +430,10 @@ func (r *Runner) think(ctx, tctx context.Context, wav []byte, st *turnState, pri
 		slog.Warn("turn: item list unavailable", "err", err)
 	}
 	logExchange(prior, "tts")
+	cal := r.calendarOn() // once: the prompt line and the tools agree
 	req := gemini.Request{
-		System:   r.system(r.now()),
-		Tools:    tools,
+		System:   r.systemFor(r.now(), cal),
+		Tools:    r.toolsFor(false, cal),
 		Contents: append(prior.contents(), gemini.Content{Role: "user", Parts: []gemini.Part{{Audio: wav}}}),
 	}
 	for round := 1; ; round++ {

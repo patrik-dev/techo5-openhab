@@ -301,6 +301,9 @@ func (d *Display) run(ctx context.Context) error {
 				// many times): only later ones ask again.
 				drain(n.Ready())
 			}
+			if a, ok := s.(Animator); ok {
+				a.Animate(!changed && !id.night && lit.Level > 0 && !lit.Wake)
+			}
 			began := time.Now()
 			next := s.Draw(cv, now)
 			took := time.Since(began)

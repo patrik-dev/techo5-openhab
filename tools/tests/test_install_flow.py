@@ -252,7 +252,7 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(cfg["openhab"]["token"], "tok")
         self.assertEqual(cfg["gemini"]["api_key"], "gem")
         # Everything else is reloaded's own defaults, untouched.
-        self.assertEqual(cfg["music"], {"volume": 4, "duck_db": -15})
+        self.assertEqual(cfg["music"], {"volume": 4, "duck_volume": 1})
         cmd = [c for c in show.remote_commands() if c.startswith("umask 077; cat > ")][0]
         self.assertIn("chmod 600 " + device.NEW_CONFIG, cmd)
 

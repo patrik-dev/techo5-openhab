@@ -23,10 +23,10 @@ type fakeOut struct {
 	writes int
 }
 
-func (o *fakeOut) WritePCM([]int16) error           { o.mu.Lock(); o.writes++; o.mu.Unlock(); return nil }
-func (o *fakeOut) Flush()                           {}
-func (o *fakeOut) SetVolume(int)                    {}
-func (o *fakeOut) Duck(why string, db int, on bool) {}
+func (o *fakeOut) WritePCM([]int16) error             { o.mu.Lock(); o.writes++; o.mu.Unlock(); return nil }
+func (o *fakeOut) Flush()                             {}
+func (o *fakeOut) SetVolume(int)                      {}
+func (o *fakeOut) Duck(why string, step int, on bool) {}
 
 // radio is a source that plays until it is told to stop.
 type radio struct {
@@ -123,7 +123,7 @@ func newWorld(t *testing.T, o Options, classic bool) *world {
 		w.log("iptables " + tool + " " + strings.Join(args, " "))
 		return tables.run(tool, args...)
 	}
-	p := music.NewPlayer(&fakeOut{}, 5, -15)
+	p := music.NewPlayer(&fakeOut{}, 5, 1)
 	t.Cleanup(p.Close)
 	r := New(o, p)
 	r.clock = w.paths["clock"]

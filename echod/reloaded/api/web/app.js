@@ -437,6 +437,18 @@
   $('ma-url').addEventListener('input', checkMAAddress);
   $('ma-token').addEventListener('input', checkMAAddress);
 
+  // checkTimeTreeEmail asks for the TimeTree password again when the e-mail now names another
+  // account: the device does not keep the stored password for a new e-mail.
+  function checkTimeTreeEmail() {
+    const email = $('timetree-email').value.trim();
+    const again = !!state.secrets['timetree.password'] && email !== '' && email !== state.origTTEmail;
+    show($('timetree-password-again'), again && $('timetree-password').value === '');
+    $('timetree-password').closest('.field').classList.toggle('needs-again', again && $('timetree-password').value === '');
+    return again;
+  }
+  $('timetree-email').addEventListener('input', checkTimeTreeEmail);
+  $('timetree-password').addEventListener('input', checkTimeTreeEmail);
+
   function readSecrets(cfg, errors) {
     $('settings').querySelectorAll('input[data-secret]').forEach(function (i) {
       if (i.value !== '') setPath(cfg, i.getAttribute('data-secret'), i.value);
@@ -446,6 +458,9 @@
     }
     if (checkMAAddress() && !getPath(cfg, 'music_assistant.token')) {
       errors.push({ field: 'music_assistant.token', text: 'Bei einer neuen Adresse den Token bitte neu eingeben.' });
+    }
+    if (checkTimeTreeEmail() && !getPath(cfg, 'timetree.password') && getPath(cfg, 'timetree.enabled')) {
+      errors.push({ field: 'timetree.password', text: 'Bei einer neuen E-Mail-Adresse das Passwort bitte neu eingeben.' });
     }
   }
 
@@ -1078,6 +1093,31 @@
     show(line, true);
   }
 
+  // hhmm is the local time of an RFC 3339 time as HH:MM ("" if it is none).
+  function hhmm(s) {
+    const d = s ? new Date(s) : null;
+    if (!d || isNaN(d.getTime())) return '';
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+
+  // renderTimeTree shows the TimeTree link's state (st is read when the page loads; it may be missing).
+  function renderTimeTree(st) {
+    const line = $('timetree-status');
+    line.className = 'status-line';
+    if (!st) { show(line, false); return; }
+    const at = hhmm(st.synced);
+    let text;
+    if (!st.available) text = 'aus';
+    else if (st.error) { text = st.error + (at ? ' – Stand ' + at : ''); line.classList.add('bad'); }
+    else if (!st.connected) text = 'wartet auf ersten Abgleich' + (at ? ' – Stand ' + at : '');
+    else {
+      text = 'verbunden, ' + st.calendars + ' Kalender' + (at ? ', zuletzt abgeglichen ' + at : '');
+      line.classList.add('ok');
+    }
+    line.textContent = text;
+    show(line, true);
+  }
+
   // The connection test: the form's address, token and player (empty ones stand for the saved ones).
   $('ma-test').addEventListener('click', async function () {
     const out = $('ma-test-result');
@@ -1112,6 +1152,7 @@
     state.voice = copy((cfg.openhab && cfg.openhab.voice_items) || []);
     state.origURL = (cfg.openhab && cfg.openhab.url) || '';
     state.origMAURL = (cfg.music_assistant && cfg.music_assistant.url) || '';
+    state.origTTEmail = (cfg.timetree && cfg.timetree.email) || '';
     state.origCamHost = {};
     state.cameras = Object.keys(cfg.cameras || {}).sort().map(function (name) {
       const c = cfg.cameras[name];
@@ -1127,6 +1168,8 @@
     renderCameras();
     renderVoice();
     renderAirPlay(answer.airplay);
+    renderTimeTree(answer.timetree_status);
+    checkTimeTreeEmail();
     show($('ma-test-result'), false);
     renderFallback(answer.fallback);
     renderTECHO5(answer.techo5, answer.techo5_tested);

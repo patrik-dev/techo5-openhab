@@ -89,6 +89,18 @@ type MusicAssistant struct {
 	Error       string `json:"error"`
 }
 
+// TimeTree is the read-only TimeTree link for the page: Available is the link switched on with an
+// account set, Connected that the last sign-in worked, Calendars how many calendars it reads, Synced
+// the time of the last good sync (RFC 3339, "" if none yet). Error is a German sentence about the
+// last failure ("" if it went well), never an address, a name, a password or anything TimeTree said.
+type TimeTree struct {
+	Available bool   `json:"available"`
+	Connected bool   `json:"connected"`
+	Calendars int    `json:"calendars"`
+	Synced    string `json:"synced"`
+	Error     string `json:"error"`
+}
+
 // AirPlay is the AirPlay receiver's state. Mode is the receiver running or last started (airplay2 or
 // classic); ClassicAvailable says the classic receiver exists on this Show. Error is a German
 // sentence, never a name or an address.
@@ -155,6 +167,8 @@ type Options struct {
 	MATest func(ctx context.Context, url, token, player string) MATestResult
 	// AirPlay is the AirPlay receiver's state for the page; nil (or a nil answer): none shown.
 	AirPlay func() *AirPlay
+	// TimeTree is the TimeTree link's state for the page; nil (or a nil answer): none shown.
+	TimeTree func() *TimeTree
 	// RadioSearch finds stations in Radio-Browser for the settings page (GET /web/radio/search); nil:
 	// the route answers 404.
 	RadioSearch func(ctx context.Context, q string) ([]RadioHit, error)

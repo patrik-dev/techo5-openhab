@@ -296,6 +296,8 @@ type configAnswer struct {
 	Tested []string `json:"techo5_tested"`
 	// AirPlay is the receiver's state (left out where the daemon has none).
 	AirPlay *AirPlay `json:"airplay,omitempty"`
+	// TimeTree is the TimeTree link's state (left out where the daemon has none).
+	TimeTree *TimeTree `json:"timetree_status,omitempty"`
 }
 
 // getConfig answers the configuration without its secrets (which are only reported as set or not)
@@ -312,6 +314,9 @@ func (s *server) getConfig(w http.ResponseWriter, _ *http.Request, _, _ string) 
 	}
 	if s.o.AirPlay != nil {
 		a.AirPlay = s.o.AirPlay()
+	}
+	if s.o.TimeTree != nil {
+		a.TimeTree = s.o.TimeTree()
 	}
 	writeJSON(w, http.StatusOK, a)
 }

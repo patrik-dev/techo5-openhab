@@ -55,7 +55,19 @@ var backgrounds struct {
 func Background(cv *image.RGBA) {
 	b := cv.Bounds()
 	size := b.Size()
+	pix := backgroundPix(size)
+	row := size.X * 4
+	for y := 0; y < size.Y; y++ {
+		i := cv.PixOffset(b.Min.X, b.Min.Y+y)
+		copy(cv.Pix[i:i+row], pix[y*row:(y+1)*row])
+	}
+}
+
+// backgroundPix is the glass ground of a canvas of size, row after row (Stride = 4*width), worked out
+// once per size. It must not be written to.
+func backgroundPix(size image.Point) []byte {
 	backgrounds.Lock()
+	defer backgrounds.Unlock()
 	pix, ok := backgrounds.m[size]
 	if !ok {
 		pix = makeBackground(size.X, size.Y)
@@ -64,12 +76,7 @@ func Background(cv *image.RGBA) {
 		}
 		backgrounds.m[size] = pix
 	}
-	backgrounds.Unlock()
-	row := size.X * 4
-	for y := 0; y < size.Y; y++ {
-		i := cv.PixOffset(b.Min.X, b.Min.Y+y)
-		copy(cv.Pix[i:i+row], pix[y*row:(y+1)*row])
-	}
+	return pix
 }
 
 func makeBackground(w, h int) []byte {

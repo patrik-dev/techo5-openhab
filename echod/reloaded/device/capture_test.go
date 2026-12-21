@@ -183,7 +183,7 @@ func addFrames(c *Capture, d time.Duration, f func(int) []int16) (ended bool, at
 }
 
 func TestPauseAfterWakeDoesNotEndCapture(t *testing.T) {
-	c := NewCapture(8*time.Second, captureEnd(false))
+	c := NewCapture(8*time.Second, captureEnd(false, noRoom).Feed)
 	for range 15 { // 300 ms loud tail of the wake word
 		c.AddPre(tone(frameLen, 8000))
 	}
@@ -199,7 +199,7 @@ func TestPauseAfterWakeDoesNotEndCapture(t *testing.T) {
 }
 
 func TestPreRollAloneIsSilence(t *testing.T) {
-	c := NewCapture(8*time.Second, captureEnd(false))
+	c := NewCapture(8*time.Second, captureEnd(false, noRoom).Feed)
 	for range 15 {
 		c.AddPre(tone(frameLen, 8000))
 	}
@@ -220,7 +220,7 @@ func TestPreRollAloneIsSilence(t *testing.T) {
 // The bug this guards against: the pre-roll fed to a plain detector ends the
 // capture in the pause after the wake word.
 func TestPlainDetectorWouldEndInPause(t *testing.T) {
-	c := NewCapture(8*time.Second, heldEnd(0, false))
+	c := NewCapture(8*time.Second, newTurnEnd(0, false, noRoom).Feed)
 	for range 15 {
 		c.Add(tone(frameLen, 8000))
 	}
@@ -231,7 +231,7 @@ func TestPlainDetectorWouldEndInPause(t *testing.T) {
 
 // A follow-up answer ends after the pause, not at MaxListen.
 func TestFollowUpEndsAfterPause(t *testing.T) {
-	c := NewCapture(8*time.Second, captureEnd(true))
+	c := NewCapture(8*time.Second, captureEnd(true, noRoom).Feed)
 	// The reply's tail, then a moment of quiet before the answer.
 	if ended, at := addFrames(c, 300*time.Millisecond, func(n int) []int16 { return tone(n, 6000) }); ended {
 		t.Fatalf("ended %v into the reply's tail", at)
@@ -253,7 +253,7 @@ func TestFollowUpEndsAfterPause(t *testing.T) {
 // Before anyone answers, a click in the quiet does not end the follow-up:
 // the FollowUp window decides that.
 func TestFollowUpWaitsForSpeech(t *testing.T) {
-	c := NewCapture(8*time.Second, captureEnd(true))
+	c := NewCapture(8*time.Second, captureEnd(true, noRoom).Feed)
 	addFrames(c, 1200*time.Millisecond, noise)
 	addFrames(c, 100*time.Millisecond, func(n int) []int16 { return tone(n, 250) }) // below speechFloor
 	if ended, at := addFrames(c, 3*time.Second, func(n int) []int16 { return make([]int16, n) }); ended {
@@ -263,7 +263,7 @@ func TestFollowUpWaitsForSpeech(t *testing.T) {
 
 // The wake path keeps its detector: deaf during the chime, then fresh.
 func TestWakeCaptureEnd(t *testing.T) {
-	c := NewCapture(8*time.Second, captureEnd(false))
+	c := NewCapture(8*time.Second, captureEnd(false, noRoom).Feed)
 	if ended, at := addFrames(c, time.Second, func(n int) []int16 { return tone(n, 3000) }); ended {
 		t.Fatalf("ended %v into the speech", at)
 	}

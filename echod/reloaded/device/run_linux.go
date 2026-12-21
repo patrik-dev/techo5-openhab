@@ -41,6 +41,7 @@ import (
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/safego"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/settings"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/timer"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/timetree"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/turn"
 )
 
@@ -57,6 +58,10 @@ var (
 	logosDir = filepath.Join(stateDir, "logos")
 	// recentPath keeps the stations heard last (radio.Recent).
 	recentPath = filepath.Join(stateDir, "radio-recent.json")
+	// timetreeSessionPath keeps the TimeTree session, timetreeCachePath the events of its search
+	// window (timetree.Service, both 0600).
+	timetreeSessionPath = filepath.Join(stateDir, "timetree-session.json")
+	timetreeCachePath   = filepath.Join(stateDir, "timetree-cache.json")
 )
 
 // maxFallbackText is how much of the boot supervisor's fallback reason the page shows.
@@ -212,9 +217,9 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 	// device's own sounds play at it, announcements at an offset from it. Stopped before the speaker
 	// closes (cleanup runs in reverse).
 	mout := newMusicOut(sp)
-	player := music.NewPlayer(mout, cfg.Music.Volume, cfg.Music.DuckDB)
+	player := music.NewPlayer(mout, cfg.Music.Volume, cfg.Music.DuckVolume)
 	cleanup = append(cleanup, func() { player.Close(); mout.Close() })
-	slog.Info("speaker ready", "volume_step", sp.Step(), "music_volume", player.Volume(), "duck_db", cfg.Music.DuckDB)
+	slog.Info("speaker ready", "volume_step", sp.Step(), "music_volume", player.Volume(), "duck_volume", cfg.Music.DuckVolume)
 
 	src := mic.Get()
 	if err := src.Start(ctx); err != nil {
@@ -250,6 +255,24 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 	if !cfg.OpenHAB.Configured() {
 		slog.Warn("openhab: not set up (no address), the Show asks for setup on its page")
 	}
+	// TimeTree (read only): its section is live. The service reads it from ttSec, which follows the
+	// store, so that Available (asked on every draw of the panel) never waits for the store's lock.
+	// Only HTTPS to timetreeapp.com (the client's own guarded transport). Not set up, the sync part
+	// waits silently, the voice offers no calendar tool and the panel no calendar page.
+	ttChanges := store.Subscribe()
+	ttSec := newTTSection(store.Get().TimeTree)
+	safego.Go("timetree settings", func() { ttSec.follow(ctx, ttChanges) })
+	tt := timetree.New(timetree.Options{
+		Config:      ttSec.Get,
+		Changed:     ttSec.Changed(),
+		Client:      timetree.NewClient(timetree.ClientOptions{}),
+		SessionPath: timetreeSessionPath,
+		CachePath:   timetreeCachePath,
+		Now:         time.Now,
+		Loc:         time.Local,
+	})
+	runner.SetCalendar(tt)
+	slog.Info("timetree", "available", tt.Available()) // never the e-mail
 
 	// The night mode: one schedule for the dark screen, the wake word and the announcements' quiet
 	// time (P5-R3). It and the display levels follow the store (the "settings" goroutine).
@@ -324,6 +347,7 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 	fl := newFloor(runner, voiceBusy(sp), player.Duck)
 	a = newAssistant(cfg.Voice, runner, sp, src, w, fl, show, mout.raiseFloor)
 	a.wakeAllowed = sched.WakeAllowed
+	a.musicOn = func() bool { _, on := player.Now(); return on }
 	// After each turn what was heard and the answer stay on the screen for 8 s.
 	runner.SetObserver(a.scene.exchange)
 
@@ -391,6 +415,7 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 		AirPlay:       airplayPart(rcv),
 		RadioSearch:   radioSearch,
 		RadioLogo:     radioLogo,
+		TimeTree:      timetreeStatus(tt),
 	})
 	// Only now that a is set: an overdue saved timer rings at once.
 	if err := timers.Persist(timersPath); err != nil {
@@ -480,6 +505,8 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 		soft("announce", ann.Run),
 		soft("api", func(ctx context.Context) error { return api.Serve(ctx, cfg.API, handler) }),
 		soft("airplay", rcv.Run),
+		// Its own part: a TimeTree failure never touches the rest of the Show.
+		soft("timetree", tt.Run),
 	}
 	if maW != nil {
 		parts = append(parts, soft("music assistant", maW.Run))
@@ -500,7 +527,7 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 		if !cfg.Web.Enabled {
 			sm.WebURL, sm.LoginCode = nil, nil // no page: no address, no code
 		}
-		parts = append(parts, startPanel(ctx, cfg.Panel, disp, house, runner, timers, stage, &sm, &rm, cfg.Cameras, triggers)...)
+		parts = append(parts, startPanel(ctx, cfg.Panel, disp, house, runner, timers, stage, &sm, &rm, calendarModel(tt), cfg.Cameras, triggers)...)
 	}
 	// The volume buttons: a step of the music volume (the same as "lauter"/"leiser" and the player's
 	// - and +) with the level on the screen; over a ringing timer they stop the ring (as TECHO5).
@@ -551,12 +578,13 @@ func (p panelSwitch) Send(ctx context.Context, name, cmd string) error {
 // 30 s while openHAB cannot be read; until then the tile area says they are loading). It returns
 // the parts that keep it live: the event stream, the weather and the commander. Item names are
 // house data: only counts are logged. sm is the settings sheet behind the gear (nil: no gear), rm the
-// radio view beside the first page (nil: none); a swipe right on the player opens it too.
+// radio view beside the first page (nil: none); a swipe right on the player opens it too. cm is the
+// calendar page behind the last tile page (nil: none).
 // The cameras' trigger items (triggers, from cams) ride on the same event stream: it runs for them
 // even when the panel itself has no item to follow.
 func startPanel(ctx context.Context, pc config.Panel, disp *display.Display, house *openhab.Client,
 	runner *turn.Runner, timers *timer.Timers, stage *playerStage, sm *display.SettingsModel, rm *display.RadioModel,
-	cams map[string]config.Camera, triggers *camera.Triggers) []part {
+	cm *display.CalendarModel, cams map[string]config.Camera, triggers *camera.Triggers) []part {
 	var names []string
 	for _, t := range pc.Tiles {
 		names = append(names, t.Item)
@@ -571,6 +599,9 @@ func startPanel(ctx context.Context, pc config.Panel, disp *display.Display, hou
 	}
 	store := panel.NewStore(names)
 	ws := panel.NewWeather(pc.Weather, store, panel.OpenMeteoForecast)
+	// The voice tool "weather" answers from the same fetch (a copy of it, no call of its own); set
+	// before the voice loop runs. Without a screen there is no panel and the tool says no location is set.
+	runner.SetWeather(ws)
 	cmd := panel.NewCommander(panelSwitch{runner, house}, store, time.Now)
 
 	// One NewHome per Store (it is the only reader of the change signals); the tiles come later.
@@ -591,6 +622,7 @@ func startPanel(ctx context.Context, pc config.Panel, disp *display.Display, hou
 		Rows:         pc.Rows,
 		Settings:     sm,
 		Radio:        rm,
+		Calendar:     cm,
 	})
 	if rm != nil {
 		stage.setRadio(home.OpenRadio)

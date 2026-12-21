@@ -162,6 +162,20 @@ func TestHelpMentionsMA(t *testing.T) {
 	}
 }
 
+func TestHelpMentionsCalendar(t *testing.T) {
+	files := helpFiles(t)
+	for _, want := range []string{"Kalender-Seite", "ganz hinten", "Als Nächstes", "läuft bis"} {
+		if !strings.Contains(files["bedienung"], want) {
+			t.Errorf("bedienung: no %q", want)
+		}
+	}
+	for _, want := range []string{"TimeTree", "inoffiziell", "Passwort"} {
+		if !strings.Contains(files["einstellungen"], want) {
+			t.Errorf("einstellungen: no %q", want)
+		}
+	}
+}
+
 func TestHelpMentionsRadioView(t *testing.T) {
 	files := helpFiles(t)
 	for _, want := range []string{"Radio-Ansicht", "nach rechts", "Halten", "Zuletzt gehört"} {

@@ -6,12 +6,13 @@ So bedienst du den Echo Show im Alltag: mit der Stimme, am Bildschirm und über 
 
 1. „Alexa“ sagen. Ein Gong und „Ich höre …“ zeigen, dass der Show zuhört.
 2. Den Wunsch sagen, zum Beispiel „Mach das Licht im Flur an“, „Stell einen Timer auf zehn Minuten“,
-   „Spiel SWR3“.
+   „Spiel SWR3“, „Wie wird das Wetter morgen?“ (heute bis sechs Tage voraus, am Ort unter **Wetter**).
 3. Endet die Antwort mit einer Frage, antwortest du einfach, ohne noch einmal „Alexa“ zu sagen.
 4. Klingelt ein Timer, sagst du „Alexa, stopp“ oder tippst auf „Stopp“.
 
 Was die Stimme schalten darf, legt openHAB fest (und auf dieser Seite unter **Sprache** die Freigaben).
-Die Befehle für Musik stehen unter [Musik](musik.md#musik-per-sprache).
+Die Befehle für Musik stehen unter [Musik](musik.md#musik-per-sprache). Mit TimeTree beantwortet der Show
+auch Fragen zu euren Terminen, etwa „Was steht morgen an?“ oder „Wann ist der Zahnarzt?“.
 
 ## Das Bedienfeld
 
@@ -44,6 +45,7 @@ unverändert. Siehe [Kacheln](einstellungen.md#kacheln).
   schließt mit dem Kreuz, mit einem Tipp daneben oder nach 20 Sekunden ohne Berührung.
 - **Wischen** nach links oder rechts blättert die Seiten. Nach einer Minute ohne Berührung kommt Seite 1
   zurück. Auf Seite 1 öffnet ein Wisch nach rechts die Radio-Ansicht (siehe [Radio-Ansicht](musik.md#radio-ansicht)).
+  Ist TimeTree eingerichtet, kommt hinter der letzten Kachelseite noch die Kalender-Seite (siehe unten).
 - Zahlen, Kontakte und Texte zeigen nur an.
 - Kurze Hinweise wie „Nicht freigegeben“ oder „openHAB nicht erreichbar“ erscheinen unten über den Kacheln.
   Ist openHAB länger weg, steht statt der Strom-Anzeigen „openHAB getrennt“.
@@ -53,6 +55,19 @@ unverändert. Siehe [Kacheln](einstellungen.md#kacheln).
 Ein **Schloss** heißt: Dieses Gerät darf die Sprachsteuerung nicht schalten, also schaltet es auch das
 Bedienfeld nicht. Das legt die Freigabe in openHAB fest (und, falls gesetzt, die Freigaben unter
 **Sprache**). Änderungen in openHAB wirken nach spätestens 10 Minuten.
+
+## Kalender-Seite
+
+Ist **TimeTree** eingerichtet (siehe [TimeTree (inoffiziell)](einstellungen.md#timetree-inoffiziell)), liegt die
+Kalender-Seite ganz hinten: Auf der letzten Kachelseite wischst du nach links, ein Punkt mehr unten zeigt sie an.
+Links steht groß der nächste Termin, der noch nicht begonnen hat, unter **Als Nächstes**, mit Tag und Uhrzeit
+und darunter, wie bald er kommt, etwa „in 3 Std.“ oder „morgen“. Rechts steht die Liste: zuerst die Termine, die
+gerade laufen („läuft bis 18:00“), danach die folgenden, jeweils mit Uhrzeit, Farbpunkt des Kalenders (bei einem
+Geburtstag eine Torte) und Titel. Ist der Kalender gerade nicht erreichbar, steht unten „Stand 13:10“ mit dem
+Grund, und die zuletzt abgeglichenen Termine bleiben zu sehen.
+
+Auf der Seite zählt nur der Wisch nach rechts: Er führt zurück auf die letzte Kachelseite. Nach einer Minute
+ohne Berührung kommt Seite 1 zurück. Termine eintragen kann der Show noch nicht; er liest nur.
 
 ## Musik-Player
 

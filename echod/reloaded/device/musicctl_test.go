@@ -62,7 +62,7 @@ func (s *idleSource) Resume() error { return s.ctlErr }
 func (s *idleSource) Next() error   { return s.ctlErr }
 
 func ctlWith(stations []radio.Station) (*musicCtl, *music.Player) {
-	p := music.NewPlayer(nullOut{}, 4, -15)
+	p := music.NewPlayer(nullOut{}, 4, 1)
 	c := newMusicCtl(p, noFavs, &fakeRecv{state: airplay.State{Enabled: true}}, nil, nil)
 	c.find = func(context.Context, []config.RadioStation, string) ([]radio.Station, error) { return stations, nil }
 	c.newRadio = func(st radio.Station) music.Source { return &idleSource{kind: "radio", name: st.Name} }
@@ -454,7 +454,7 @@ func TestRadioOverAirPlaySilences(t *testing.T) {
 func maCtl(t *testing.T) (*musicCtl, *music.Player, *fakeRecv, *fakeMA, *events) {
 	t.Helper()
 	ev := &events{}
-	p := music.NewPlayer(nullOut{}, 4, -15)
+	p := music.NewPlayer(nullOut{}, 4, 1)
 	t.Cleanup(p.Close)
 	rcv := &fakeRecv{ev: ev, state: airplay.State{Enabled: true, Running: true}}
 	ma := newFakeMA(ev)
@@ -934,7 +934,7 @@ func TestStaleMAStateRechecked(t *testing.T) {
 // fed to the receiver every 10 ms until the test ends. The background stop of MA gives up after within.
 func realMA(t *testing.T, within time.Duration) (*musicCtl, *music.Player, *airplay.Receiver, *fakeMA) {
 	t.Helper()
-	p := music.NewPlayer(nullOut{}, 4, -15)
+	p := music.NewPlayer(nullOut{}, 4, 1)
 	t.Cleanup(p.Close)
 	rcv := airplay.New(airplay.Options{Enabled: true, RunDir: t.TempDir()}, p)
 	ma := newFakeMA(&events{})
@@ -1021,7 +1021,7 @@ func noFavs() []config.RadioStation { return nil }
 // RadioPlay asks for the favorites at each call, so a change saved meanwhile is seen without a
 // restart (P8-R1).
 func TestRadioPlaySeesNewFavorites(t *testing.T) {
-	p := music.NewPlayer(nullOut{}, 4, -15)
+	p := music.NewPlayer(nullOut{}, 4, 1)
 	defer p.Close()
 	var favs []config.RadioStation
 	c := newMusicCtl(p, func() []config.RadioStation { return favs }, &fakeRecv{state: airplay.State{Enabled: true}}, nil, nil)

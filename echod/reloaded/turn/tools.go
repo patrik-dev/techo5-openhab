@@ -33,7 +33,8 @@ func object(required []string, props map[string]any) map[string]any {
 const itemDesc = "Der exakte Item-Name aus der ersten Spalte der Item-Liste, Zeichen für Zeichen " +
 	"mit Groß- und Kleinschreibung und Unterstrichen (z. B. Licht_Wohnzimmer); nie das Label, nie übersetzt oder umformuliert."
 
-// tools are the functions offered to the model.
+// tools are the functions offered to the model (Runner.offered leaves calendar_search out while
+// the calendar is not available).
 var tools = []gemini.Tool{
 	{
 		Name:        "heard",
@@ -102,6 +103,16 @@ var tools = []gemini.Tool{
 		}),
 	},
 	{Name: "music_now", Description: "Sagt, was gerade läuft (Sender oder Titel), und ob etwas läuft."},
+	{
+		Name: "weather",
+		Description: "Liefert das Wetter zu Hause, am Standort des Geräts, für heute oder einen der nächsten sechs Tage: " +
+			"Wetterlage, Höchst- und Tiefstwert in °C, Regenwahrscheinlichkeit, für heute auch die Temperatur jetzt und im Lauf des Tages. " +
+			"Andere Orte kennt es nicht.",
+		Parameters: object(nil, map[string]any{
+			"day": map[string]any{"type": "integer", "description": "Wie viele Tage ab heute: 0 = heute (Vorgabe), 1 = morgen, bis 6. Für einen Wochentag rechne ihn anhand des Datums im Prompt in diese Zahl um."},
+		}),
+	},
+	calendarTool, // offered only while the calendar is available (Runner.offered)
 }
 
 // liveTools are the tools offered over a Live session: all but heard.
@@ -166,6 +177,12 @@ func (r *Runner) run(ctx context.Context, c gemini.Call, st *turnState) map[stri
 		return r.volumeSet(c.Args, st)
 	case "music_now":
 		return r.musicNowTool()
+	case "weather":
+		return r.weatherTool(c.Args["day"])
+	case calendarToolName:
+		if r.calendarOn() { // not offered otherwise: unknown, as any other tool not offered
+			return r.calendarTool(c.Args)
+		}
 	}
 	return errResult("Unbekanntes Werkzeug %q.", c.Name)
 }

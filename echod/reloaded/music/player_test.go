@@ -13,7 +13,7 @@ type fakeOut struct {
 	mu      sync.Mutex
 	step    int
 	reasons map[string]bool
-	db      int
+	duck    int // the device step the last Duck asked for
 	flushes int
 }
 
@@ -22,10 +22,10 @@ func newFakeOut() *fakeOut { return &fakeOut{reasons: map[string]bool{}} }
 func (o *fakeOut) WritePCM([]int16) error { return nil }
 func (o *fakeOut) Flush()                 { o.mu.Lock(); o.flushes++; o.mu.Unlock() }
 func (o *fakeOut) SetVolume(step int)     { o.mu.Lock(); o.step = step; o.mu.Unlock() }
-func (o *fakeOut) Duck(why string, db int, on bool) {
+func (o *fakeOut) Duck(why string, step int, on bool) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	o.db = db
+	o.duck = step
 	if on {
 		o.reasons[why] = true
 	} else {
@@ -96,7 +96,7 @@ func closed(t *testing.T, ch <-chan struct{}, what string) {
 }
 
 func TestPlayReplacesSource(t *testing.T) {
-	p := NewPlayer(newFakeOut(), 4, -15)
+	p := NewPlayer(newFakeOut(), 4, 1)
 	a, b := newFake("radio"), newFake("airplay")
 	if err := p.Play(context.Background(), a); err != nil {
 		t.Fatal(err)
@@ -118,7 +118,7 @@ func TestPlayReplacesSource(t *testing.T) {
 
 func TestStopEndsSource(t *testing.T) {
 	out := newFakeOut()
-	p := NewPlayer(out, 4, -15)
+	p := NewPlayer(out, 4, 1)
 	a := newFake("radio")
 	_ = p.Play(context.Background(), a)
 	recv(t, a.ctxCh, "ctx")
@@ -134,7 +134,7 @@ func TestStopEndsSource(t *testing.T) {
 }
 
 func TestPlaybackOutlivesPlayContext(t *testing.T) {
-	p := NewPlayer(newFakeOut(), 4, -15)
+	p := NewPlayer(newFakeOut(), 4, 1)
 	ctx, cancel := context.WithCancel(context.Background())
 	a := newFake("radio")
 	_ = p.Play(ctx, a)
@@ -157,7 +157,7 @@ func TestPlaybackOutlivesPlayContext(t *testing.T) {
 }
 
 func TestCloseStopsPlayback(t *testing.T) {
-	p := NewPlayer(newFakeOut(), 4, -15)
+	p := NewPlayer(newFakeOut(), 4, 1)
 	a := newFake("radio")
 	_ = p.Play(context.Background(), a)
 	recv(t, a.ctxCh, "ctx")
@@ -172,7 +172,7 @@ func TestCloseStopsPlayback(t *testing.T) {
 }
 
 func TestLastError(t *testing.T) {
-	p := NewPlayer(newFakeOut(), 4, -15)
+	p := NewPlayer(newFakeOut(), 4, 1)
 	s := newFake("radio")
 	_ = p.Play(context.Background(), s)
 	recv(t, s.ctxCh, "ctx")
@@ -205,7 +205,7 @@ func (s *panicSource) Run(ctx context.Context, out Sink, meta func(Track)) error
 }
 
 func TestRunPanicBecomesError(t *testing.T) {
-	p := NewPlayer(newFakeOut(), 4, -15)
+	p := NewPlayer(newFakeOut(), 4, 1)
 	s := &panicSource{*newFake("radio")}
 	_ = p.Play(context.Background(), s)
 	closed(t, s.ended, "end")
@@ -245,7 +245,7 @@ func (r *rogue) Run(ctx context.Context, out Sink, meta func(Track)) error {
 
 func TestDetachedSourceCannotTouchOutput(t *testing.T) {
 	out := newCountOut()
-	p := NewPlayer(out, 4, -15)
+	p := NewPlayer(out, 4, 1)
 	p.stopWait = 20 * time.Millisecond
 	old := newRogue()
 	_ = p.Play(context.Background(), old)
@@ -281,7 +281,7 @@ func TestDetachedSourceCannotTouchOutput(t *testing.T) {
 
 func TestNewSourceAudioReachesOutput(t *testing.T) {
 	out := newCountOut()
-	p := NewPlayer(out, 4, -15)
+	p := NewPlayer(out, 4, 1)
 	p.stopWait = 20 * time.Millisecond
 	old := newRogue()
 	_ = p.Play(context.Background(), old)
@@ -301,12 +301,16 @@ func TestNewSourceAudioReachesOutput(t *testing.T) {
 	n.release <- struct{}{}
 }
 
-func TestDuckDBClamped(t *testing.T) {
-	if p := NewPlayer(newFakeOut(), 4, -90); p.duckDB != -60 {
-		t.Errorf("duckDB = %d", p.duckDB)
-	}
-	if p := NewPlayer(newFakeOut(), 4, 6); p.duckDB != 0 {
-		t.Errorf("duckDB = %d", p.duckDB)
+// The duck level is a volume level like the music's own (0-10), handed to the Out as a device step.
+func TestDuckLevelClamped(t *testing.T) {
+	for _, c := range []struct{ level, step int }{{-5, 0}, {0, 0}, {1, 3}, {4, 12}, {12, 30}} {
+		out := newFakeOut()
+		p := NewPlayer(out, 4, c.level)
+		p.Duck("voice", true)
+		if out.duck != c.step {
+			t.Errorf("duck level %d: Out asked for step %d, want %d", c.level, out.duck, c.step)
+		}
+		p.Close()
 	}
 }
 
@@ -348,7 +352,7 @@ func waitNotPlaying(t *testing.T, p *Player) {
 
 func TestVolumeClamp(t *testing.T) {
 	out := newFakeOut()
-	p := NewPlayer(out, 4, -15)
+	p := NewPlayer(out, 4, 1)
 	if out.volume() != 12 {
 		t.Errorf("initial step = %d, want 12", out.volume())
 	}
@@ -365,18 +369,18 @@ func TestVolumeClamp(t *testing.T) {
 	if got := p.Step(-1); got != 9 || out.volume() != 27 {
 		t.Errorf("Step(-1) = %d, step %d", got, out.volume())
 	}
-	if got := NewPlayer(newFakeOut(), 99, -15).Volume(); got != 10 {
+	if got := NewPlayer(newFakeOut(), 99, 1).Volume(); got != 10 {
 		t.Errorf("NewPlayer clamps: %d", got)
 	}
 }
 
 func TestDuckReasonsNest(t *testing.T) {
 	out := newFakeOut()
-	p := NewPlayer(out, 4, -15)
+	p := NewPlayer(out, 4, 1)
 	p.Duck("voice", true)
 	p.Duck("announce", true)
-	if !out.ducked() || out.db != -15 {
-		t.Fatalf("not ducked by -15: ducked=%v db=%d", out.ducked(), out.db)
+	if !out.ducked() || out.duck != 3 {
+		t.Fatalf("not ducked to step 3 (level 1): ducked=%v step=%d", out.ducked(), out.duck)
 	}
 	p.Duck("voice", false)
 	if !out.ducked() {
@@ -404,7 +408,7 @@ func (s *stuckSource) Pause() error { <-s.release; return nil }
 
 func TestDuckNeverWaitsForSource(t *testing.T) {
 	out := newFakeOut()
-	p := NewPlayer(out, 4, -15)
+	p := NewPlayer(out, 4, 1)
 	s := &stuckSource{fakeSource: *newFake("radio"), release: make(chan struct{})}
 	defer close(s.release)
 	_ = p.Play(context.Background(), s)
@@ -424,7 +428,7 @@ func TestDuckNeverWaitsForSource(t *testing.T) {
 }
 
 func TestNextUnsupportedOnRadio(t *testing.T) {
-	p := NewPlayer(newFakeOut(), 4, -15)
+	p := NewPlayer(newFakeOut(), 4, 1)
 	if err := p.Next(); !errors.Is(err, ErrNothingPlaying) {
 		t.Errorf("Next with nothing playing = %v", err)
 	}
@@ -438,7 +442,7 @@ func TestNextUnsupportedOnRadio(t *testing.T) {
 }
 
 func TestPauseResumeKeepsTrack(t *testing.T) {
-	p := NewPlayer(newFakeOut(), 4, -15)
+	p := NewPlayer(newFakeOut(), 4, 1)
 	r := newFake("radio")
 	_ = p.Play(context.Background(), r)
 	recv(t, r.ctxCh, "ctx")
@@ -460,7 +464,7 @@ func TestPauseResumeKeepsTrack(t *testing.T) {
 }
 
 func TestNowReflectsMeta(t *testing.T) {
-	p := NewPlayer(newFakeOut(), 4, -15)
+	p := NewPlayer(newFakeOut(), 4, 1)
 	s := newFake("airplay")
 	_ = p.Play(context.Background(), s)
 	recv(t, s.ctxCh, "ctx")
@@ -482,7 +486,7 @@ func TestNowReflectsMeta(t *testing.T) {
 
 // The AirPlay fields of a track (sender, Music Assistant, cover key) reach Now as the source gave them.
 func TestNowKeepsAirPlayFields(t *testing.T) {
-	p := NewPlayer(newFakeOut(), 4, -15)
+	p := NewPlayer(newFakeOut(), 4, 1)
 	s := newFake("airplay")
 	_ = p.Play(context.Background(), s)
 	recv(t, s.ctxCh, "ctx")
@@ -496,7 +500,7 @@ func TestNowKeepsAirPlayFields(t *testing.T) {
 }
 
 func TestSourceErrorStops(t *testing.T) {
-	p := NewPlayer(newFakeOut(), 4, -15)
+	p := NewPlayer(newFakeOut(), 4, 1)
 	s := newFake("radio")
 	_ = p.Play(context.Background(), s)
 	recv(t, s.ctxCh, "ctx")
@@ -512,7 +516,7 @@ func TestSourceErrorStops(t *testing.T) {
 }
 
 func TestStaleMetaIgnoredAfterReplace(t *testing.T) {
-	p := NewPlayer(newFakeOut(), 4, -15)
+	p := NewPlayer(newFakeOut(), 4, 1)
 	a, b := newFake("radio"), newFake("airplay")
 	_ = p.Play(context.Background(), a)
 	recv(t, a.ctxCh, "a ctx")
@@ -526,7 +530,7 @@ func TestStaleMetaIgnoredAfterReplace(t *testing.T) {
 }
 
 func TestConcurrentUse(t *testing.T) {
-	p := NewPlayer(newFakeOut(), 4, -15)
+	p := NewPlayer(newFakeOut(), 4, 1)
 	var wg sync.WaitGroup
 	for i := 0; i < 8; i++ {
 		wg.Add(1)
@@ -591,7 +595,7 @@ func (o *lateOut) queuedNow() int { o.mu.Lock(); defer o.mu.Unlock(); return o.q
 // a second flush after the barrier drops it, so no stale audio plays under the new source.
 func TestDetachFlushesAfterBarrier(t *testing.T) {
 	out := newLateOut()
-	p := NewPlayer(out, 4, -15)
+	p := NewPlayer(out, 4, 1)
 	p.stopWait = 20 * time.Millisecond
 	old := newRogue()
 	_ = p.Play(context.Background(), old)
@@ -611,7 +615,7 @@ func TestDetachFlushesAfterBarrier(t *testing.T) {
 }
 
 func TestSourcePaused(t *testing.T) {
-	p := NewPlayer(newFakeOut(), 4, -15)
+	p := NewPlayer(newFakeOut(), 4, 1)
 	defer p.Close()
 	a, b := newFake("airplay"), newFake("radio")
 	if err := p.Play(context.Background(), a); err != nil {
@@ -682,7 +686,7 @@ func TestWaitStarted(t *testing.T) {
 		{"slow", &scripted{delay: time.Second}, false, nil},
 	}
 	for _, c := range cases {
-		p := NewPlayer(newFakeOut(), 4, -15)
+		p := NewPlayer(newFakeOut(), 4, 1)
 		if err := p.Play(context.Background(), c.src); err != nil {
 			t.Fatal(err)
 		}
@@ -694,7 +698,7 @@ func TestWaitStarted(t *testing.T) {
 		}
 		p.Close()
 	}
-	p := NewPlayer(newFakeOut(), 4, -15)
+	p := NewPlayer(newFakeOut(), 4, 1)
 	defer p.Close()
 	other := &scripted{delay: time.Hour}
 	if started, err := p.WaitStarted(context.Background(), other); started || !errors.Is(err, ErrNothingPlaying) {
@@ -728,7 +732,7 @@ func TestRequestedTexts(t *testing.T) {
 // A source replaced or stopped before WaitStarted took it is told apart from one that failed on its
 // own: the first is ErrReplaced, the second its own error, even after others played since.
 func TestWaitStartedAfterItWasGone(t *testing.T) {
-	p := NewPlayer(newFakeOut(), 4, -15)
+	p := NewPlayer(newFakeOut(), 4, 1)
 	defer p.Close()
 	a := &scripted{delay: time.Hour}
 	b := &scripted{delay: time.Hour}

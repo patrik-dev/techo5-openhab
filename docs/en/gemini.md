@@ -24,12 +24,18 @@ says how to get one, what it costs, what goes to Google, and which models are us
 
 ## What goes to Google
 
-- the audio recorded after "Alexa", until you stop speaking (at most `voice.max_listen`, default 8 s), and
-  in the follow-up window;
+- the audio recorded after "Alexa", until you stop speaking (at most `voice.max_listen`, default 6 s), and
+  in the follow-up window. The Show tells the end by level: about 0.6 s well below your loudest part, or
+  about 0.7 s back at the room's level (measured before "Alexa", with music in the recording itself; in a
+  quiet room only; so a soft "weiter" from across the room ends at once too; a word said with the chime
+  counts too, then after 1.5 s of quiet);
 - the names, labels, types and groups of the openHAB items the voice may use (the list of permissions),
   and the states the model asks for;
 - the results of the tools it calls during a conversation: openHAB item states it reads, music search
-  hits, what is playing, the list of running timers; a follow-up question carries the previous exchange;
+  hits, what is playing, the list of running timers, the weather at home (without the location), and, only
+  when [TimeTree](timetree.md) is set up, the hits of an event search (`calendar_search`: per hit title,
+  date, time, end and whether it is a birthday, at most 8; never calendar, colour, notes, places or people); a
+  follow-up question carries the previous exchange;
 - the answer's text, to be spoken; texts of announcements that are not cached yet.
 
 Under Google's terms for the free tier, Google may use what is sent to improve its products, and people may
@@ -40,7 +46,8 @@ Nothing else from your house goes to Google: no camera pictures, no tokens, no a
 
 - Voice turns run over **Gemini Live** by default (`voice.mode` `live`, model `gemini-3.8-live`): the
   question goes up as audio, the answer comes back as speech; tool calls (switching in openHAB, timers,
-  music) are checked and run by the Show itself.
+  music, events) are checked and run by the Show itself. The tool `calendar_search` (search events, read
+  only) is offered only while TimeTree is set up.
 - The other path (`voice.mode` `tts`, and the per-turn fallback when a Live session cannot be used) is
   understanding with `gemini-3.5-flash-lite` (`model`) plus streaming speech with
   `gemini-3.8-flash-lite-tts` (`tts_model`), falling back to `gemini-3.8-flash-tts` (`tts_fallback`). The

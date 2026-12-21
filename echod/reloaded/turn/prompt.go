@@ -27,7 +27,8 @@ Für Timer nutze timer_start, timer_cancel und timer_list.
 Für Musik nutze radio_play, song_play, music_pause, music_resume, music_next, music_stop, music_now und volume_set; dafür brauchst du keine Items.
 Für ein Lied oder einen Künstler, auch „auf Spotify“, nutze song_play; für einen Radiosender radio_play.
 Kommen Kandidaten zurück, spiele keinen davon auf Verdacht, sondern frage kurz, welcher gemeint ist. Sage nur, was laut Ergebnis tatsächlich läuft.
-Lauter oder leiser heißt volume_set mit delta +1 oder -1.`
+Lauter oder leiser heißt volume_set mit delta +1 oder -1.
+Für das Wetter nutze weather; nenne nur Werte aus dem Ergebnis. Es kennt nur das Wetter zu Hause für heute und die nächsten sechs Tage: fragt jemand nach einem anderen Ort, sage, dass du nur das Wetter zu Hause kennst, statt zu raten.`
 )
 
 var (
@@ -36,7 +37,13 @@ var (
 )
 
 // system returns the system instruction for a turn at time now.
-func (r *Runner) system(now time.Time) string { return r.body(rules) + clockLine(now) }
+func (r *Runner) system(now time.Time) string { return r.systemFor(now, r.calendarOn()) }
+
+// systemFor is system with the calendar's availability read once by the caller (cal), so the
+// prompt line and the tools offered agree.
+func (r *Runner) systemFor(now time.Time, cal bool) string {
+	return r.body(rules, cal) + clockLine(now)
+}
 
 // liveSystem is the instruction a Live session is set up with at time now,
 // with the exchange ex a follow-up continues (nil: none).
@@ -47,16 +54,24 @@ func (r *Runner) liveSystem(now time.Time, ex *exchange) string {
 // liveBase is liveSystem without the clock: a session prepared at the wake
 // word is used as long as it is still the same, even when the minute has
 // changed since (the clock then lags by at most the question).
-func (r *Runner) liveBase(ex *exchange) string { return r.body(liveRules) + ex.block() }
+func (r *Runner) liveBase(ex *exchange) string { return r.liveBaseFor(ex, r.calendarOn()) }
 
-// body is the rules and the item list.
-func (r *Runner) body(rules string) string {
+// liveBaseFor is liveBase with the calendar's availability read once by the caller (cal).
+func (r *Runner) liveBaseFor(ex *exchange, cal bool) string {
+	return r.body(liveRules, cal) + ex.block()
+}
+
+// body is the rules (with the calendar line when cal, the calendar is available) and the item list.
+func (r *Runner) body(rules string, cal bool) string {
 	r.itemsMu.Lock()
 	lines, loaded, permsOK := r.lines, r.allowed != nil, r.permsOK
 	r.itemsMu.Unlock()
 
 	var b strings.Builder
 	b.WriteString(rules)
+	if cal {
+		b.WriteString("\n" + calendarRule)
+	}
 	b.WriteString("\n\nItems (Name | Label | Typ | Räume | Zugriff):\n")
 	if loaded && !permsOK {
 		b.WriteString("(Die Sprachfreigaben aus openHAB sind gerade nicht lesbar; schalte nichts.)\n")

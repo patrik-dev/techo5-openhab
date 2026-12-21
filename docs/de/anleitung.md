@@ -15,11 +15,14 @@ des Repositorys ein; `--host` und `--key` wie bei der [Installation](installatio
 
 - **Sprechen:** „Alexa“, dann der Wunsch, etwa „Mach das Licht im Flur an“, „Stell einen Timer auf zehn
   Minuten“, „Spiel SWR3“. Endet die Antwort mit einer Frage, antwortest du ohne neues „Alexa“.
+- **Wetter:** „Wie wird das Wetter morgen?“ – heute und die nächsten sechs Tage, nur am eingestellten Ort.
 - **Bedienfeld:** Kacheln antippen schaltet, Halten öffnet das Detailblatt, Wischen blättert. Siehe
   [Bedienfeld](bedienfeld.md).
 - **Zahnrad:** Helligkeit, Lautstärke, Nachtmodus und die Anmeldung zur Webseite. Siehe
   [Einstellungen](einstellungen.md).
 - **Musik:** Radio, Spotify über Music Assistant, AirPlay vom Handy. Siehe [Musik](musik.md).
+- **Kalender:** Mit TimeTree (inoffiziell, nur lesend) zeigt der Show eure Termine auf der Kalender-Seite ganz
+  hinten im Bedienfeld und beantwortet Fragen wie „Was steht morgen an?“. Siehe [TimeTree](timetree.md).
 
 ## Wenn die Webseite nicht aufgeht
 
@@ -86,6 +89,6 @@ python3 tools/install.py update --host show.local --key ~/.ssh/id_ed25519
 - [Betrieb](betrieb.md): Start beim Einschalten, Rückfall auf TECHO5, Notweg, Protokolle
 - [Einstellungen](einstellungen.md): Webseite und Zahnrad
 - [Bedienfeld](bedienfeld.md): Kacheln, Gesten, Nacht
-- [Musik](musik.md), [Radio](radio.md), [Music Assistant](music-assistant.md)
+- [Musik](musik.md), [Radio](radio.md), [Music Assistant](music-assistant.md), [TimeTree](timetree.md)
 - [HTTP-Schnittstelle](api.md), [openHAB-Regeln](openhab-regeln.md), [Kamera](kamera.md)
 - [Gemini](gemini.md): Schlüssel, Modelle, Limits

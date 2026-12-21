@@ -41,6 +41,9 @@ Release-Notizen).
   Linux schon enthalten) und git (oder das Repository als Zip herunterladen).
 - Optional: **Music Assistant** mit Spotify (Engine Soloist, Spotify Premium), um Lieder und Künstler per
   Sprache zu spielen. Radio und AirPlay gehen auch ohne. Siehe [docs/de/music-assistant.md](docs/de/music-assistant.md).
+- Optional: ein **TimeTree**-Konto (E-Mail und Passwort), um euren gemeinsamen Kalender zu zeigen und Fragen zu
+  Terminen per Sprache zu beantworten. Inoffiziell und nur lesend, es kann jederzeit brechen. Siehe
+  [docs/de/timetree.md](docs/de/timetree.md).
 - Optional: eine **Dahua-Türstation** (oder eine andere Dahua-Kamera) mit HTTP-Schnappschuss-URL, für das
   Bild, wenn es klingelt. Siehe [docs/de/kamera.md](docs/de/kamera.md).
 
@@ -159,7 +162,8 @@ Danach bleibt TECHO5, bis reloaded wieder installiert wird. Einzelheiten: [docs/
 - **openHAB, Music Assistant, Türstation:** nur im eigenen Netz. Tokens und Passwörter bleiben auf dem
   Show (Dateimodus 0600), und die Seite zeigt sie nie wieder an.
 - **Sonstiges Internet:** die Sendersuche (radio-browser.info) und die Sender selbst, das Wetter
-  (Open-Meteo, mit den Koordinaten, die du einträgst), Spotify über dein Music Assistant und GitHub beim
+  (Open-Meteo, mit den Koordinaten, die du einträgst), Spotify über dein Music Assistant, die Server von
+  TimeTree, wenn du den Kalender einschaltest (E-Mail und Passwort gehen nur dorthin), und GitHub beim
   Installieren und Aktualisieren. An den Autor dieses Projekts geht nichts; es gibt keine Telemetrie.
 - Die Einstellungsseite nutzt einfaches `http` im eigenen Netz; siehe
   [docs/de/einstellungen.md](docs/de/einstellungen.md).
@@ -178,8 +182,9 @@ stehen in [NOTICE](NOTICE). Danke!
 ## Haftungsausschluss
 
 Dies ist ein Hobbyprojekt. Es steht **in keiner Verbindung zu Amazon, TECHO5 oder openHAB** und wird von
-ihnen nicht unterstützt. „Amazon“, „Echo“, „Echo Show“ und „Alexa“ sind Marken der Amazon.com, Inc. oder
-verbundener Unternehmen; „Alexa“ dient hier nur als Name des Weckworts. TECHO5 braucht einen entsperrten
+ihnen nicht unterstützt. techo5-openhab ist eine inoffizielle Ergänzung zu TECHO5: **Fehler bitte hier in
+den Issues dieses Repositorys melden, nicht bei TECHO5.** „Amazon“, „Echo“, „Echo Show“ und „Alexa“ sind
+Marken der Amazon.com, Inc. oder verbundener Unternehmen; „Alexa“ dient hier nur als Name des Weckworts. TECHO5 braucht einen entsperrten
 Echo; das Entsperren beendet die Garantie und kann das Gerät unbrauchbar machen. Andere Namen (Google, Gemini,
 Spotify, Dahua, …) sind Marken ihrer Inhaber. Die Nutzung dieser
 Software geschieht auf eigenes Risiko und ohne jede Gewährleistung (siehe Lizenz). Sicherheitsprobleme:

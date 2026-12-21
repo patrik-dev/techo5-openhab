@@ -1081,3 +1081,52 @@ func TestRadioBelowOtherScenes(t *testing.T) {
 	hw.gestures <- Gesture{Kind: GestureSwipeLeft}
 	waitFor(t, "radio closed", func() bool { got := r.opened(); return len(got) == 2 && !got[1] })
 }
+
+// The calendar page is a state of the panel: a banner covers it and takes the swipe meant for it, and
+// once the banner is gone the page is still open (P9-R12).
+func TestCalendarBelowOtherScenes(t *testing.T) {
+	clk := newFakeClock()
+	hw := newFakeHW()
+	d := New(hw, testCfg, clk.now)
+	d.recheck = 5 * time.Millisecond
+
+	c := newFakeCal(testAgenda())
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	h := NewHome(ctx, HomeModel{Store: nil, Calendar: c.model()}).(*home)
+	h.now = clk.now
+	homeMark := background().RGBAAt(0, 0).R
+	d.SetIdle(h)
+	t.Cleanup(startWith(t, d))
+	waitFor(t, "panel", presented(hw, homeMark))
+	if len(c.calls()) != 0 {
+		t.Fatal("agenda read before the page opened")
+	}
+	clk.add(time.Second) // a touch later than the panel's first picture, as in TestRadioBelowOtherScenes
+	hw.gestures <- Gesture{Kind: GestureSwipeLeft} // a single page: the calendar opens
+	waitFor(t, "calendar open", func() bool { return len(c.calls()) > 0 })
+
+	closeBanner := d.Show(&testScene{prio: Banner, mark: 10})
+	waitFor(t, "banner", presented(hw, 10))
+	if d.Top() != Banner {
+		t.Fatalf("top %v, want the banner", d.Top())
+	}
+	hw.gestures <- Gesture{Kind: GestureSwipeRight} // would close the page
+	waitFor(t, "swipe taken", func() bool { return len(hw.gestures) == 0 })
+	before := len(c.calls())
+	closeBanner()
+	waitFor(t, "panel again", presented(hw, homeMark))
+	waitFor(t, "calendar drawn again", func() bool { return len(c.calls()) > before })
+
+	// Still open: the next swipe to the right closes it, and the tiles' page reads no agenda.
+	clk.add(time.Second)
+	hw.gestures <- Gesture{Kind: GestureSwipeRight}
+	waitFor(t, "swipe taken", func() bool { return len(hw.gestures) == 0 })
+	time.Sleep(30 * time.Millisecond)
+	after := len(c.calls())
+	h.poke()
+	time.Sleep(30 * time.Millisecond)
+	if got := len(c.calls()); got != after {
+		t.Fatalf("agenda read %d times after the page closed", got-after)
+	}
+}

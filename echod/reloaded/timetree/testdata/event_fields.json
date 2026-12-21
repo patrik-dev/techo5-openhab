@@ -1,0 +1,16 @@
+{"chunk":false,"since":1700000000123,"events":[
+ {"uuid":"0f1e2d3c4b5a69788796a5b4c3d2e1f0","title":"Beispieltermin","all_day":false,
+  "start_at":1767268800000,"end_at":1767272400000,
+  "start_timezone":"Europe/Berlin","end_timezone":"Europe/Berlin",
+  "recurrences":["RRULE:FREQ=WEEKLY;BYDAY=MO","EXDATE:20260105T120000Z"],
+  "label_id":7,"type":0,"category":1,"deactivated_at":null},
+ {"uuid":"a1b2c3d4e5f60718293a4b5c6d7e8f90","title":"Geburtstag Beispiel","all_day":true,
+  "start_at":1767225600000,"end_at":1767225600000,
+  "start_timezone":"UTC","end_timezone":"UTC",
+  "recurrences":["RRULE:FREQ=YEARLY"],
+  "label_id":"8","type":1,"category":1,"deactivated_at":1700000000000},
+ {"uuid":"memo-1","title":null,"all_day":false,"start_at":1767268800000,"type":0,"category":2},
+ {"title":"ohne uuid","start_at":1767268800000},
+ {"uuid":"ohne-start","title":"x"},
+ {"uuid":["kaputt"],"start_at":1767268800000}
+]}

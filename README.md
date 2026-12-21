@@ -39,6 +39,8 @@ release notes).
   macOS and Linux), and git (or download the repository as a zip).
 - Optional: **Music Assistant** with Spotify (the Soloist engine, Spotify Premium) to play songs and
   artists by voice. Radio and AirPlay work without it. See [docs/en/music-assistant.md](docs/en/music-assistant.md).
+- Optional: a **TimeTree** account (e-mail and password) to show your shared calendar and answer questions about
+  events by voice. Unofficial and read-only, it may break at any time. See [docs/en/timetree.md](docs/en/timetree.md).
 - Optional: a **Dahua door station** (or another Dahua camera) with an HTTP snapshot URL, for the
   picture when someone rings. See [docs/en/camera.md](docs/en/camera.md).
 
@@ -154,7 +156,8 @@ then stays until reloaded is installed again. Details: [docs/en/operation.md](do
 - **openHAB, Music Assistant, door station:** only in your network. Tokens and passwords stay on the
   Show (file mode 0600), and the page never shows them again.
 - **Other internet use:** the radio station search (radio-browser.info) and the stations themselves,
-  the weather (Open-Meteo, with the coordinates you enter), Spotify through your Music Assistant, and
+  the weather (Open-Meteo, with the coordinates you enter), Spotify through your Music Assistant,
+  TimeTree's servers if you switch the calendar on (your e-mail and password go only there), and
   GitHub when you install or update. Nothing is sent to the author of this project; there is no
   telemetry.
 - The settings page uses plain `http` in your network; see [docs/en/settings.md](docs/en/settings.md).
@@ -173,6 +176,8 @@ Yuri Gelfand and carries code from echo-dot-assist and others. Their licences an
 ## Disclaimer
 
 This is a hobby project. It is **not affiliated with or endorsed by Amazon, TECHO5 or openHAB**.
+techo5-openhab is an unofficial add-on to TECHO5: **please report problems with it in this repository's
+issues, not at TECHO5.**
 "Amazon", "Echo", "Echo Show" and "Alexa" are trademarks of Amazon.com, Inc. or its affiliates;
 "Alexa" is used here only as the name of the wake word. Running TECHO5 needs an unlocked Echo, which
 voids the warranty and can brick it. Other names (Google, Gemini, Spotify, Dahua, ...) are

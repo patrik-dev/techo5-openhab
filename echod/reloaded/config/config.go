@@ -41,6 +41,8 @@ type Config struct {
 	AirPlay AirPlay `json:"airplay"`
 	// MusicAssistant is the LAN address and token of the Music Assistant server.
 	MusicAssistant MusicAssistant `json:"music_assistant"`
+	// TimeTree is the read-only TimeTree calendar account (off by default).
+	TimeTree TimeTree `json:"timetree"`
 	// Panel is the control panel: tiles, power pills and the weather line.
 	Panel Panel `json:"panel"`
 	// Night is the night mode: dark screen, wake word and announcement quiet time.
@@ -90,11 +92,14 @@ func fieldErr(field, text, format string, a ...any) *FieldError {
 	return &FieldError{Field: field, Text: text, Msg: fmt.Sprintf(format, a...)}
 }
 
-// Music configures playback. Volume is 0-10 (device step = 3 x value); DuckDB
-// is the gain in dB (-60..0) applied while voice, announcements or timers sound.
+// Music configures playback. Volume is 0-10 (device step = 3 x value); DuckVolume
+// (0-10, 0 silent) is the volume the music is set to while the device listens
+// and answers, an announcement speaks or a timer rings, unless it is already
+// quieter. A file from before still has duck_db (a lowering in dB): it is
+// ignored, and duck_volume takes its default.
 type Music struct {
-	Volume int `json:"volume"`
-	DuckDB int `json:"duck_db"`
+	Volume     int `json:"volume"`
+	DuckVolume int `json:"duck_volume"`
 }
 
 // Radio holds the favorite stations that voice and the display offer first.
@@ -151,6 +156,54 @@ func (m MusicAssistant) String() string {
 	m.Token = mask(m.Token)
 	type plain MusicAssistant
 	return fmt.Sprintf("%+v", plain(m))
+}
+
+// Limits of the TimeTree account fields, in bytes.
+const (
+	timeTreeEmailMax    = 254
+	timeTreePasswordMax = 1024
+)
+
+// TimeTree is the TimeTree account the calendar is read from: Email and Password (a write-only
+// secret) of the owner's own login. Neither may ever reach a log, an error text or an answer.
+type TimeTree struct {
+	Enabled  bool   `json:"enabled"`
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+// Available reports whether the integration is on and has both its e-mail and its password.
+func (t TimeTree) Available() bool { return t.Enabled && t.Email != "" && t.Password != "" }
+
+// GoString implements fmt.GoStringer so %#v cannot leak.
+func (t TimeTree) GoString() string { return t.String() }
+
+// String implements fmt.Stringer without the e-mail and the password.
+func (t TimeTree) String() string {
+	t.Email, t.Password = mask(t.Email), mask(t.Password)
+	type plain TimeTree
+	return fmt.Sprintf("%+v", plain(t))
+}
+
+// validate checks the TimeTree section: nothing while off, else e-mail and password. No message
+// quotes either of them.
+func (t TimeTree) validate() error {
+	if !t.Enabled {
+		return nil
+	}
+	if t.Email == "" {
+		return fieldErr("timetree.email", "Die E-Mail-Adresse für TimeTree fehlt.", "config: timetree.email must not be empty while timetree is enabled")
+	}
+	if !strings.Contains(t.Email, "@") || len(t.Email) > timeTreeEmailMax {
+		return fieldErr("timetree.email", "Bitte eine gültige E-Mail-Adresse eingeben (mit @, höchstens 254 Zeichen).", "config: timetree.email must contain @ and be at most %d bytes", timeTreeEmailMax)
+	}
+	if t.Password == "" {
+		return fieldErr("timetree.password", "Das TimeTree-Passwort fehlt.", "config: timetree.password must not be empty while timetree is enabled")
+	}
+	if len(t.Password) > timeTreePasswordMax {
+		return fieldErr("timetree.password", "Das TimeTree-Passwort darf höchstens 1024 Zeichen lang sein.", "config: timetree.password must be at most %d bytes", timeTreePasswordMax)
+	}
+	return nil
 }
 
 // validate checks the AirPlay section.
@@ -428,7 +481,7 @@ func defaultConfig() Config {
 	c.Display.Brightness = 160
 	c.Display.IdleBrightness = 40
 	c.Music.Volume = 4
-	c.Music.DuckDB = -15
+	c.Music.DuckVolume = 1
 	c.AirPlay = AirPlay{Enabled: true, Name: "Echo Show", Mode: AirPlayModeAirPlay2}
 	c.Night = Night{Enabled: true, From: "23:00", To: "07:00", Screen: NightClock, Brightness: 8}
 	c.Web.Enabled = true
@@ -459,6 +512,7 @@ func (c *Config) applyDefaults() {
 	}
 	// The address is stored without the blanks around it (SameServer and the client compare it so).
 	c.MusicAssistant.URL = strings.TrimSpace(c.MusicAssistant.URL)
+	c.TimeTree.Email = strings.TrimSpace(c.TimeTree.Email)
 	if c.AirPlay.Mode == "" {
 		c.AirPlay.Mode = AirPlayModeAirPlay2
 	}
@@ -484,7 +538,7 @@ func (c *Config) applyDefaults() {
 		c.Wake.Model = "alexa"
 	}
 	if c.Voice.MaxListen.Duration == 0 {
-		c.Voice.MaxListen.Duration = 8 * time.Second
+		c.Voice.MaxListen.Duration = 6 * time.Second
 	}
 	if c.Voice.FollowUp.Duration == 0 {
 		c.Voice.FollowUp.Duration = 6 * time.Second
@@ -550,8 +604,8 @@ func (c Config) Validate() error {
 	if v := c.Music.Volume; v < 0 || v > 10 {
 		return fieldErr("music.volume", "Die Musik-Lautstärke muss zwischen 0 und 10 liegen.", "config: music.volume must be between 0 and 10, got %d", v)
 	}
-	if v := c.Music.DuckDB; v < -60 || v > 0 {
-		return fieldErr("music.duck_db", "Die Absenkung muss zwischen -60 und 0 dB liegen.", "config: music.duck_db must be between -60 and 0, got %d", v)
+	if v := c.Music.DuckVolume; v < 0 || v > 10 {
+		return fieldErr("music.duck_volume", "Die Musik beim Zuhören muss zwischen 0 und 10 liegen.", "config: music.duck_volume must be between 0 and 10, got %d", v)
 	}
 	for i, st := range c.Radio.Favorites {
 		if strings.TrimSpace(st.Name) == "" {
@@ -578,6 +632,9 @@ func (c Config) Validate() error {
 		if err := ValidMAURL(c.MusicAssistant.URL); err != nil {
 			return fieldErr("music_assistant.url", "Bitte die Adresse des Music Assistant im eigenen Netz eingeben, zum Beispiel http://<adresse>:8095 (ohne Benutzer, Pfad und Anhang).", "config: music_assistant.url: %v", err)
 		}
+	}
+	if err := c.TimeTree.validate(); err != nil {
+		return err
 	}
 	if err := c.Panel.validate(); err != nil {
 		return err

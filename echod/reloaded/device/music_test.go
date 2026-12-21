@@ -186,14 +186,14 @@ func TestMusicOutFlushUnblocksWrite(t *testing.T) {
 	}
 }
 
-// Ducking rescales what is queued with a 60 ms ramp and scales what comes after; reasons nest; coming
+// The arbiter's duck rescales what is queued with a 60 ms ramp and scales what comes after; coming
 // back up ramps the new music to full.
 func TestMusicOutDuckRamps(t *testing.T) {
 	f := &fakeLanes{}
 	o := newTestOut(f, nil, musicRate*2)
 	full := int16(10000)
 	_ = o.WritePCM(block(musicRate/2, full)) // half a second queued at full
-	o.Duck("voice", -15, true)
+	o.prod.Duck(-15)
 	q := f.bedCopy()
 	want := int16(float64(full) * 0.1778) // -15 dB
 	if q[0] < full-10 {
@@ -210,16 +210,7 @@ func TestMusicOutDuckRamps(t *testing.T) {
 	if got := f.bedCopy()[0]; got < want-5 || got > want+5 {
 		t.Fatalf("new music while ducked %d, want %d", got, want)
 	}
-	o.Duck("announce", -15, true)
-	o.Duck("voice", -15, false)
-	if o.level() == 1 {
-		t.Fatal("music back up while the announcement still ducks")
-	}
-	o.Duck("ring", -15, false) // not on: nothing changes
-	if o.level() == 1 {
-		t.Fatal("an off for an inactive reason undid the duck")
-	}
-	o.Duck("announce", -15, false)
+	o.prod.Duck(0)
 	if o.level() != 1 {
 		t.Fatalf("level %v after the last reason, want 1", o.level())
 	}
@@ -327,7 +318,7 @@ func TestQuietIgnoresMusic(t *testing.T) {
 func TestAnnouncementVolumeDoesNotChangeMusic(t *testing.T) {
 	f := &fakeLanes{}
 	o := newTestOut(f, nil, 100)
-	p := music.NewPlayer(o, 4, -15)
+	p := music.NewPlayer(o, 4, 1)
 	defer p.Close()
 	if f.Step() != 12 {
 		t.Fatalf("music step %d, want 12", f.Step())
@@ -347,7 +338,7 @@ func TestAnnouncementVolumeDoesNotChangeMusic(t *testing.T) {
 func TestVolumeChangeKeepsAnnounceBaseLive(t *testing.T) {
 	f := &fakeLanes{}
 	o := newTestOut(f, nil, 100)
-	p := music.NewPlayer(o, 4, -15)
+	p := music.NewPlayer(o, 4, 1)
 	defer p.Close()
 	o.announce(8)
 	o.endAnnounce()
@@ -372,7 +363,7 @@ func TestVolumeChangeKeepsAnnounceBaseLive(t *testing.T) {
 func TestAnnouncementAudibleAtMusicVolumeZero(t *testing.T) {
 	f := &fakeLanes{}
 	o := newTestOut(f, nil, musicRate)
-	p := music.NewPlayer(o, 0, -15)
+	p := music.NewPlayer(o, 0, 1)
 	defer p.Close()
 	_ = o.WritePCM(block(musicRate/4, 10000))
 	o.announce(6)
@@ -413,7 +404,7 @@ func TestAnnouncementAudibleAtMusicVolumeZero(t *testing.T) {
 func TestSoundFloorAudibleAtMusicVolumeZero(t *testing.T) {
 	f := &fakeLanes{}
 	o := newTestOut(f, nil, musicRate)
-	p := music.NewPlayer(o, 0, -15)
+	p := music.NewPlayer(o, 0, 1)
 	defer p.Close()
 	if floorStep != 9 {
 		t.Fatalf("floorStep %d, want 9 (level 3)", floorStep)
@@ -457,18 +448,18 @@ func TestSoundFloorAudibleAtMusicVolumeZero(t *testing.T) {
 	}
 }
 
-// A duck soon after an unduck, with music still queued at the ducked level, lands at -15 dB and not
-// below it.
+// An arbiter's duck soon after an unduck, with music still queued at the ducked level, lands at
+// -15 dB and not below it.
 func TestReduckAfterUnduckKeepsDepth(t *testing.T) {
 	f := &fakeLanes{}
 	o := newTestOut(f, nil, musicRate*4)
 	full := int16(10000)
 	want := int16(float64(full) * 0.1778)
-	o.Duck("voice", -15, true)
+	o.prod.Duck(-15)
 	_ = o.WritePCM(block(musicRate/2, full)) // ramps down, then -15 dB
-	o.Duck("voice", -15, false)
+	o.prod.Duck(0)
 	_ = o.WritePCM(block(musicRate/2, full)) // ramps back up to full
-	o.Duck("ring", -15, true)                // nothing drained
+	o.prod.Duck(-15)                         // nothing drained
 	q := f.bedCopy()
 	for _, i := range []int{rampSamples + 10, musicRate / 2, musicRate/2 + rampSamples, len(q) - 2} {
 		if got := q[i]; got < want-5 || got > want+5 {
@@ -504,5 +495,138 @@ func TestMusicOutPending(t *testing.T) {
 	o.Flush()
 	if got := o.Pending(); got != 30*time.Millisecond {
 		t.Fatalf("flushed: %v", got)
+	}
+}
+
+// While a duck holds (the voice turn from the wake word on, an announcement, a ringing timer) the
+// music is set to the duck volume's step, not lowered by an amount: at volume 3 (step 9) with duck
+// volume 1 the media step goes to 3, replies and chimes stay at the music's own step 9 through the
+// voice lane's offset, and nothing is attenuated on top. When the duck ends the music is back at 9.
+func TestDuckSetsMusicToDuckVolume(t *testing.T) {
+	f := &fakeLanes{}
+	o := newTestOut(f, nil, musicRate)
+	p := music.NewPlayer(o, 3, 1)
+	defer p.Close()
+	p.Duck("voice", true)
+	if f.Step() != 3 || f.offset() != 6 || o.level() != 1 {
+		t.Fatalf("ducked: step %d offset %d level %v, want 3, +6 (voice at 9), 1", f.Step(), f.offset(), o.level())
+	}
+	if p.Volume() != 3 {
+		t.Fatalf("the music's own volume moved to %d during the duck", p.Volume())
+	}
+	p.Duck("announce", true) // reasons nest
+	p.Duck("voice", false)
+	if f.Step() != 3 {
+		t.Fatalf("music back up to step %d while the announcement still ducks", f.Step())
+	}
+	p.Duck("announce", false)
+	if f.Step() != 9 || f.offset() != 0 || o.level() != 1 {
+		t.Fatalf("after the duck: step %d offset %d level %v, want 9, 0, 1", f.Step(), f.offset(), o.level())
+	}
+}
+
+// Music already at or below the duck volume is left as it is.
+func TestDuckLeavesQuieterMusic(t *testing.T) {
+	for _, vol := range []int{1, 0} {
+		f := &fakeLanes{}
+		o := newTestOut(f, nil, musicRate)
+		p := music.NewPlayer(o, vol, 1)
+		calls := f.setCalls
+		p.Duck("voice", true)
+		if f.Step() != 3*vol || f.offset() != 0 || o.level() != 1 {
+			t.Errorf("volume %d ducked: step %d offset %d level %v, want %d, 0, 1", vol, f.Step(), f.offset(), o.level(), 3*vol)
+		}
+		p.Duck("voice", false)
+		if f.Step() != 3*vol || f.offset() != 0 || o.level() != 1 {
+			t.Errorf("volume %d after: step %d offset %d level %v", vol, f.Step(), f.offset(), o.level())
+		}
+		if f.Step() != 3*vol || f.setCalls-calls > 2 {
+			t.Errorf("volume %d: %d media step changes", vol, f.setCalls-calls)
+		}
+		p.Close()
+	}
+}
+
+// A volume change during the duck changes the music's own volume, which is where the music comes
+// back to; until the duck ends the music stays at the duck's step (or under it), and replies follow
+// the new volume.
+func TestVolumeChangeDuringDuck(t *testing.T) {
+	f := &fakeLanes{}
+	o := newTestOut(f, nil, musicRate)
+	p := music.NewPlayer(o, 3, 1)
+	defer p.Close()
+	p.Duck("voice", true)
+	if got := p.SetVolume(6); got != 6 || p.Volume() != 6 {
+		t.Fatalf("SetVolume(6) during the duck: %d, volume %d", got, p.Volume())
+	}
+	if f.Step() != 3 || f.offset() != 15 {
+		t.Fatalf("after SetVolume(6): step %d offset %d, want 3 and +15 (voice at 18)", f.Step(), f.offset())
+	}
+	if got := p.Step(-6); got != 0 { // down to 0 during the duck: the music is silent, nothing raised
+		t.Fatalf("Step(-6) = %d", got)
+	}
+	if f.Step() != 0 || f.offset() != 0 {
+		t.Fatalf("at 0 during the duck: step %d offset %d, want 0 and 0", f.Step(), f.offset())
+	}
+	p.SetVolume(8)
+	p.Duck("voice", false)
+	if f.Step() != 24 || f.offset() != 0 || o.level() != 1 {
+		t.Fatalf("after the duck: step %d offset %d level %v, want 24, 0, 1", f.Step(), f.offset(), o.level())
+	}
+}
+
+// Duck volume 0: the music is muted while the duck holds, with the 60 ms ramp over what is queued,
+// and the media step stays where replies play; afterwards the music comes back at its own volume.
+func TestDuckVolumeZeroMutes(t *testing.T) {
+	f := &fakeLanes{}
+	o := newTestOut(f, nil, musicRate*2)
+	p := music.NewPlayer(o, 3, 0)
+	defer p.Close()
+	full := int16(10000)
+	_ = o.WritePCM(block(musicRate/2, full))
+	p.Duck("voice", true)
+	if f.Step() != 9 || f.offset() != 0 || o.level() != 0 {
+		t.Fatalf("ducked to 0: step %d offset %d level %v, want 9, 0, muted", f.Step(), f.offset(), o.level())
+	}
+	q := f.bedCopy()
+	if q[0] < full-10 {
+		t.Fatalf("queued music jumped to %d, want a ramp from %d", q[0], full)
+	}
+	if mid := q[rampSamples/2]; mid <= 0 || mid >= full {
+		t.Fatalf("mid-ramp %d not between 0 and %d", mid, full)
+	}
+	if got := q[rampSamples+10]; got != 0 {
+		t.Fatalf("queued music after the ramp %d, want 0", got)
+	}
+	p.Duck("voice", false)
+	if f.Step() != 9 || f.offset() != 0 || o.level() != 1 {
+		t.Fatalf("after: step %d offset %d level %v, want 9, 0, 1", f.Step(), f.offset(), o.level())
+	}
+}
+
+// An announcement and a sound floor during a duck: the music stays at the duck's step, the
+// announcement plays at its own volume and the floor holds the voice lane up.
+func TestDuckWithAnnouncementAndFloor(t *testing.T) {
+	f := &fakeLanes{}
+	o := newTestOut(f, nil, musicRate)
+	p := music.NewPlayer(o, 5, 1) // step 15
+	defer p.Close()
+	p.Duck("announce", true)
+	o.announce(8)
+	if f.Step() != 3 || f.Step()+f.offset() != 24 {
+		t.Fatalf("announcement: step %d voice %d, want 3 and 24", f.Step(), f.Step()+f.offset())
+	}
+	o.endAnnounce()
+	p.Duck("announce", false)
+	p.SetVolume(2) // step 6, under the floor
+	p.Duck("ring", true)
+	release := o.raiseFloor()
+	if f.Step() != 3 || f.Step()+f.offset() != floorStep {
+		t.Fatalf("ring: step %d voice %d, want 3 and %d", f.Step(), f.Step()+f.offset(), floorStep)
+	}
+	release()
+	p.Duck("ring", false)
+	if f.Step() != 6 || f.offset() != 0 {
+		t.Fatalf("after: step %d offset %d", f.Step(), f.offset())
 	}
 }

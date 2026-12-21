@@ -90,8 +90,9 @@ func (r *Runner) prepare(ctx context.Context, ex *exchange) *Pending {
 		if err := r.ensureItemsWithin(pctx, r.timeout/2); err != nil {
 			slog.Warn("turn: item list unavailable", "err", err)
 		}
-		base = r.liveBase(ex)
-		sess, err = r.live.Open(pctx, base+clockLine(r.now()), liveTools)
+		cal := r.calendarOn() // once: the prompt line and the tools agree
+		base = r.liveBaseFor(ex, cal)
+		sess, err = r.live.Open(pctx, base+clockLine(r.now()), r.toolsFor(true, cal))
 	})
 	return p
 }

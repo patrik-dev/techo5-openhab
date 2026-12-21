@@ -81,3 +81,13 @@ type Expirer interface {
 type WakeTaker interface {
 	TakesWakeTap()
 }
+
+// Animator is an optional interface: a scene that slides between pictures of its own (the control
+// panel's pages). Run calls Animate right before every Draw: ok says the canvas still holds what the
+// scene drew last and it was shown on a lit screen (the scene stayed on top since, and the light is
+// on, by day or after a touch, with neither the night picture nor Wake). Only then may Draw start or
+// go on with an animation; otherwise it draws its final picture. Like Draw, Animate is only called
+// from Display.Run.
+type Animator interface {
+	Animate(ok bool)
+}

@@ -8,30 +8,33 @@ import (
 
 // Names of the secrets, as Redact reports them and MergeSecrets accepts them to clear.
 const (
-	SecretGeminiKey     = "gemini.api_key"
-	SecretOpenHABToken  = "openhab.token"
-	SecretAPIToken      = "api.token"
-	SecretMAToken       = "music_assistant.token"
-	cameraSecretPrefix  = "cameras."
-	cameraSecretSuffix  = ".password"
-	maxSecretNameLength = 64 // what an error quotes of an unknown name
+	SecretGeminiKey        = "gemini.api_key"
+	SecretOpenHABToken     = "openhab.token"
+	SecretAPIToken         = "api.token"
+	SecretMAToken          = "music_assistant.token"
+	SecretTimeTreePassword = "timetree.password"
+	cameraSecretPrefix     = "cameras."
+	cameraSecretSuffix     = ".password"
+	maxSecretNameLength    = 64 // what an error quotes of an unknown name
 )
 
 // CameraSecret is the name of the password of the camera called name.
 func CameraSecret(name string) string { return cameraSecretPrefix + name + cameraSecretSuffix }
 
 // Redact returns a copy of c with every secret emptied (Gemini key, openHAB token, API token,
-// Music Assistant token, camera passwords) and, for each, whether it is set.
+// Music Assistant token, TimeTree password, camera passwords) and, for each, whether it is set.
 func Redact(c Config) (Config, map[string]bool) {
 	r := c.Clone()
 	set := map[string]bool{
-		SecretGeminiKey:    r.Gemini.APIKey != "",
-		SecretOpenHABToken: r.OpenHAB.Token != "",
-		SecretAPIToken:     r.API.Token != "",
-		SecretMAToken:      r.MusicAssistant.Token != "",
+		SecretGeminiKey:        r.Gemini.APIKey != "",
+		SecretOpenHABToken:     r.OpenHAB.Token != "",
+		SecretAPIToken:         r.API.Token != "",
+		SecretMAToken:          r.MusicAssistant.Token != "",
+		SecretTimeTreePassword: r.TimeTree.Password != "",
 	}
 	r.Gemini.APIKey, r.OpenHAB.Token, r.API.Token = "", "", ""
 	r.MusicAssistant.Token = ""
+	r.TimeTree.Password = ""
 	r.MusicAssistant.URL = stripUserinfo(r.MusicAssistant.URL)
 	r.OpenHAB.URL = stripUserinfo(r.OpenHAB.URL)
 	for i, st := range r.Radio.Favorites {
@@ -67,15 +70,16 @@ func stripUserinfo(s string) string {
 
 // MergeSecrets takes a configuration that came back from a form (secrets write-only): an empty
 // secret in in keeps old's (a camera's password only if old has a camera of the same name). clear
-// names the secrets to empty instead; only the API token, the Music Assistant token and camera
-// passwords may be cleared (the daemon needs the others), anything else is an error. Clearing wins
+// names the secrets to empty instead; only the API token, the Music Assistant token, the TimeTree password and
+// camera passwords may be cleared (the daemon needs the others), anything else is an error. Clearing wins
 // over a value given in in. Neither old nor in is changed.
 //
 // A kept secret must not follow a changed address to another server: the openHAB token is kept only
 // while openhab.url keeps its scheme, host and port, a camera's password only while its host stays
 // the same. Otherwise the empty field is a *FieldError asking for the secret again. The Music
 // Assistant token follows the same rule but without an error: a new address with an empty token
-// leaves the token empty. The Gemini key
+// leaves the token empty. The TimeTree password is kept only while the e-mail stays the same (ignoring case
+// and blanks); a changed e-mail of an enabled section is a *FieldError asking for it again. The Gemini key
 // goes to a fixed server; the API token is only received.
 func MergeSecrets(old, in Config, clear []string) (Config, error) {
 	c := in.Clone()
@@ -100,6 +104,17 @@ func MergeSecrets(old, in Config, clear []string) (Config, error) {
 	if c.MusicAssistant.Token == "" && sameOrigin(old.MusicAssistant.URL, c.MusicAssistant.URL) {
 		c.MusicAssistant.Token = old.MusicAssistant.Token
 	}
+	c.TimeTree.Email = strings.TrimSpace(c.TimeTree.Email)
+	if c.TimeTree.Password == "" && old.TimeTree.Password != "" {
+		switch {
+		case strings.EqualFold(c.TimeTree.Email, strings.TrimSpace(old.TimeTree.Email)):
+			c.TimeTree.Password = old.TimeTree.Password
+		case c.TimeTree.Enabled && !cleared[SecretTimeTreePassword]:
+			return Config{}, &FieldError{Field: SecretTimeTreePassword,
+				Msg:  "config: timetree.email changed, timetree.password must be entered again",
+				Text: "Die E-Mail-Adresse wurde geändert – bitte das TimeTree-Passwort erneut eingeben."}
+		}
+	}
 	for name, cam := range c.Cameras {
 		prev, ok := old.Cameras[name]
 		if !ok || cam.Password != "" || prev.Password == "" {
@@ -122,6 +137,8 @@ func MergeSecrets(old, in Config, clear []string) (Config, error) {
 			c.API.Token = ""
 		case k == SecretMAToken:
 			c.MusicAssistant.Token = ""
+		case k == SecretTimeTreePassword:
+			c.TimeTree.Password = ""
 		case strings.HasPrefix(k, cameraSecretPrefix) && strings.HasSuffix(k, cameraSecretSuffix) &&
 			len(k) > len(cameraSecretPrefix)+len(cameraSecretSuffix):
 			name := strings.TrimSuffix(strings.TrimPrefix(k, cameraSecretPrefix), cameraSecretSuffix)

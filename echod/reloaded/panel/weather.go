@@ -14,7 +14,7 @@ const (
 	weatherEvery    = 15 * time.Minute
 	weatherRetry    = time.Minute
 	weatherMaxAge   = 3 * time.Hour
-	forecastDays    = 2
+	forecastDays    = 7 // the panel shows today; the voice tool answers up to six days ahead
 	weatherFallback = "weather-cloudy"
 )
 
@@ -31,7 +31,7 @@ type Weather struct {
 // ForecastFunc fetches the weather now and the coming days (today first) at a place.
 type ForecastFunc func(ctx context.Context, lat, lon float64) (openmeteo.Now, []openmeteo.Day, error)
 
-// OpenMeteoForecast is the real ForecastFunc: Open-Meteo, Celsius, two days.
+// OpenMeteoForecast is the real ForecastFunc: Open-Meteo, Celsius, seven days.
 func OpenMeteoForecast(ctx context.Context, lat, lon float64) (openmeteo.Now, []openmeteo.Day, error) {
 	return openmeteo.Forecast(ctx, lat, lon, false, forecastDays)
 }
@@ -53,6 +53,19 @@ type WeatherSource struct {
 	high     float64
 	low      float64
 	haveDays bool
+	now      openmeteo.Now   // the last fetch, for Forecast
+	days     []openmeteo.Day // the last fetch, for Forecast
+}
+
+// Forecast is a copy of the last fetched weather, for the voice tool. Located says coordinates are
+// configured (without them nothing is fetched); Fresh that the last fetch is less than 3 hours old,
+// as for the panel's line. Fetched is zero before the first fetch. Days are today first.
+type Forecast struct {
+	Located bool
+	Fresh   bool
+	Fetched time.Time
+	Now     openmeteo.Now
+	Days    []openmeteo.Day
 }
 
 // NewWeather returns a source that reads the configured items from s and, with coordinates in cfg,
@@ -106,6 +119,8 @@ func (w *WeatherSource) refresh(ctx context.Context) error {
 	if w.haveDays {
 		w.high, w.low = days[0].High, days[0].Low
 	}
+	w.now = copyNow(now)
+	w.days = append([]openmeteo.Day(nil), days...)
 	w.mu.Unlock()
 	w.signal()
 	return nil
@@ -158,6 +173,51 @@ func (w *WeatherSource) Now() Weather {
 	}
 	out.HaveHighLow = hiOK && loOK
 	return out
+}
+
+// Forecast is a copy of the weather for the voice tool, made under the lock from the last fetch
+// (no fetch of its own). The items that win on the panel's line win here too: the temperature item
+// for the temperature now, the high and low items for today. A nil source has no location.
+func (w *WeatherSource) Forecast() Forecast {
+	if w == nil {
+		return Forecast{}
+	}
+	located := w.cfg.Latitude != nil && w.cfg.Longitude != nil && w.fetch != nil
+	w.mu.Lock()
+	f := Forecast{
+		Located: located,
+		Fresh:   w.have && w.clk.Now().Sub(w.fetched) < weatherMaxAge,
+		Now:     copyNow(w.now),
+		Days:    append([]openmeteo.Day(nil), w.days...),
+	}
+	if w.have {
+		f.Fetched = w.fetched
+	}
+	w.mu.Unlock()
+	if v, ok := w.itemValue(w.cfg.TempItem); ok {
+		f.Now.Temp = v
+	}
+	// The items are today's: after midnight, until the next fetch, Days[0] is yesterday's.
+	if len(f.Days) > 0 && sameDay(f.Days[0].When, w.clk.Now()) {
+		if v, ok := w.itemValue(w.cfg.HighItem); ok {
+			f.Days[0].High = v
+		}
+		if v, ok := w.itemValue(w.cfg.LowItem); ok {
+			f.Days[0].Low = v
+		}
+	}
+	return f
+}
+
+func sameDay(a, b time.Time) bool {
+	ay, am, ad := a.In(time.Local).Date()
+	by, bm, bd := b.In(time.Local).Date()
+	return ay == by && am == bm && ad == bd
+}
+
+func copyNow(n openmeteo.Now) openmeteo.Now {
+	n.Hours = append([]openmeteo.Hour(nil), n.Hours...)
+	return n
 }
 
 var weatherIcons = map[string]string{

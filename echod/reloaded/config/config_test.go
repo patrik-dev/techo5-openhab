@@ -36,7 +36,7 @@ func TestLoadFillsDefaults(t *testing.T) {
 	if c.Wake.Model != "alexa" || c.Wake.Cutoff != 0 {
 		t.Errorf("Wake = %+v", c.Wake)
 	}
-	if c.Voice.MaxListen.Duration != 8*time.Second {
+	if c.Voice.MaxListen.Duration != 6*time.Second {
 		t.Errorf("MaxListen = %v", c.Voice.MaxListen)
 	}
 	if c.Voice.FollowUp.Duration != 6*time.Second || c.Voice.Timeout.Duration != 10*time.Second {
@@ -411,19 +411,33 @@ func TestLoadFillsMusicDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Music.Volume != 4 || c.Music.DuckDB != -15 {
+	if c.Music.Volume != 4 || c.Music.DuckVolume != 1 {
 		t.Errorf("Music = %+v", c.Music)
+	}
+}
+
+// A configuration written before duck_volume still has duck_db (the old lowering in dB): it loads
+// without an error, the old value is ignored and the music goes to the default step while listening.
+func TestLoadIgnoresOldDuckDB(t *testing.T) {
+	p := writeCfg(t, `{"gemini":{"api_key":"k"},"openhab":{"url":"http://oh:8080","token":"t"},
+		"music":{"volume":3,"duck_db":-15}}`)
+	c, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Music.Volume != 3 || c.Music.DuckVolume != 1 {
+		t.Errorf("Music = %+v, want volume 3 and duck_volume 1", c.Music)
 	}
 }
 
 func TestLoadKeepsExplicitMusicValues(t *testing.T) {
 	p := writeCfg(t, `{"gemini":{"api_key":"k"},"openhab":{"url":"http://oh:8080","token":"t"},
-		"music":{"volume":0,"duck_db":0}}`)
+		"music":{"volume":0,"duck_volume":0}}`)
 	c, err := Load(p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Music.Volume != 0 || c.Music.DuckDB != 0 {
+	if c.Music.Volume != 0 || c.Music.DuckVolume != 0 {
 		t.Errorf("explicit values lost: %+v", c.Music)
 	}
 }
@@ -434,9 +448,10 @@ func TestValidateMusicRadio(t *testing.T) {
 		mod  func(*Config)
 		bad  bool
 	}{
-		{"duck -60 ok", func(c *Config) { c.Music.DuckDB = -60 }, false},
-		{"duck -61", func(c *Config) { c.Music.DuckDB = -61 }, true},
-		{"duck 1", func(c *Config) { c.Music.DuckDB = 1 }, true},
+		{"duck 0 ok", func(c *Config) { c.Music.DuckVolume = 0 }, false},
+		{"duck 10 ok", func(c *Config) { c.Music.DuckVolume = 10 }, false},
+		{"duck -1", func(c *Config) { c.Music.DuckVolume = -1 }, true},
+		{"duck 11", func(c *Config) { c.Music.DuckVolume = 11 }, true},
 		{"volume 11", func(c *Config) { c.Music.Volume = 11 }, true},
 		{"volume -1", func(c *Config) { c.Music.Volume = -1 }, true},
 		{"fav https", func(c *Config) { c.Radio.Favorites = []RadioStation{{Name: "A", URL: "https://x.example/s"}} }, false},
@@ -939,5 +954,94 @@ func TestOldRadioFavoritesStayValid(t *testing.T) {
 	}
 	if strings.Contains(string(b), `"logo"`) {
 		t.Errorf("an empty logo is written: %s", b)
+	}
+}
+
+func TestTimeTreeDefaultsOff(t *testing.T) {
+	if defaultConfig().TimeTree != (TimeTree{}) {
+		t.Errorf("default timetree = %+v", defaultConfig().TimeTree)
+	}
+	b, err := os.ReadFile("../../../docs/config.example.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `"timetree": {"enabled": false, "email": "", "password": ""}`) {
+		t.Error("docs/config.example.json lacks the timetree section")
+	}
+	var c Config
+	if err := json.Unmarshal(b, &c); err != nil {
+		t.Fatalf("example does not parse: %v", err)
+	}
+	if c.TimeTree != (TimeTree{}) || c.TimeTree.Available() {
+		t.Errorf("example timetree = %+v", c.TimeTree)
+	}
+}
+
+func TestTimeTreeValidation(t *testing.T) {
+	long := strings.Repeat("a", 250) + "@x.invalid" // 260 bytes
+	cases := []struct {
+		name  string
+		tt    TimeTree
+		field string
+		text  string
+	}{
+		{"off and empty", TimeTree{}, "", ""},
+		{"on and set", TimeTree{Enabled: true, Email: "x@example.invalid", Password: "pw"}, "", ""},
+		{"on without email", TimeTree{Enabled: true, Password: "pw"}, "timetree.email", "Die E-Mail-Adresse für TimeTree fehlt."},
+		{"email without at", TimeTree{Enabled: true, Email: "example.invalid", Password: "pw"}, "timetree.email", ""},
+		{"email too long", TimeTree{Enabled: true, Email: long, Password: "pw"}, "timetree.email", ""},
+		{"on without password", TimeTree{Enabled: true, Email: "x@example.invalid"}, "timetree.password", "Das TimeTree-Passwort fehlt."},
+		{"password too long", TimeTree{Enabled: true, Email: "x@example.invalid", Password: strings.Repeat("p", 1025)}, "timetree.password", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := loadFull(t)
+			c.TimeTree = tc.tt
+			err := c.Validate()
+			if tc.field == "" {
+				if err != nil {
+					t.Fatalf("err = %v", err)
+				}
+				return
+			}
+			var fe *FieldError
+			if !errors.As(err, &fe) || fe.Field != tc.field {
+				t.Fatalf("err = %v, want field %q", err, tc.field)
+			}
+			if tc.text != "" && fe.Text != tc.text {
+				t.Errorf("text = %q", fe.Text)
+			}
+			for _, s := range []string{tc.tt.Email, tc.tt.Password} {
+				if s != "" && (strings.Contains(fe.Text, s) || strings.Contains(fe.Msg, s)) {
+					t.Errorf("error leaks %q", s)
+				}
+			}
+		})
+	}
+}
+
+func TestTimeTreeAvailable(t *testing.T) {
+	if (TimeTree{Enabled: true, Email: "x@example.invalid"}).Available() || (TimeTree{Email: "x@example.invalid", Password: "pw"}).Available() ||
+		!(TimeTree{Enabled: true, Email: "x@example.invalid", Password: "pw"}).Available() {
+		t.Error("Available is wrong")
+	}
+}
+
+func TestTimeTreeEmailStoredTrimmed(t *testing.T) {
+	c := defaultConfig()
+	c.TimeTree.Email = "  x@example.invalid \n"
+	c.ApplyDefaults()
+	if c.TimeTree.Email != "x@example.invalid" {
+		t.Errorf("email = %q", c.TimeTree.Email)
+	}
+}
+
+func TestTimeTreeNeverPrinted(t *testing.T) {
+	c := defaultConfig()
+	c.TimeTree = TimeTree{Enabled: true, Email: "geheim.mail@example.invalid", Password: "GEHEIM-PW-XYZ"}
+	for _, s := range []string{fmt.Sprintf("%v %+v %#v", c, c, c), fmt.Sprintf("%v %+v %#v", c.TimeTree, c.TimeTree, c.TimeTree), fmt.Sprint(&c.TimeTree)} {
+		if strings.Contains(s, "geheim.mail") || strings.Contains(s, "GEHEIM-PW") {
+			t.Errorf("printed: %s", s)
+		}
 	}
 }

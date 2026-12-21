@@ -208,7 +208,7 @@ func (h *home) OpenRadio() {
 
 // openRadio opens the view. Display.Run only.
 func (h *home) openRadio() {
-	h.page, h.sheet, h.settings = 0, nil, nil
+	h.page, h.sheet, h.settings, h.cal = 0, nil, nil, nil
 	if h.radio != nil {
 		return
 	}

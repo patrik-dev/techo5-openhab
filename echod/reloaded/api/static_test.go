@@ -20,7 +20,8 @@ func pageFiles(t *testing.T) map[string]string {
 		if w.Code != 200 {
 			t.Fatalf("%s: %d", p, w.Code)
 		}
-		out[p] = w.Body.String()
+		// A checkout with CRLF line endings (core.autocrlf) serves CRLF; the tests search with "\n".
+		out[p] = strings.ReplaceAll(w.Body.String(), "\r\n", "\n")
 	}
 	return out
 }
@@ -194,5 +195,70 @@ func TestRadioSettingsParts(t *testing.T) {
 	}
 	if strings.Contains(js, "radio-browser.info") {
 		t.Error("app.js talks to radio-browser.info itself")
+	}
+}
+
+// TestStaticTimeTreeSection: the TimeTree section has its switch, e-mail, write-only password and
+// status line, and says the link is unofficial.
+func TestStaticTimeTreeSection(t *testing.T) {
+	f := pageFiles(t)
+	html, js := f["/"], f["/app.js"]
+	for _, want := range []string{`data-field="timetree.enabled"`, `data-field="timetree.email"`, `data-secret="timetree.password"`, `id="timetree-status"`, "inoffiziell", "Inoffizielle Anbindung"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("index.html lacks %q", want)
+		}
+	}
+	email := regexp.MustCompile(`<input[^>]*data-field="timetree.email"[^>]*>`).FindString(html)
+	for _, want := range []string{`type="email"`, `autocomplete="off"`} {
+		if !strings.Contains(email, want) {
+			t.Errorf("timetree.email lacks %s: %q", want, email)
+		}
+	}
+	pw := regexp.MustCompile(`<input[^>]*data-secret="timetree.password"[^>]*>`).FindString(html)
+	for _, want := range []string{`type="password"`, `autocomplete="new-password"`} {
+		if !strings.Contains(pw, want) {
+			t.Errorf("timetree.password lacks %s: %q", want, pw)
+		}
+	}
+	if !strings.Contains(js, "function renderTimeTree(") {
+		t.Error("app.js lacks renderTimeTree")
+	}
+	// Before the first sync (not connected, no error) the line does not claim a connection.
+	start := strings.Index(js, "function renderTimeTree(")
+	if start < 0 {
+		t.Fatal("app.js: the start of renderTimeTree was not found")
+	}
+	body := js[start:]
+	end := strings.Index(body, "\n  }\n")
+	if end < 0 {
+		t.Fatal(`app.js: the end of renderTimeTree (a line "  }" after its start) was not found`)
+	}
+	body = body[:end]
+	wait, conn := strings.Index(body, "wartet auf ersten Abgleich"), strings.Index(body, "'verbunden, '")
+	if !strings.Contains(body, "!st.connected") || wait < 0 || conn < 0 || wait > conn {
+		t.Errorf("renderTimeTree says connected before the first sync:\n%s", body)
+	}
+}
+
+// The music's level while the Show listens is a volume from 0 to 10 ("Musik beim Zuhören"), not a
+// lowering in dB.
+func TestStaticDuckVolume(t *testing.T) {
+	html := pageFiles(t)["/"]
+	input := regexp.MustCompile(`<input[^>]*data-field="music\.duck_volume"[^>]*>`).FindString(html)
+	if input == "" {
+		t.Fatal("index.html has no music.duck_volume input")
+	}
+	for _, want := range []string{`data-kind="int"`, `type="range"`, `min="0"`, `max="10"`, `step="1"`} {
+		if !strings.Contains(input, want) {
+			t.Errorf("music.duck_volume input lacks %s: %q", want, input)
+		}
+	}
+	for _, want := range []string{"Musik beim Zuhören", `<output data-for="music.duck_volume">`, "0 schaltet sie so lange stumm."} {
+		if !strings.Contains(html, want) {
+			t.Errorf("index.html lacks %q", want)
+		}
+	}
+	if strings.Contains(html, "duck_db") || strings.Contains(html, "Absenkung") {
+		t.Error("index.html still has the old lowering in dB")
 	}
 }

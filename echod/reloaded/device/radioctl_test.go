@@ -58,7 +58,7 @@ func favURLs(st *settings.Store) []string {
 func radioEnv(t *testing.T, favs ...config.RadioStation) (*radioCtl, *settings.Store, *musicCtl, *music.Player) {
 	t.Helper()
 	st, _ := fileStore(t, favs...)
-	p := music.NewPlayer(nullOut{}, 4, -15)
+	p := music.NewPlayer(nullOut{}, 4, 1)
 	t.Cleanup(p.Close)
 	mc := newMusicCtl(p, func() []config.RadioStation { return st.Get().Radio.Favorites },
 		&fakeRecv{state: airplay.State{Enabled: true}}, nil, nil)
@@ -334,7 +334,7 @@ func TestRadioAccessorsDoNotBlock(t *testing.T) {
 		<-release
 		return config.Save(p, c)
 	})
-	p := music.NewPlayer(nullOut{}, 4, -15)
+	p := music.NewPlayer(nullOut{}, 4, 1)
 	defer p.Close()
 	mc := newMusicCtl(p, noFavs, nil, nil, nil)
 	rc := newRadioCtl(st, mc, radio.OpenRecent(filepath.Join(t.TempDir(), "r.json")), nil)
@@ -373,7 +373,7 @@ func TestRadioAccessorsDoNotBlock(t *testing.T) {
 // A logo the cache has is handed out from memory once a lookup in the background found it.
 func TestRadioLogoFromCache(t *testing.T) {
 	st, _ := fileStore(t)
-	p := music.NewPlayer(nullOut{}, 4, -15)
+	p := music.NewPlayer(nullOut{}, 4, 1)
 	defer p.Close()
 	rc := newRadioCtl(st, newMusicCtl(p, noFavs, nil, nil, nil), radio.OpenRecent(filepath.Join(t.TempDir(), "r.json")), nil)
 	img := image.NewRGBA(image.Rect(0, 0, 4, 4))

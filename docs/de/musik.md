@@ -39,8 +39,12 @@ nichts. Bis zu drei Kandidaten gehen an das Sprachmodell zurück, und es fragt n
 
 **Lautstärke:** Eine Lautstärke für Musik, Antworten und Gerätetöne; Ansagen haben ihre eigene. Lautstärke 0
 schaltet nur Musik und Antworten stumm: Timer-Klingeln und Weckwort-Gong spielen immer mindestens auf
-Stufe 3. Während einer Sprachrunde, einer Ansage oder eines Timer-Klingelns wird die Musik leiser gestellt,
-nicht pausiert.
+Stufe 3. Während einer Sprachrunde (ab dem Weckwort, bis die Antwort samt Rückfragefenster vorbei ist),
+einer Ansage oder eines Timer-Klingelns wird die Musik auf eine feste Lautstärke gestellt, nicht pausiert:
+`music.duck_volume`, Standard 1 (0 bis 10, 0 = stumm; im Bedienfeld „Musik beim Zuhören“). Ist sie schon
+leiser, bleibt sie so. Antworten, Gong und Ansagen bleiben auf ihrer eigenen Lautstärke. Wer währenddessen
+die Lautstärke ändert, ändert die der Musik: Sie bleibt bis zum Ende der Runde unten und kommt dann mit der
+neuen Lautstärke zurück.
 
 ## Spotify über Music Assistant
 

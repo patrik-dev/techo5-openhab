@@ -49,11 +49,12 @@ one column, and the sections are listed at the top under "Bereiche" (sections).
 | **Kacheln** (tiles) | Search for an item and add it; choose name, icon and kind for each tile. Change the order by dragging a tile by its handle ☰ or by tapping ↑ and ↓ (on a phone). Also the grid: columns (3–5), rows (2–3). If a name from openHAB is too long for the tile, enter a shorter one here; it applies to the panel only. |
 | **Strom-Anzeigen** (power readings) | up to three power items with name and icon |
 | **Wetter** (weather) | latitude/longitude (Open-Meteo) or items of your own |
-| **Musik** (music) | radio favourites: search for a station (from 2 characters, at most 8 hits, Radio-Browser) and add it, change the order (↑ ↓ always, dragging only with a mouse; the first 6 are on the buttons of the radio view), entry by hand folded away; start volume, lowering during announcements (Spotify and AirPlay: the Music Assistant and AirPlay cards) |
+| **Musik** (music) | radio favourites: search for a station (from 2 characters, at most 8 hits, Radio-Browser) and add it, change the order (↑ ↓ always, dragging only with a mouse; the first 6 are on the buttons of the radio view), entry by hand folded away; start volume, music while listening ("Musik beim Zuhören", 0 to 10) (Spotify and AirPlay: the Music Assistant and AirPlay cards) |
 | **Nacht** (night) | night mode on/off, from/to, screen (dark clock, dimmed, off), night brightness, voice control at night, door chime in quiet time |
 | **Anzeige & Ansagen** (display and announcements) | brightness, idle brightness, announcement volume, banner duration, fixed announcement sentences |
 | **Sprache** (voice) | wake word, sensitivity, permissions: which items the voice may switch (empty = all that openHAB allows) |
 | **Music Assistant** | server address (for example `http://192.0.2.20:8095`), token (write only), under "Erweitert" (advanced) the player ID, and the button **Verbindung testen** (test connection) |
+| **TimeTree (inoffiziell)** (unofficial) | on/off, e-mail and password (write only) of the TimeTree account the calendar is read from, and a line with how the sync is going; see [TimeTree](timetree.md) |
 | **AirPlay** | AirPlay on/off, name, mode (AirPlay 2, recommended, or classic) and a line with its state |
 | **Zugänge** (access) | openHAB address and token, Gemini key, cameras (each optionally with a trigger item), new API token |
 
@@ -95,9 +96,9 @@ The page **never** shows saved keys, tokens or passwords. A saved value only sho
 - If you leave the field empty, the saved value stays.
 - If you enter something, it replaces the saved value.
 - If the **openHAB address** points to another server, you must enter the openHAB token again. The same
-  goes for the password of a camera whose **address** changes, and for the **Music Assistant token** when
+  goes for the password of a camera whose **address** changes, for the **Music Assistant token** when
   you change Music Assistant's address (without a new token the old one is deleted, never sent to the new
-  server). So a token never ends up on a foreign server. The page points this out at that field.
+  server), and for the **TimeTree password** when you change the e-mail address. So a token never ends up on a foreign server. The page points this out at that field.
 
 **Create a new API token**: the new token appears **exactly once**. Copy it with "Kopieren" (copy) and
 enter it in openHAB. In some browsers copying does not work over a plain http address. The token is then
@@ -113,6 +114,7 @@ These settings apply **at once**, without a restart:
 - Brightness and idle brightness
 - Start volume of the music
 - Radio favourites (search, add, sort, remove)
+- TimeTree (on/off, e-mail, password)
 
 All other changes (tiles, announcements, voice, access, cameras, Music Assistant, AirPlay) need a
 **restart**. The page then shows:

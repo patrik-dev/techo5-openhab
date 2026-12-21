@@ -39,7 +39,8 @@ Sofort, ohne Neustart, wirken:
 - **Nacht** (alle Felder außer „Türgong in der Ruhezeit“),
 - **Helligkeit** und **Ruhe-Helligkeit**,
 - die **Startlautstärke** der Musik,
-- die **Radio-Favoriten** (Suchen, Hinzufügen, Sortieren, Entfernen).
+- die **Radio-Favoriten** (Suchen, Hinzufügen, Sortieren, Entfernen),
+- **TimeTree** (Ein/Aus, E-Mail, Passwort).
 
 Alles andere braucht einen **Neustart**. Die Seite zeigt dann „Wird übernommen – der Show startet neu (ca.
 15 s), Musik stoppt.“ und lädt von selbst neu, sobald der Show wieder da ist.
@@ -86,8 +87,11 @@ Zwei Wege, die du auch mischen kannst:
   - **Von Hand eintragen:** Unter „Eigenen Sender von Hand eintragen“ (eingeklappt) gibst du Name und
     Adresse des Streams selbst ein, für Sender, die Radio-Browser nicht kennt.
 - **Startlautstärke** (0 bis 10): so laut beginnt die Musik.
-- **Absenkung bei Ansagen und Sprache:** um so viel wird die Musik leiser, während der Show spricht, eine
-  Ansage macht oder ein Timer klingelt.
+- **Musik beim Zuhören** (0 bis 10, Standard 1): auf diese Lautstärke geht die Musik, sobald du „Alexa“
+  sagst, bis die Antwort fertig ist, damit der Show dich gut versteht; genauso bei Ansagen und klingelnden
+  Timern. Ist die Musik schon leiser, bleibt sie so. Danach spielt sie wieder in ihrer eigenen Lautstärke
+  weiter, auch wenn du die zwischendurch geändert hast. 0 schaltet die Musik so lange stumm. Antworten,
+  Gong und Ansagen werden dabei nicht leiser.
 
 ## Music Assistant
 
@@ -102,6 +106,44 @@ Zwei Wege, die du auch mischen kannst:
   und der Show dort als Lautsprecher bekannt ist. Der Test speichert nichts.
 
 Eine Änderung braucht einen Neustart des Show.
+
+## TimeTree (inoffiziell)
+
+Der Show kann den gemeinsamen Kalender aus TimeTree **nur lesen**: Er zeigt ihn auf der Kalender-Seite
+(siehe [Kalender-Seite](bedienung.md#kalender-seite)) und beantwortet Fragen zu Terminen. **Inoffiziell**
+heißt: Die Anbindung nutzt die Web-Schnittstelle von TimeTree, ist nicht von TimeTree und kann jederzeit
+brechen, wenn TimeTree etwas ändert. Termine eintragen kann der Show noch nicht.
+
+- **Kalender von TimeTree lesen:** Ein oder aus. Aus heißt: Der Show meldet sich nicht an, die Kalender-Seite
+  und die Sprachsuche nach Terminen entfallen.
+- **E-Mail** und **Passwort** des TimeTree-Kontos; es geht nur ein Konto mit E-Mail und Passwort, keine
+  Anmeldung über Apple, Google oder Ähnliches. Das Passwort wird nie angezeigt; „gesetzt ✓“ heißt, dass eines
+  gespeichert ist, ein leeres Feld behält es. Ändert sich die E-Mail-Adresse, musst du das Passwort neu eingeben.
+- Unter dem Abschnitt steht, wie es läuft: „verbunden, 2 Kalender, zuletzt abgeglichen 13:10“ oder der Grund,
+  warum es nicht geht. Die Zeile wird beim Laden der Seite gelesen.
+
+Gelesen werden alle Kalender des Kontos mit Terminen, Wiederholungen und Geburtstagen, etwa ein Jahr zurück und
+ein Jahr voraus; Notizen, Orte und Teilnehmer nicht. Alle 15 Minuten gleicht der Show ab, und nach jedem Start
+einmal ganz. Die Änderung gilt ohne Neustart.
+
+Bei Fragen an die Stimme geht nur das an Google, was zur Frage passt: Titel, Datum, Uhrzeit, Ende und ob es ein
+Geburtstag ist, höchstens 8 Treffer.
+
+**Wenn es nicht klappt**, steht der Grund unter dem Abschnitt und auf der Kalender-Seite:
+
+- „E-Mail oder Passwort falsch – bitte in den Einstellungen prüfen.“ Der Show meldet sich dann nicht mehr an,
+  bis du E-Mail oder Passwort änderst. So sperrt er dein Konto nicht aus Versehen.
+- „TimeTree hat zu viele Anmeldungen gemeldet; nächster Versuch um HH:MM.“ Warten genügt; nach einer Stunde
+  versucht der Show es selbst wieder.
+- „Die Anmeldung bei TimeTree ging nicht (vielleicht verlangt TimeTree eine Bestätigung); bitte in den
+  Einstellungen neu eintragen.“ Prüfe, ob du dich bei TimeTree selbst noch anmelden kannst, und trage E-Mail und
+  Passwort neu ein. Bis dahin versucht der Show es nicht mehr.
+- „TimeTree ist gerade nicht erreichbar.“ Meist das Netz; der Show versucht es nach 15 Minuten wieder, bei
+  weiteren Fehlern mit wachsenden Pausen bis zu 2 Stunden.
+- „TimeTree antwortet anders als erwartet (die inoffizielle Schnittstelle hat sich vielleicht geändert).“ Dann
+  hilft nur ein neues Update des Show.
+
+Bei einem Fehler bleiben die zuletzt abgeglichenen Termine zu sehen, mit „Stand“ und der Uhrzeit.
 
 ## AirPlay
 

@@ -21,6 +21,7 @@
     <li class="nav-setting"><button type="button" class="nav-link" data-target="card-weather">Wetter</button></li>
     <li class="nav-setting"><button type="button" class="nav-link" data-target="card-music">Musik</button></li>
     <li class="nav-setting"><button type="button" class="nav-link" data-target="card-ma">Music Assistant</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-timetree">TimeTree</button></li>
     <li class="nav-setting"><button type="button" class="nav-link" data-target="card-airplay">AirPlay</button></li>
     <li class="nav-setting"><button type="button" class="nav-link" data-target="card-night">Nacht</button></li>
     <li class="nav-setting"><button type="button" class="nav-link" data-target="card-display">Anzeige &amp; Ansagen</button></li>
@@ -208,9 +209,9 @@
       <label class="field"><span class="label">Startlautstärke <output data-for="music.volume"></output></span>
         <input data-field="music.volume" data-kind="int" type="range" min="0" max="10" step="1">
       </label>
-      <label class="field"><span class="label">Absenkung bei Ansagen und Sprache <output data-for="music.duck_db" data-unit=" dB"></output></span>
-        <input data-field="music.duck_db" data-kind="int" type="range" min="-60" max="0" step="1">
-        <span class="hint">Um so viel wird die Musik leiser, während der Show spricht, ansagt oder ein Wecker klingelt.</span>
+      <label class="field"><span class="label">Musik beim Zuhören <output data-for="music.duck_volume"></output></span>
+        <input data-field="music.duck_volume" data-kind="int" type="range" min="0" max="10" step="1">
+        <span class="hint">Auf diese Lautstärke geht die Musik, sobald du „Alexa“ sagst, bis die Antwort fertig ist, und auch bei Ansagen und klingelnden Timern. Ist sie schon leiser, bleibt sie so. 0 schaltet sie so lange stumm.</span>
       </label>
     </div>
   </details>
@@ -241,6 +242,26 @@
         <button type="button" class="help-btn" data-help="musik#music-assistant" aria-label="Hilfe: Music Assistant und Sprachbefehle für Lieder" title="Hilfe">?</button>
       </div>
       <p id="ma-test-result" class="test-result" role="status" hidden></p>
+    </div>
+  </details>
+
+  <!-- TimeTree -->
+  <details class="card" id="card-timetree">
+    <summary><span class="title">TimeTree (inoffiziell)</span><button type="button" class="help-btn" data-help="einstellungen#timetree-inoffiziell" aria-label="Hilfe: TimeTree" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <p class="hint">Inoffizielle Anbindung über die Web-Schnittstelle von TimeTree – kann jederzeit brechen, nicht von TimeTree. Gemini sieht nur die Treffer einer Frage (Titel, Datum, Uhrzeit).</p>
+      <label class="field switch-field"><span class="label">Kalender von TimeTree lesen</span>
+        <input data-field="timetree.enabled" data-kind="bool" type="checkbox" class="switch">
+      </label>
+      <label class="field"><span class="label">E-Mail</span>
+        <input id="timetree-email" data-field="timetree.email" data-kind="text" type="email" autocomplete="off" spellcheck="false" maxlength="254">
+      </label>
+      <label class="field secret"><span class="label">Passwort <span class="state" data-secret-state="timetree.password"></span></span>
+        <input id="timetree-password" data-secret="timetree.password" data-field="timetree.password" type="password" autocomplete="new-password" spellcheck="false" placeholder="unverändert lassen">
+        <span class="hint">Das Passwort wird nie angezeigt.</span>
+        <span class="hint warn-text" id="timetree-password-again" hidden>Die E-Mail-Adresse ist jetzt eine andere – bitte das Passwort hier erneut eingeben.</span>
+      </label>
+      <p id="timetree-status" class="status-line" hidden></p>
     </div>
   </details>
 

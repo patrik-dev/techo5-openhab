@@ -72,13 +72,15 @@ type Sink interface {
 //
 // SetVolume takes a device step (0-30). Duck is called once per reason when
 // that reason becomes active (on) or inactive (off); the player never repeats
-// a call that changes nothing. The Out must stay ducked by db while at least
-// one reason is active and must treat an off for an inactive reason as a no-op.
+// a call that changes nothing. While at least one reason is active the Out
+// plays the music at no more than step (a device step, 0 for silent), whatever
+// SetVolume says meanwhile, and goes back to the SetVolume step when the last
+// reason ends; it must treat an off for an inactive reason as a no-op.
 // Out must not call back into the Player.
 type Out interface {
 	Sink
 	SetVolume(step int)
-	Duck(why string, db int, on bool)
+	Duck(why string, step int, on bool)
 }
 
 // Source is one music source. Run plays until ctx is cancelled, the source
@@ -116,8 +118,8 @@ type run struct {
 // Player plays one source at a time and is safe for concurrent use. Its lock
 // is never held while calling into a Source.
 type Player struct {
-	out    Out
-	duckDB int
+	out       Out
+	duckLevel int // the level (0-10) the music is held at, at most, while a duck reason is on
 
 	life     context.Context // lifetime of all playback; ended by Close
 	endLife  context.CancelFunc
@@ -133,26 +135,20 @@ type Player struct {
 	changed chan struct{}
 }
 
-// NewPlayer returns a Player at volume (0-10, clamped) that ducks by duckDB
-// (clamped to -60..0). Playback lives until Stop or Close, independent of the
-// context passed to Play.
-func NewPlayer(out Out, volume int, duckDB int) *Player {
-	if duckDB < -60 {
-		duckDB = -60
-	}
-	if duckDB > 0 {
-		duckDB = 0
-	}
+// NewPlayer returns a Player at volume (0-10, clamped) that, while ducked,
+// holds the music at duckLevel (0-10, clamped; 0 is silent). Playback lives
+// until Stop or Close, independent of the context passed to Play.
+func NewPlayer(out Out, volume int, duckLevel int) *Player {
 	life, endLife := context.WithCancel(context.Background())
 	p := &Player{
-		life:     life,
-		endLife:  endLife,
-		stopWait: defaultStopWait,
-		out:      out,
-		duckDB:   duckDB,
-		level:    clamp(volume),
-		reasons:  map[string]bool{},
-		changed:  make(chan struct{}, 1),
+		life:      life,
+		endLife:   endLife,
+		stopWait:  defaultStopWait,
+		out:       out,
+		duckLevel: clamp(duckLevel),
+		level:     clamp(volume),
+		reasons:   map[string]bool{},
+		changed:   make(chan struct{}, 1),
 	}
 	out.SetVolume(StepPerLevel * p.level)
 	return p
@@ -529,8 +525,10 @@ func (p *Player) Step(delta int) int {
 	return level
 }
 
-// Duck turns the ducking for one reason ("voice", "announce", "timer") on or
-// off. The music stays ducked while any reason is on. It never waits for a source.
+// Duck turns the ducking for one reason ("voice", "announce", "ring") on or
+// off. While any reason is on the music plays at the duck level, or at its own
+// volume where that is lower; the volume itself (Volume, SetVolume, Step) stays
+// the music's own and is where the music goes back to. It never waits for a source.
 func (p *Player) Duck(why string, on bool) {
 	p.mu.Lock()
 	if p.reasons[why] == on {
@@ -542,7 +540,7 @@ func (p *Player) Duck(why string, on bool) {
 	} else {
 		delete(p.reasons, why)
 	}
-	p.out.Duck(why, p.duckDB, on)
+	p.out.Duck(why, StepPerLevel*p.duckLevel, on)
 	p.mu.Unlock()
 	p.notify()
 }

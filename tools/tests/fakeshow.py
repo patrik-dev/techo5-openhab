@@ -23,7 +23,7 @@ TECHO5_RELEASE = (RELEASE_TESTDATA / "techo5-release-v1.6.84.txt").read_bytes()
 DEFAULT_CONFIG = json.dumps({
     "gemini": {"api_key": "", "model": "", "live_model": ""},
     "openhab": {"url": "", "token": "", "voice_items": None},
-    "music": {"volume": 4, "duck_db": -15},
+    "music": {"volume": 4, "duck_volume": 1},
     "web": {"enabled": True},
 }, indent=2) + "\n"
 

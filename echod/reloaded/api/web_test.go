@@ -1186,3 +1186,72 @@ func TestStatusOpenHABNotConfigured(t *testing.T) {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 }
+
+const secTimeTree = "TIMETREE-SECRET-XYZ5"
+
+func timeTreeConfig() string {
+	return strings.Replace(webConfig(true), ` "web":`, ` "timetree": {"enabled": true, "email": "kalender@example.invalid", "password": "`+secTimeTree+`"},
+ "web":`, 1)
+}
+
+func TestConfigAnswerTimeTree(t *testing.T) {
+	e := newWebEnvWith(t, timeTreeConfig(), func(o *Options) {
+		o.TimeTree = func() *TimeTree {
+			return &TimeTree{Available: true, Connected: true, Calendars: 3, Synced: "2026-12-21T14:30:00+01:00"}
+		}
+	})
+	l := e.login()
+	_, raw := e.getConfig(l)
+	want := `"timetree_status":{"available":true,"connected":true,"calendars":3,"synced":"2026-12-21T14:30:00+01:00","error":""}`
+	if !strings.Contains(raw, want) {
+		t.Errorf("no %s in %s", want, raw)
+	}
+	if strings.Contains(raw, secTimeTree) {
+		t.Error("the TimeTree password is in the answer")
+	}
+	var a struct {
+		Config  config.Config   `json:"config"`
+		Secrets map[string]bool `json:"secrets"`
+	}
+	if err := json.Unmarshal([]byte(raw), &a); err != nil {
+		t.Fatal(err)
+	}
+	if a.Config.TimeTree.Password != "" || !a.Secrets[config.SecretTimeTreePassword] || a.Config.TimeTree.Email != "kalender@example.invalid" || !a.Config.TimeTree.Enabled {
+		t.Errorf("config.timetree = %+v, secrets = %v", a.Config.TimeTree, a.Secrets)
+	}
+
+	e = newWebEnvWith(t, timeTreeConfig(), nil)
+	if _, raw = e.getConfig(e.login()); strings.Contains(raw, "timetree_status") {
+		t.Errorf("without Options.TimeTree: %s", raw)
+	}
+	e = newWebEnvWith(t, timeTreeConfig(), func(o *Options) { o.TimeTree = func() *TimeTree { return nil } })
+	if _, raw = e.getConfig(e.login()); strings.Contains(raw, "timetree_status") {
+		t.Errorf("with a nil answer: %s", raw)
+	}
+}
+
+func TestPutTimeTreeKeepsPassword(t *testing.T) {
+	e := newWebEnvWith(t, timeTreeConfig(), nil)
+	l := e.login()
+	a, _ := e.getConfig(l)
+	a.Config.TimeTree.Password = ""
+	w := e.authed(l, "PUT", "/web/config", putBody(t, a.Config, a.Revision))
+	if w.Code != 200 || strings.Contains(w.Body.String(), secTimeTree) {
+		t.Fatalf("same e-mail, empty password: %d %s", w.Code, w.Body)
+	}
+	if got := e.store.Get().TimeTree; got.Password != secTimeTree || got.Email != "kalender@example.invalid" {
+		t.Fatalf("stored timetree changed: email %q, password kept %v", got.Email, got.Password == secTimeTree)
+	}
+
+	a, _ = e.getConfig(l)
+	a.Config.TimeTree.Email = "other@example.invalid"
+	a.Config.TimeTree.Password = ""
+	hash := e.fileHash()
+	w = e.authed(l, "PUT", "/web/config", putBody(t, a.Config, a.Revision))
+	if w.Code != 400 || !strings.Contains(w.Body.String(), `"timetree.password"`) || strings.Contains(w.Body.String(), secTimeTree) {
+		t.Fatalf("changed e-mail, empty password: %d %s", w.Code, w.Body)
+	}
+	if e.fileHash() != hash {
+		t.Fatal("file changed")
+	}
+}

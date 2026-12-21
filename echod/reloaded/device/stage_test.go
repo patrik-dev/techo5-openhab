@@ -387,7 +387,7 @@ func (s showing) Showing() bool { return bool(s) }
 func TestStatus(t *testing.T) {
 	run := &fakeRunner{}
 	f := newFloor(run, nil, nil)
-	p := music.NewPlayer(nullOut{}, 6, -15)
+	p := music.NewPlayer(nullOut{}, 6, 1)
 	defer p.Close()
 	if err := p.Play(context.Background(), &idleSource{kind: "radio", name: "SWR3"}); err != nil {
 		t.Fatal(err)
@@ -626,7 +626,7 @@ func TestDuckDuringRing(t *testing.T) {
 // The status tells why the music ended (German, no address), and has no Spotify part any more.
 func TestStatusNoSpotify(t *testing.T) {
 	f := newFloor(&fakeRunner{}, nil, nil)
-	p := music.NewPlayer(nullOut{}, 4, -15)
+	p := music.NewPlayer(nullOut{}, 4, 1)
 	defer p.Close()
 	failing := &idleSource{kind: "radio", name: "SWR3", err: fmt.Errorf("%w: stream.example.invalid:8000 gone", radio.ErrUnreachable)}
 	if err := p.Play(context.Background(), failing); err != nil {
@@ -754,7 +754,7 @@ func (f fakeAirPlay) State() airplay.State { return airplay.State(f) }
 // airplay with the sender's name cleaned and whether Music Assistant sends.
 func TestStatusAirPlay(t *testing.T) {
 	f := newFloor(&fakeRunner{}, nil, nil)
-	p := music.NewPlayer(nullOut{}, 4, -15)
+	p := music.NewPlayer(nullOut{}, 4, 1)
 	defer p.Close()
 	src := &metaSource{kind: "airplay", track: music.Track{Title: "Lied", Artist: "Band", Sender: "Mein\u202E iPhone\n", FromMA: true}}
 	if err := p.Play(context.Background(), src); err != nil {
@@ -788,7 +788,7 @@ func TestStatusAirPlay(t *testing.T) {
 // the watch knows otherwise.
 func TestStatusMusicAssistant(t *testing.T) {
 	f := newFloor(&fakeRunner{}, nil, nil)
-	p := music.NewPlayer(nullOut{}, 4, -15)
+	p := music.NewPlayer(nullOut{}, 4, 1)
 	defer p.Close()
 	if st := statusFunc("x", time.Now(), f, showing(false), p, nil, nil)(); st.MusicAssistant != nil {
 		t.Fatalf("without a link: %+v", st.MusicAssistant)

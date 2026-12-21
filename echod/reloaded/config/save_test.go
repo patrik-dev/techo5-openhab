@@ -163,9 +163,9 @@ func TestLiveOnly(t *testing.T) {
 		t.Errorf("panel.columns: live %v restart %v", live, restart)
 	}
 	n = c.Clone()
-	n.Music.DuckDB, n.Web.Enabled, n.Display.Brightness = -20, false, 1
+	n.Music.DuckVolume, n.Web.Enabled, n.Display.Brightness = 2, false, 1
 	if live, restart := LiveOnly(c, n); live || !reflect.DeepEqual(restart, []string{"music", "web"}) {
-		t.Errorf("music.duck_db + web: live %v restart %v", live, restart)
+		t.Errorf("music.duck_volume + web: live %v restart %v", live, restart)
 	}
 	// An empty list and none are the same.
 	n = c.Clone()
@@ -241,5 +241,14 @@ func TestLiveOnlyRadio(t *testing.T) {
 	n.Radio.Favorites = append(n.Radio.Favorites, RadioStation{Name: "SWR3", URL: "https://swr3.invalid/s", Logo: "https://swr3.invalid/l.png"})
 	if live, restart := LiveOnly(c, n); !live || len(restart) != 0 {
 		t.Errorf("radio.favorites: live %v restart %v", live, restart)
+	}
+}
+
+func TestLiveOnlyTimeTree(t *testing.T) {
+	c := loadFull(t)
+	n := c.Clone()
+	n.TimeTree = TimeTree{Enabled: true, Email: "x@example.invalid", Password: "pw"}
+	if live, restart := LiveOnly(c, n); !live || len(restart) != 0 {
+		t.Errorf("timetree: live %v restart %v", live, restart)
 	}
 }

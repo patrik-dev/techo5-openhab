@@ -41,9 +41,27 @@ unten über den Kacheln. Ist openHAB länger nicht erreichbar, steht statt der S
 - **Wischen** nach links oder rechts blättert die Seiten; nach einer Minute ohne Berührung kommt Seite 1
   zurück. Auf Seite 1 öffnet ein Wisch von links nach rechts die **Radio-Ansicht** (Favoriten wie bei einem
   Autoradio, siehe [Musik](musik.md#radio-ansicht)); ein Wisch nach links oder eine Minute ohne Berührung
-  bringt das Bedienfeld zurück.
+  bringt das Bedienfeld zurück. Ist TimeTree eingerichtet, öffnet ein Wisch nach links auf der letzten
+  Kachelseite die **Kalender-Seite** (siehe unten).
 - Zahlen, Kontakte und Texte zeigen nur an.
 - Ein **fester Druck** (Halten) auf ein Banner oder den „Stopp“-Knopf eines Timers wirkt wie ein Tipp.
+
+## Die Kalender-Seite
+
+Nur wenn [TimeTree](timetree.md) eingerichtet ist, liegt hinter der letzten Kachelseite, **ganz hinten** in der
+Reihenfolge des Wischens, die Kalender-Seite (ein Punkt mehr unten; wie die Radio-Ansicht ein Zustand des
+Bedienfelds, nicht eine eigene Szene: Banner, Timer, Kamera und Nacht gehen vor). Links, groß, der **nächste
+Termin, der noch nicht begonnen hat**, unter „Als Nächstes“ mit Tag, Uhrzeit und einer Pille, wie bald er
+kommt („in 25 Min.“, „in 3 Std.“, „morgen“, „in 2 Wochen“). Rechts die Liste (bis zu 7 Zeilen): zuerst, was
+**läuft** („läuft bis 18:00“, „läuft bis morgen“, bei ganztägigen „heute“), danach die folgenden („Heute 19:00“,
+„Morgen“, „Fr 08.01. 10:00“), jeweils mit Farbpunkt des Kalenders (bei Geburtstagen eine Torte) und Titel.
+Fehlt noch alles, steht „Kalender wird geladen …“, ist nichts im nächsten Jahr, „Keine Termine im nächsten
+Jahr“. Ging der letzte Abgleich schief, stehen unten die zuletzt abgeglichenen Termine mit „Stand 13:10 –“ und
+dem Grund (die Fehlertexte stehen in [TimeTree](timetree.md#fehlermeldungen)).
+
+Auf der Seite zählt nur der Wisch nach rechts: Er schließt sie, zurück auf die letzte Kachelseite. Tippen tut
+nichts. Nach **60 Sekunden** ohne Berührung kommt Seite 1 zurück. Verschwindet TimeTree aus der Einrichtung,
+schließt sich die Seite von selbst.
 
 ## Tasten
 

@@ -26,11 +26,17 @@ diese Seite sagt, wie du ihn bekommst, was er kostet, was an Google geht und wel
 ## Was an Google geht
 
 - der Ton, der nach „Alexa“ aufgenommen wird, bis du aufhörst zu sprechen (höchstens `voice.max_listen`,
-  Standard 8 s), und im Rückfragefenster;
+  Standard 6 s), und im Rückfragefenster. Das Ende erkennt der Show am Pegel: etwa 0,6 s deutlich leiser
+  als deine lauteste Stelle, oder etwa 0,7 s zurück auf dem Pegel des Raums (vor „Alexa“ gemessen, bei
+  Musik in der Aufnahme selbst; nur in einem ruhigen Raum; so endet auch ein leises „weiter“ aus der
+  Entfernung gleich; ein Wort gleich mit dem Signalton zählt auch, dann nach 1,5 s Ruhe);
 - Namen, Bezeichnungen, Typen und Gruppen der openHAB-Items, die die Stimme nutzen darf (die Freigabeliste),
   und die Zustände, nach denen das Modell fragt;
 - die Ergebnisse der Werkzeuge, die es im Gespräch aufruft: gelesene Zustände von openHAB-Items, Treffer
-  der Musiksuche, was gerade läuft, die Liste laufender Timer; eine Rückfrage enthält das vorige Gespräch;
+  der Musiksuche, was gerade läuft, die Liste laufender Timer, das Wetter zu Hause (ohne Standort), und,
+  nur wenn [TimeTree](timetree.md) eingerichtet ist, die Treffer einer Terminsuche (`calendar_search`: je
+  Treffer Titel, Datum, Uhrzeit, Ende und ob es ein Geburtstag ist, höchstens 8; nie Kalender, Farbe, Notizen,
+  Orte oder Personen); eine Rückfrage enthält das vorige Gespräch;
 - der Text der Antwort, damit er gesprochen wird; Texte von Ansagen, die noch nicht zwischengespeichert sind.
 
 Nach Googles Bedingungen für die kostenlose Stufe darf Google das Gesendete zur Verbesserung seiner Produkte
@@ -42,7 +48,8 @@ Google: keine Kamerabilder, keine Tokens, keine Adressen.
 
 - Sprachrunden laufen standardmäßig über **Gemini Live** (`voice.mode` `live`, Modell `gemini-3.8-live`):
   Die Frage geht als Ton hinauf, die Antwort kommt als Sprache zurück; Werkzeugaufrufe (Schalten in openHAB,
-  Timer, Musik) prüft und führt der Show selbst aus.
+  Timer, Musik, Termine) prüft und führt der Show selbst aus. Das Werkzeug `calendar_search` (Termine
+  suchen, nur lesend) wird nur angeboten, solange TimeTree eingerichtet ist.
 - Der andere Weg (`voice.mode` `tts`, und der Ersatz je Runde, wenn keine Live-Sitzung möglich ist) ist
   Verstehen mit `gemini-3.5-flash-lite` (`model`) plus gestreamte Sprache mit `gemini-3.8-flash-lite-tts`
   (`tts_model`), ersatzweise `gemini-3.8-flash-tts` (`tts_fallback`). Die zwischengespeicherten Sätze

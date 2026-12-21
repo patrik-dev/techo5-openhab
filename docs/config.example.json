@@ -18,7 +18,7 @@
   },
   "voice": {
     "mode": "live",
-    "max_listen": "8s",
+    "max_listen": "6s",
     "follow_up": "6s",
     "timeout": "10s"
   },
@@ -50,7 +50,7 @@
   },
   "music": {
     "volume": 4,
-    "duck_db": -15
+    "duck_volume": 1
   },
   "radio": {
     "favorites": [
@@ -67,6 +67,7 @@
     "token": "",
     "player": ""
   },
+  "timetree": {"enabled": false, "email": "", "password": ""},
   "panel": {
     "columns": 4,
     "rows": 2,

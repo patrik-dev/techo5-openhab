@@ -1,0 +1,5 @@
+{"calendars":[
+ {"id":101,"name":"Familie","deactivated_at":null},
+ {"id":"102","name":"Alt","deactivated_at":1600000000000},
+ {"id":"cal-103","name":"Arbeit"}
+]}

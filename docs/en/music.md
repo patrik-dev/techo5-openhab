@@ -39,7 +39,11 @@ nothing. Up to three candidates go back to the language model, and it asks which
 
 **Volume:** one volume for music, answers and device sounds; announcements have their own. Volume 0 mutes
 only music and answers: timer ringing and the wake word chime always play at step 3 at least. During a
-voice turn, an announcement or a ringing timer, the music is lowered, not paused.
+voice turn (from the wake word until the answer and the follow-up window are over), an announcement or a
+ringing timer, the music is set to a fixed volume, not paused: `music.duck_volume`, default 1 (0 to 10,
+0 = muted; "Musik beim Zuhören" in the settings page). Music already quieter stays as it is. Answers, the
+chime and announcements keep their own volume. Changing the volume meanwhile changes the music's own: it
+stays down until the turn ends and then comes back at the new volume.
 
 ## Spotify through Music Assistant
 

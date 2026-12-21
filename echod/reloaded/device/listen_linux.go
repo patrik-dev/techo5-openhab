@@ -197,6 +197,7 @@ type assistant struct {
 	pre [][]int16 // last preRoll of frames
 
 	capture   *Capture
+	capEnd    *turnEnd      // the capture's end detector, for the log
 	pending   *turn.Pending // Live session opened for the capture (nil in voice mode "tts")
 	injectQ   [][]int16     // injected frames still to feed, one per mic frame
 	capScore  float64
@@ -218,6 +219,12 @@ type assistant struct {
 	ringReq chan timer.Timer
 	ringer  *ringer
 
+	room roomMeter // the room's level while no capture runs (the room rule, room.go)
+	near nearMiss  // wake score episodes that stayed below the cutoff
+
+	// musicOn reports that music plays (not paused); nil: never. Such windows are not the room.
+	musicOn func() bool
+
 	// stats
 	frames    uint64
 	peak      float64
@@ -231,6 +238,7 @@ func newAssistant(v config.Voice, r *turn.Runner, sp *speaker.Player, src *mic.S
 		turnDone:   make(chan turnResult, 4),
 		ringReq:    make(chan timer.Timer, 4),
 	}
+	a.near.cutoff = w.cutoff
 	a.ringer = newRinger(show, soundFloor, a.ringSound, ringFor)
 	a.ringer.onRing = a.scene.setRinging // no voice scene above the ring's "Stopp" (P4-R14)
 	return a
@@ -335,6 +343,7 @@ func (a *assistant) onFrame(ctx context.Context, f []int16) {
 	run, changed := a.gate.run(time.Now(), a.ringer.ringing())
 	if changed {
 		if a.gate.paused {
+			a.near.in = false // an episode cut by the pause is no near miss
 			slog.Info("wake: model paused for the night (night.wake off)")
 		} else {
 			slog.Info("wake: model running again")
@@ -342,8 +351,14 @@ func (a *assistant) onFrame(ctx context.Context, f []int16) {
 	}
 	if run {
 		hit, score = a.wake.feed(f)
+		if peak, ok := a.near.score(score, hit, time.Now()); ok {
+			slog.Info("wake near miss", "peak", peak, "cutoff", a.wake.cutoff)
+		}
 	}
 	a.bestScore = max(a.bestScore, score)
+	if a.capture == nil {
+		a.room.feed(f, a.busy() || (a.musicOn != nil && a.musicOn()))
+	}
 	if a.frames == 50 {
 		a.logStats("mic frames flowing")
 	}
@@ -364,11 +379,11 @@ func (a *assistant) onFrame(ctx context.Context, f []int16) {
 			// An injected question takes the place of the microphone, in real time.
 			frame, a.injectQ = a.injectQ[0], a.injectQ[1:]
 		}
-		if a.capture.Add(frame) || (injected && len(a.injectQ) == 0) {
+		if done, injEnd := a.capture.Add(frame), injected && len(a.injectQ) == 0; done || injEnd {
 			a.injectQ = nil
-			a.finishCapture(ctx)
+			a.finishCapture(ctx, injEnd)
 		} else if a.capFollow && time.Since(a.capStart) >= a.voice.FollowUp.Duration && a.capture.SpeechMs() == 0 {
-			slog.Info("follow-up: nothing said")
+			slog.Info("follow-up: nothing said", captureDiag(a.capture, a.capEnd, endFollowUp)...)
 			a.capture = nil
 			a.dropPending()
 		}
@@ -389,8 +404,9 @@ func (a *assistant) logStats(msg string) {
 	if a.peak > 0 {
 		dbfs = 20 * math.Log10(a.peak/32768)
 	}
-	slog.Info(msg, "frames", a.frames, "peak_dbfs", math.Round(dbfs*10)/10, "best_wake_score", math.Round(a.bestScore*1000)/1000)
-	a.peak, a.bestScore = 0, 0
+	slog.Info(msg, "frames", a.frames, "peak_dbfs", math.Round(dbfs*10)/10, "best_wake_score", math.Round(a.bestScore*1000)/1000,
+		"wake_near_misses", a.near.count)
+	a.peak, a.bestScore, a.near.count = 0, 0, 0
 }
 
 // onWake handles a detected wake word: it stops a ringing timer (and does
@@ -448,7 +464,13 @@ func (a *assistant) startCapture(ctx context.Context, score float64, follow bool
 	} else {
 		a.pending = a.runner.Prepare(ctx)
 	}
-	a.capture = NewCapture(a.voice.MaxListen.Duration, captureEnd(follow))
+	// The room's level before the capture: before a wake word without the windows that hold it.
+	skip := roomSkipWake
+	if follow {
+		skip = 0
+	}
+	a.capEnd = captureEnd(follow, a.room.level(skip))
+	a.capture = NewCapture(a.voice.MaxListen.Duration, a.capEnd.Feed)
 	a.capScore, a.capFollow, a.capStart = score, follow, time.Now()
 	for _, f := range pre {
 		if a.capture.AddPre(f) {
@@ -464,24 +486,46 @@ func (a *assistant) dropPending() {
 	a.pending = nil
 }
 
-func (a *assistant) finishCapture(ctx context.Context) {
+// finishCapture ends the capture; injected says an injected WAV was fed to its end.
+func (a *assistant) finishCapture(ctx context.Context, injected bool) {
 	c := a.capture
 	a.capture = nil
 	m := turn.Meta{WakeScore: a.capScore, ListenMs: c.Ms(), FollowUp: a.capFollow, Round: a.scene.roundNow()}
+	end := a.capEnd.Reason()
+	switch {
+	case end != "":
+	case c.Full():
+		end = endMaxListen
+	case injected:
+		end = endInject
+	default:
+		end = endOther
+	}
+	diag := captureDiag(c, a.capEnd, end)
 	if c.SpeechMs() < minSpeechMs {
 		a.dropPending()
 		if a.capFollow {
-			slog.Info("follow-up: nothing said", "listen_ms", m.ListenMs)
+			slog.Info("follow-up: nothing said", diag...)
 			return
 		}
-		slog.Info("capture: silence, dropped", "listen_ms", m.ListenMs, "speech_ms", c.SpeechMs())
+		slog.Info("capture: silence, dropped", diag...)
 		a.runner.LogSilence(m)
 		return
 	}
-	slog.Info("capture done", "listen_ms", m.ListenMs, "speech_ms", c.SpeechMs(), "follow_up", a.capFollow)
+	slog.Info("capture done", append(diag, "follow_up", a.capFollow)...)
 	p := a.pending
 	a.pending = nil
 	a.startTurn(ctx, c.WAV(), m, p)
+}
+
+// captureDiag is what the log says about how a capture ended: numbers only, never audio. room_rms
+// is the room's level it started with (-1: not known), floor_rms the quietest window after the deaf
+// part (what the room rule uses without room_rms), peak_rms the loudest window the end detector
+// heard, room_armed how the room rule was armed (none, speech, or deaf: only by the part after the
+// chime the end detector is deaf for), rms the level of each 100 ms window (the first trackMax).
+func captureDiag(c *Capture, te *turnEnd, end string) []any {
+	return []any{"listen_ms", c.Ms(), "speech_ms", c.SpeechMs(), "end", end,
+		"room_rms", te.Room(), "floor_rms", te.Floor(), "peak_rms", te.Peak(), "room_armed", te.Armed(), "rms", c.Track()}
 }
 
 func (a *assistant) startTurn(ctx context.Context, wav []byte, m turn.Meta, p *turn.Pending) {
@@ -568,7 +612,7 @@ func (a *assistant) checkInject(ctx context.Context) {
 		a.injectQ = append(a.injectQ, pcm[off:min(off+mic.FrameSamples, len(pcm))])
 	}
 	if len(a.injectQ) == 0 {
-		a.finishCapture(ctx)
+		a.finishCapture(ctx, true)
 	}
 }
 

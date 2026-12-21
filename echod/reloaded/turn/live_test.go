@@ -129,8 +129,8 @@ func TestLiveSetupCarriesPromptToolsAndTranscription(t *testing.T) {
 	}
 	toolsSent, _ := s["tools"].([]any)
 	decls, _ := toolsSent[0].(map[string]any)["functionDeclarations"].([]any)
-	if len(decls) != len(tools)-1 {
-		t.Errorf("%d function declarations, want %d", len(decls), len(tools)-1)
+	if len(decls) != len(tools)-2 { // neither heard nor calendar_search (no calendar)
+		t.Errorf("%d function declarations, want %d", len(decls), len(tools)-2)
 	}
 	for _, d := range decls {
 		if d.(map[string]any)["name"] == "heard" {
