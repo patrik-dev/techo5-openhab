@@ -31,6 +31,10 @@ var ErrPending = errors.New("music: command sent, change not seen yet")
 // is an ErrNothingPlaying.
 var ErrReplaced = fmt.Errorf("%w: stopped or replaced before it played", ErrNothingPlaying)
 
+// keepGone is how many runs that were taken off Player remembers, so WaitStarted can still tell
+// why a source it was asked about is no longer current (quick changes of station play several).
+const keepGone = 8
+
 // defaultStopWait is how long Stop and Play wait for a cancelled source to return.
 const defaultStopWait = 3 * time.Second
 
@@ -100,9 +104,13 @@ type run struct {
 	// started is closed when the source's first audio reached the output (WaitStarted).
 	started chan struct{}
 	stopped bool // ended by Stop or a replacing Play; set before done is closed
-	paused  bool
-	pmu     sync.Mutex // serializes Pause and Resume so paused matches the source
-	g       *guard
+	// replaced is set (under Player.mu) when Stop or a replacing Play takes the run off, before it
+	// returns; err is what its Run returned on its own (set before done is closed).
+	replaced bool
+	err      error
+	paused   bool
+	pmu      sync.Mutex // serializes Pause and Resume so paused matches the source
+	g        *guard
 }
 
 // Player plays one source at a time and is safe for concurrent use. Its lock
@@ -119,6 +127,7 @@ type Player struct {
 	mu      sync.Mutex // guards the fields below
 	lastErr error
 	cur     *run
+	gone    []*run // the runs taken off last (at most keepGone), newest last: for WaitStarted
 	level   int
 	reasons map[string]bool
 	changed chan struct{}
@@ -291,8 +300,12 @@ func (p *Player) Play(ctx context.Context, src Source) error {
 		cancel()
 		p.mu.Lock()
 		r.stopped = stopped
+		if !stopped {
+			r.err = err
+		}
 		if p.cur == r {
 			p.cur = nil
+			p.goneLocked(r)
 			if err != nil && !stopped {
 				p.lastErr = err
 			}
@@ -307,35 +320,71 @@ func (p *Player) Play(ctx context.Context, src Source) error {
 	return nil
 }
 
-// WaitStarted waits until src, which must be the current source, has sent its first audio
-// (started true), has ended (its error; ErrReplaced if it was stopped or replaced; ErrNothingPlaying
-// if it ended without an error), or ctx ends (false, nil: still starting). It does not use Changed.
+// WaitStarted waits until src, the source last passed to Play, has sent its first audio (started
+// true), has ended (its error; ErrReplaced if it was stopped or replaced, even before WaitStarted
+// was called; ErrNothingPlaying if it ended without an error or was never played), or ctx ends
+// (false, nil: still starting). It does not use Changed.
 func (p *Player) WaitStarted(ctx context.Context, src Source) (bool, error) {
 	p.mu.Lock()
-	r := p.cur
+	r := p.runOfLocked(src)
 	p.mu.Unlock()
-	if r == nil || r.src != src {
+	if r == nil {
 		return false, ErrNothingPlaying
+	}
+	select {
+	case <-r.started:
+		return true, nil
+	default:
+	}
+	if p.wasReplaced(r) {
+		return false, ErrReplaced
 	}
 	select {
 	case <-r.started:
 		return true, nil
 	case <-r.done:
 		p.mu.Lock()
-		err := p.lastErr
-		cur := p.cur
-		stopped := r.stopped
+		stopped := r.stopped || r.replaced
+		err := r.err
 		p.mu.Unlock()
 		switch {
 		case stopped:
 			return false, ErrReplaced
-		case err != nil && cur == nil:
+		case err != nil:
 			return false, err
 		}
 		return false, ErrNothingPlaying
 	case <-ctx.Done():
 		return false, nil
 	}
+}
+
+func (p *Player) wasReplaced(r *run) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return r.replaced
+}
+
+// runOfLocked is the run of src: the current one or one taken off lately; nil if none. Needs p.mu.
+func (p *Player) runOfLocked(src Source) *run {
+	if p.cur != nil && p.cur.src == src {
+		return p.cur
+	}
+	for i := len(p.gone) - 1; i >= 0; i-- {
+		if p.gone[i].src == src {
+			return p.gone[i]
+		}
+	}
+	return nil
+}
+
+// goneLocked remembers a run taken off (at most keepGone). Needs p.mu.
+func (p *Player) goneLocked(r *run) {
+	if len(p.gone) == keepGone {
+		copy(p.gone, p.gone[1:])
+		p.gone = p.gone[:keepGone-1]
+	}
+	p.gone = append(p.gone, r)
 }
 
 // Stop ends the current source, if any, and drops queued audio.
@@ -351,6 +400,10 @@ func (p *Player) stopLocked() {
 	r := p.cur
 	p.cur = nil
 	p.lastErr = nil
+	if r != nil {
+		r.replaced = true
+		p.goneLocked(r)
+	}
 	p.mu.Unlock()
 	if r == nil {
 		return

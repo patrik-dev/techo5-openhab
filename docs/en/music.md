@@ -99,12 +99,18 @@ from MA's queue (without a cover).
 
 ## Favourites
 
-On the settings page under **Musik** (in the configuration `radio.favorites`):
+On the settings page under **Musik** (in the configuration `radio.favorites`). The page searches Radio-Browser
+from 2 characters; a hit is taken over with **Hinzufügen** (add) and brings name, stream address and logo
+along. The order matches the buttons of the radio view (below): the first 6 favourites are on the buttons,
+all of them can be reached by voice. To sort, tap ↑ and ↓ (always there) or drag the handle with a mouse. If a
+station is not known to Radio-Browser, enter it under "Eigenen Sender von Hand eintragen" (enter your own
+station by hand; folded away) with name and address. In the file an entry looks like this (`logo` is
+optional):
 
 ```json
 "radio": {
   "favorites": [
-    {"name": "SWR3", "url": "https://example.invalid/swr3.mp3"}
+    {"name": "SWR3", "url": "https://example.invalid/swr3.mp3", "logo": "https://example.invalid/swr3.png"}
   ]
 }
 ```
@@ -112,6 +118,31 @@ On the settings page under **Musik** (in the configuration `radio.favorites`):
 A favourite whose name matches (ignoring case, umlaut spelling, spaces, punctuation and a leading "Radio")
 is always taken, without asking Radio-Browser. The address must be http or https and point to the internet
 (not into your home network). Details on search and playback: [Radio](radio.md).
+
+## Radio view
+
+A view of its own, like a car radio: on the left the card with the station playing (logo, name, title,
+stop/play, quieter/louder and "Als Favorit speichern" (save as favourite) if it is not one yet), on the
+right 6 buttons with the favourites and below them "Zuletzt gehört" (heard last). Running timers count down
+at the top beside the clock, as on the panel's pages.
+
+- **Opening and closing:** swipe from left to right (a swipe to the right) on page 1 of the panel or on the
+  player. A swipe to the left closes it; after 60 s without a touch it closes by itself.
+- **Tap** a button to play the station.
+- **Hold** an empty button to save the station playing in the first free place (a note on the screen:
+  "Erst einen Sender spielen", play a station first, if nothing is playing; "Schon Favorit", already a
+  favourite, if it is one). Holding a used button opens a sheet with **Durch … ersetzen** (replace by the
+  station playing; only if another station is playing), **Entfernen** (remove) and **Abbrechen** (cancel).
+  The sheet only acts if the favourites have not changed meanwhile ("Die Favoriten wurden inzwischen
+  geändert", then nothing is saved).
+- **Zuletzt gehört:** the last 4 different stations that were not a favourite when they started, newest
+  first (two columns). A tap plays, a hold makes the station a favourite (added at the end). The list is
+  kept in `radio-recent.json` and survives a restart.
+- **More than 6 favourites:** the buttons show only the first 6; by voice all of them can be reached.
+- **Logos:** the Show fetches them itself from the address in the `logo` field (Radio-Browser), from the
+  internet only, only PNG, JPEG or GIF, at most 256 KB and 5 s per picture; it scales them to 160 × 160
+  pixels and keeps them in the `logos/` folder (details: [Radio](radio.md#logos-and-recently-heard)).
+  Without internet or without a logo the station's initials stand in its place.
 
 ## Error sentences
 
@@ -138,6 +169,8 @@ As soon as music plays (also paused), the Show shows the player over the panel:
 
 Title, artist and station are cleaned before drawing (no control or direction characters, no line breaks);
 whatever does not fit ends with "…".
+
+A swipe from left to right also opens the [radio view](#radio-view).
 
 The arrow at the top left puts the player away: the panel comes back, the music keeps playing and shows as
 a pill on the left of the panel. A tap on the pill brings the player back. It stays put away until another

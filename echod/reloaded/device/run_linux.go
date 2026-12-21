@@ -37,6 +37,7 @@ import (
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/night"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/openhab"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/panel"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/radio"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/safego"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/settings"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/timer"
@@ -52,6 +53,10 @@ var (
 	announceDir = filepath.Join(stateDir, "announce")
 	// webSessionsPath keeps the configuration page's logins (only hashes of the session IDs).
 	webSessionsPath = filepath.Join(stateDir, "web-sessions.json")
+	// logosDir keeps the station logos, fetched and scaled down (radio.Logos).
+	logosDir = filepath.Join(stateDir, "logos")
+	// recentPath keeps the stations heard last (radio.Recent).
+	recentPath = filepath.Join(stateDir, "radio-recent.json")
 )
 
 // maxFallbackText is how much of the boot supervisor's fallback reason the page shows.
@@ -304,7 +309,16 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 		maC = cl
 		maW = newMAWatch(cl, rcv, cfg.AirPlay.Name, cfg.MusicAssistant.Player, time.Now)
 	}
-	mctl := newMusicCtl(player, cfg.Radio.Favorites, rcv, maC, maW)
+	mctl := newMusicCtl(player, func() []config.RadioStation { return store.Get().Radio.Favorites }, rcv, maC, maW)
+	// The station logos (the page and the radio view); without the folder there are none.
+	logos, lerr := radio.NewLogos(logosDir)
+	if lerr != nil {
+		slog.Warn("radio: station logos off", "err", lerr)
+		logos = nil
+	}
+	// The radio view's model; every station that starts, by voice or on the view, is remembered.
+	rc := newRadioCtl(store, mctl, radio.OpenRecent(recentPath), logos)
+	mctl.onStart = rc.record
 	runner.SetMusic(mctl)
 
 	fl := newFloor(runner, voiceBusy(sp), player.Duck)
@@ -353,6 +367,11 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 		slog.Info("web: login code issued", "until", until.Format("15:04"))
 	}
 	techo5 := readTECHO5()
+	// The station logos the page shows; without the folder the page shows none.
+	var radioLogo func(ctx context.Context, u string) ([]byte, bool)
+	if logos != nil {
+		radioLogo = logos.PNG
+	}
 	handler := api.NewServer(api.Options{
 		API: cfg.API, Announcer: ann, Viewer: viewer,
 		Status:        withTECHO5(statusFunc(Version, started, fl, viewer, player, rcv, maW), techo5), // a nil maW: MA not set up
@@ -370,6 +389,8 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 		ClearFallback: clearFallback,
 		MATest:        newMATest(func() string { return store.Get().AirPlay.Name }),
 		AirPlay:       airplayPart(rcv),
+		RadioSearch:   radioSearch,
+		RadioLogo:     radioLogo,
 	})
 	// Only now that a is set: an overdue saved timer rings at once.
 	if err := timers.Persist(timersPath); err != nil {
@@ -467,7 +488,9 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 		// The player stage is the only reader of the player's change signal.
 		stage := newPlayerStage(show, mctl, player.Changed(), covers)
 		parts = append(parts, soft("display", disp.Run), soft("touch", scr.RunTouch), soft("player", stage.Run),
-			soft("covers", feed.Run))
+			soft("covers", feed.Run), soft("radio", rc.Run))
+		// The radio view keeps the player down while it is open (renewed by each command from it).
+		rm := rc.model(stage.Hold)
 		// The settings sheet behind the panel's gear: the backlight follows a new brightness at once,
 		// the save comes 2 s after the last change (and at the end, if one is still waiting).
 		sheet := newSettingsCtl(store, mctl, codes, webURL(cfg.API.Listen))
@@ -477,7 +500,7 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 		if !cfg.Web.Enabled {
 			sm.WebURL, sm.LoginCode = nil, nil // no page: no address, no code
 		}
-		parts = append(parts, startPanel(ctx, cfg.Panel, disp, house, runner, timers, stage, &sm, cfg.Cameras, triggers)...)
+		parts = append(parts, startPanel(ctx, cfg.Panel, disp, house, runner, timers, stage, &sm, &rm, cfg.Cameras, triggers)...)
 	}
 	// The volume buttons: a step of the music volume (the same as "lauter"/"leiser" and the player's
 	// - and +) with the level on the screen; over a ringing timer they stop the ring (as TECHO5).
@@ -527,11 +550,12 @@ func (p panelSwitch) Send(ctx context.Context, name, cmd string) error {
 // weather) and swaps its tiles in once they are resolved against openHAB's items (retried every
 // 30 s while openHAB cannot be read; until then the tile area says they are loading). It returns
 // the parts that keep it live: the event stream, the weather and the commander. Item names are
-// house data: only counts are logged. sm is the settings sheet behind the gear (nil: no gear).
+// house data: only counts are logged. sm is the settings sheet behind the gear (nil: no gear), rm the
+// radio view beside the first page (nil: none); a swipe right on the player opens it too.
 // The cameras' trigger items (triggers, from cams) ride on the same event stream: it runs for them
 // even when the panel itself has no item to follow.
 func startPanel(ctx context.Context, pc config.Panel, disp *display.Display, house *openhab.Client,
-	runner *turn.Runner, timers *timer.Timers, stage *playerStage, sm *display.SettingsModel,
+	runner *turn.Runner, timers *timer.Timers, stage *playerStage, sm *display.SettingsModel, rm *display.RadioModel,
 	cams map[string]config.Camera, triggers *camera.Triggers) []part {
 	var names []string
 	for _, t := range pc.Tiles {
@@ -566,7 +590,11 @@ func startPanel(ctx context.Context, pc config.Panel, disp *display.Display, hou
 		Columns:      pc.Columns,
 		Rows:         pc.Rows,
 		Settings:     sm,
+		Radio:        rm,
 	})
+	if rm != nil {
+		stage.setRadio(home.OpenRadio)
+	}
 	disp.SetIdle(home)
 
 	if !house.Configured() {

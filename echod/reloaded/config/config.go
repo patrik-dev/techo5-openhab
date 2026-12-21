@@ -102,11 +102,16 @@ type Radio struct {
 	Favorites []RadioStation `json:"favorites"`
 }
 
-// RadioStation is a favorite station; URL is an http or https stream address.
+// RadioStation is a favorite station; URL is an http or https stream address, Logo the address
+// of its picture (http or https, or empty for none).
 type RadioStation struct {
 	Name string `json:"name"`
 	URL  string `json:"url"`
+	Logo string `json:"logo,omitempty"`
 }
+
+// maxLogoURL is the longest logo address a favorite may have, in bytes.
+const maxLogoURL = 2048
 
 // AirPlay modes: AirPlay 2 (needs the device's firewall door) or classic AirPlay.
 const (
@@ -558,6 +563,12 @@ func (c Config) Validate() error {
 		}
 		if su.User != nil {
 			return fieldErr(fmt.Sprintf("radio.favorites[%d].url", i), "Die Adresse darf keinen Benutzernamen und kein Passwort enthalten.", "config: radio.favorites[%d].url must not contain a user name or password", i)
+		}
+		if st.Logo != "" {
+			lu, err := url.Parse(st.Logo)
+			if err != nil || (lu.Scheme != "http" && lu.Scheme != "https") || lu.Host == "" || lu.User != nil || len(st.Logo) > maxLogoURL {
+				return fieldErr(fmt.Sprintf("radio.favorites[%d].logo", i), "Bitte eine http- oder https-Adresse für das Logo eingeben oder das Feld leer lassen.", "config: radio.favorites[%d].logo must be empty or an http or https URL with a host, without a user, at most %d bytes", i, maxLogoURL)
+			}
 		}
 	}
 	if err := c.AirPlay.validate(); err != nil {

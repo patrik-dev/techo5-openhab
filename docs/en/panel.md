@@ -10,7 +10,8 @@ glass tiles for openHAB on it. Its texts are German.
 On the left, the sidebar: clock and date, below them running timers, the music pill (when the player is
 put away), the weather line and up to three power pills (watts, from 1000 W in kW). At the top right of the
 sidebar, the gear. On the right, the tiles, 4 × 2 per page (with three rows 4 × 3, with three to five
-columns accordingly); if there are more, dots at the bottom show the pages.
+columns accordingly). Dots at the bottom centre show where you are: the first stands for the radio view,
+the others for the tile pages, the white one is the page shown.
 
 A tile that is on is bright, one that is off is frosted glass. A long name takes two lines: broken at
 spaces, after a hyphen, otherwise by German hyphenation (first between the parts of a compound word, such
@@ -36,7 +37,9 @@ be reached for longer, "openHAB getrennt" (openHAB disconnected) replaces the po
 - **Hold** a tile (about half a second) to open the detail sheet: dimmers with off, on, −10, +10 and fixed
   steps, shutters with directions and steps, setpoints with small steps. The sheet closes with the cross,
   with a tap beside it or after 20 s without a touch.
-- **Swipe** left or right to turn the pages; after a minute without a touch, page 1 comes back.
+- **Swipe** left or right to turn the pages; after a minute without a touch, page 1 comes back. On page 1, a
+  swipe from left to right opens the **radio view** (favourites like on a car radio, see
+  [Music](music.md#radio-view)); a swipe to the left or a minute without a touch brings the panel back.
 - Numbers, contacts and texts only display.
 - A **firm press** (hold) on a banner or on a timer's "Stopp" button works like a tap.
 

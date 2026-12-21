@@ -66,7 +66,7 @@ type airplayRecv interface {
 // its audio only until MA stands (P6-R7).
 type musicCtl struct {
 	player *music.Player
-	favs   []config.RadioStation
+	favs   func() []config.RadioStation
 	rcv    airplayRecv // nil: no receiver
 	ma     maClient    // nil: MA not set up
 	w      *maWatch    // set with ma
@@ -79,18 +79,32 @@ type musicCtl struct {
 	confirmWait time.Duration
 	stopWithin  time.Duration // maStopWithin
 
+	// onStart, if set, gets every station that started or is still starting (PlayStation). Set
+	// before the first command.
+	onStart func(radio.Station)
+
 	mu       sync.Mutex
 	stopMA   context.CancelFunc // cancels a background stop of MA still running
 	stopDone chan struct{}      // closed when that stop returned
+	station  radio.Station      // the station last started with PlayStation
 }
 
-// newMusicCtl: ma and w are nil when MA is not set up (both or neither).
-func newMusicCtl(p *music.Player, favs []config.RadioStation, rcv airplayRecv, ma maClient, w *maWatch) *musicCtl {
+// newMusicCtl: favs gives the favorites now (nil: none); ma and w are nil when MA is not set up
+// (both or neither).
+func newMusicCtl(p *music.Player, favs func() []config.RadioStation, rcv airplayRecv, ma maClient, w *maWatch) *musicCtl {
 	if ma == nil || w == nil {
 		ma, w = nil, nil
 	}
 	return &musicCtl{player: p, favs: favs, rcv: rcv, ma: ma, w: w, find: radio.Find, newRadio: radio.NewSource,
 		startWait: radioStartWait, songWait: songStartWait, confirmWait: maConfirmWait, stopWithin: maStopWithin}
+}
+
+// favorites are the favorite stations of the configuration now (P8-R1).
+func (c *musicCtl) favorites() []config.RadioStation {
+	if c.favs == nil {
+		return nil
+	}
+	return c.favs()
 }
 
 // onAirPlay says whether a sender on AirPlay is the player's source.
@@ -131,7 +145,7 @@ const candidates = 3
 // station that fails before returns its error, one still silent after startWait its name with
 // music.ErrStarting (P3-R13).
 func (c *musicCtl) RadioPlay(ctx context.Context, name string) (string, []string, error) {
-	hits, err := c.find(ctx, c.favs, name)
+	hits, err := c.find(ctx, c.favorites(), name)
 	if err != nil {
 		slog.Warn("music: station search failed", "err", err)
 		if cerr := ctx.Err(); cerr != nil {
@@ -169,7 +183,15 @@ func (c *musicCtl) RadioPlay(ctx context.Context, name string) (string, []string
 		}
 		pick = 0
 	}
-	st := hits[pick]
+	played, err := c.PlayStation(ctx, hits[pick])
+	return played, nil, err
+}
+
+// PlayStation plays st: a sender on AirPlay gives way, MA is stopped in the background. It answers
+// once the station sent its first audio; a station that fails before returns its error, one still
+// silent after startWait its name with music.ErrStarting (P3-R13). A station that started or is
+// still starting is handed to onStart.
+func (c *musicCtl) PlayStation(ctx context.Context, st radio.Station) (string, error) {
 	src := c.newRadio(st)
 	// A sender on AirPlay gives way to the station: its audio is dropped until its session ends, so it
 	// does not take the speaker back. MA is stopped in the background instead, its audio dropped until
@@ -181,8 +203,11 @@ func (c *musicCtl) RadioPlay(ctx context.Context, name string) (string, []string
 	} else {
 		c.silenceAirPlay()
 	}
+	c.mu.Lock()
+	c.station = st
+	c.mu.Unlock()
 	if err := c.player.Play(ctx, src); err != nil {
-		return "", nil, err
+		return "", err
 	}
 	// Only a station that sent audio is reported as playing (P3-R13).
 	wctx, cancel := context.WithTimeout(ctx, c.startWait)
@@ -190,18 +215,40 @@ func (c *musicCtl) RadioPlay(ctx context.Context, name string) (string, []string
 	cancel()
 	switch {
 	case started:
-		return st.Name, nil, nil
+		c.started(st)
+		return st.Name, nil
 	case errors.Is(err, music.ErrReplaced):
 		// Stopped, or something else (a sender on AirPlay) took over while the station started:
 		// not the station's fault.
-		return "", nil, err
+		return "", err
 	case err != nil:
 		if !errors.Is(err, radio.ErrUnreachable) {
 			err = fmt.Errorf("%w: %v", radio.ErrUnreachable, err)
 		}
-		return "", nil, err
+		return "", err
 	}
-	return st.Name, nil, music.ErrStarting
+	c.started(st)
+	return st.Name, music.ErrStarting
+}
+
+// started hands st to onStart, if set.
+func (c *musicCtl) started(st radio.Station) {
+	if c.onStart != nil {
+		c.onStart(st)
+	}
+}
+
+// Station is the station last started with PlayStation, as long as the player plays it (source radio,
+// its name); it never waits.
+func (c *musicCtl) Station() (radio.Station, bool) {
+	c.mu.Lock()
+	st := c.station
+	c.mu.Unlock()
+	t, _ := c.player.Now()
+	if st.Name == "" || t.Source != "radio" || t.Station != st.Name {
+		return radio.Station{}, false
+	}
+	return st, true
 }
 
 // stopMAInBackground stops MA after the radio took over, at most stopWithin; a SongPlay, Resume, Stop

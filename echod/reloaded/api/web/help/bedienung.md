@@ -20,8 +20,9 @@ abgelegt ist), das Wetter und bis zu drei **Strom-Anzeigen** (Watt, ab 1000 W in
 Seitenleiste ist das **Zahnrad**.
 
 Rechts stehen die **Kacheln**, 4 × 3 pro Seite (je nach Einstellung auch 3, 4 oder 5 Spalten und 2 oder 3
-Zeilen). Gibt es mehr Kacheln, zeigen Punkte unten die Seiten. Eine eingeschaltete Kachel ist hell, eine
-ausgeschaltete Milchglas.
+Zeilen). Punkte unten in der Mitte zeigen, wo man ist: der erste steht für die Radio-Ansicht, die weiteren
+für die Kachelseiten, der weiße ist die Seite, die gerade zu sehen ist. Eine eingeschaltete Kachel ist hell,
+eine ausgeschaltete Milchglas.
 
 **Namen auf den Kacheln:** Ein langer Name steht auf **zwei Zeilen**. Getrennt wird an Leerzeichen, nach
 einem Bindestrich oder nach deutscher Silbentrennung (zuerst zwischen den Teilen eines zusammengesetzten
@@ -42,7 +43,7 @@ unverändert. Siehe [Kacheln](einstellungen.md#kacheln).
   Rollladen mit Richtungen und Stufen, Sollwerte (etwa die Heizung) in Schritten von 0,5 °C. Das Blatt
   schließt mit dem Kreuz, mit einem Tipp daneben oder nach 20 Sekunden ohne Berührung.
 - **Wischen** nach links oder rechts blättert die Seiten. Nach einer Minute ohne Berührung kommt Seite 1
-  zurück.
+  zurück. Auf Seite 1 öffnet ein Wisch nach rechts die Radio-Ansicht (siehe [Radio-Ansicht](musik.md#radio-ansicht)).
 - Zahlen, Kontakte und Texte zeigen nur an.
 - Kurze Hinweise wie „Nicht freigegeben“ oder „openHAB nicht erreichbar“ erscheinen unten über den Kacheln.
   Ist openHAB länger weg, steht statt der Strom-Anzeigen „openHAB getrennt“.

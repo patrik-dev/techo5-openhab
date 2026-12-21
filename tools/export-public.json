@@ -45,6 +45,8 @@
   "allow": [
     {"rule": "echod/reloaded/config/lan_test.go:(10\\.20\\.30\\.40|10\\.0\\.0\\.5|10\\.0\\.0\\.1|10\\.9\\.8\\.7|10\\.255\\.255\\.1|192\\.168\\.1\\.2|172\\.16\\.0\\.9)\\b", "kind": "private-ipv4", "why": "inputs of the LAN-only check (config/lan.go): it must accept exactly the private ranges, so these synthetic private addresses are the test data"},
     {"rule": "echod/reloaded/radio/radio_test.go:(192\\.168\\.1\\.5|10\\.1\\.2\\.3|10\\.0\\.0\\.7)\\b", "kind": "private-ipv4", "why": "inputs of the radio's LAN refusal (redirects, HLS segments and variants, playlists that point into the LAN must not be dialed), so these synthetic private addresses are the test data"},
-    {"rule": "echod/reloaded/radio/search_test.go:192\\.168\\.1\\.9\\b", "kind": "private-ipv4", "why": "input of the station search's LAN refusal (a directory hit that points into the LAN is dropped), so this synthetic private address is the test data"}
+    {"rule": "echod/reloaded/radio/search_test.go:(192\\.168\\.1\\.9|10\\.0\\.0\\.7)\\b", "kind": "private-ipv4", "why": "inputs of the station search's LAN refusal (a directory hit, or its logo, that points into the LAN is dropped), so these synthetic private addresses are the test data"},
+    {"rule": "echod/reloaded/radio/logo_test.go:(192\\.168\\.1\\.5|10\\.1\\.2\\.3)\\b", "kind": "private-ipv4", "why": "Testdaten der LAN-Sperre der Logos: a logo address, or a redirect of one, into the LAN must not be dialed, so these synthetic private addresses are the test data"},
+    {"rule": "echod/reloaded/radio/recent_test.go:192\\.168\\.1\\.9\\b", "kind": "private-ipv4", "why": "Testdaten der LAN-Sperre: input of the recent stations' LAN refusal (a stored station or logo that points into the LAN is dropped), so this synthetic private address is the test data"}
   ]
 }

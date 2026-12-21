@@ -49,7 +49,7 @@ one column, and the sections are listed at the top under "Bereiche" (sections).
 | **Kacheln** (tiles) | Search for an item and add it; choose name, icon and kind for each tile. Change the order by dragging a tile by its handle ☰ or by tapping ↑ and ↓ (on a phone). Also the grid: columns (3–5), rows (2–3). If a name from openHAB is too long for the tile, enter a shorter one here; it applies to the panel only. |
 | **Strom-Anzeigen** (power readings) | up to three power items with name and icon |
 | **Wetter** (weather) | latitude/longitude (Open-Meteo) or items of your own |
-| **Musik** (music) | radio favourites (name and stream address), start volume, lowering during announcements (Spotify and AirPlay: the Music Assistant and AirPlay cards) |
+| **Musik** (music) | radio favourites: search for a station (from 2 characters, at most 8 hits, Radio-Browser) and add it, change the order (↑ ↓ always, dragging only with a mouse; the first 6 are on the buttons of the radio view), entry by hand folded away; start volume, lowering during announcements (Spotify and AirPlay: the Music Assistant and AirPlay cards) |
 | **Nacht** (night) | night mode on/off, from/to, screen (dark clock, dimmed, off), night brightness, voice control at night, door chime in quiet time |
 | **Anzeige & Ansagen** (display and announcements) | brightness, idle brightness, announcement volume, banner duration, fixed announcement sentences |
 | **Sprache** (voice) | wake word, sensitivity, permissions: which items the voice may switch (empty = all that openHAB allows) |
@@ -112,8 +112,9 @@ These settings apply **at once**, without a restart:
 - Night (all fields except "Türgong in der Ruhezeit", the door chime in quiet time)
 - Brightness and idle brightness
 - Start volume of the music
+- Radio favourites (search, add, sort, remove)
 
-All other changes (tiles, radio, announcements, voice, access, cameras, Music Assistant, AirPlay) need a
+All other changes (tiles, announcements, voice, access, cameras, Music Assistant, AirPlay) need a
 **restart**. The page then shows:
 
 > Wird übernommen – der Show startet neu (ca. 15 s), Musik stoppt.

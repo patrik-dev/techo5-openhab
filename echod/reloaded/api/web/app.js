@@ -538,7 +538,9 @@
     ['setpoint', 'Sollwert'], ['contact', 'Kontakt'], ['string', 'Text'], ['scene', 'Szene'],
   ];
   const maxTiles = 40;
+  // The entry being dragged: its place and the list it is in (-1, null: none).
   let dragFrom = -1;
+  let dragList = null;
 
   function renderTiles() {
     const ol = $('tiles');
@@ -547,9 +549,7 @@
       const it = state.itemsByName[t.item];
       const title = t.label || (it && it.label) || t.item;
       const li = el('li', { cls: 'entry', attrs: { 'data-field': 'panel.tiles[' + i + ']', 'data-index': i } });
-      const handle = el('span', { cls: 'handle', text: '☰', attrs: { title: 'Ziehen zum Verschieben', 'aria-hidden': 'true' } });
-      handle.addEventListener('mousedown', function () { li.draggable = true; });
-      handle.addEventListener('mouseup', function () { li.draggable = false; });
+      const handle = dragHandle();
       const sub = t.item + (state.items && !it ? ' · nicht in openHAB gefunden' : '');
       li.appendChild(el('div', { cls: 'entry-head' }, [handle, glyph(t.icon),
         el('span', { cls: 'name', attrs: { 'data-field': 'panel.tiles[' + i + '].item' } }, [title, el('small', { text: sub })])]
@@ -560,31 +560,9 @@
         selectField('Art', t.kind || '', 'panel.tiles[' + i + '].kind', kinds, function (v) { t.kind = v; setDirty(true); }),
       ]));
       li.appendChild(iconField(t.icon || '', 'panel.tiles[' + i + '].icon', function (v) { t.icon = v; renderTileHead(li, t); }));
-      li.addEventListener('dragstart', function (ev) {
-        dragFrom = i;
-        li.classList.add('dragging');
-        ev.dataTransfer.effectAllowed = 'move';
-        ev.dataTransfer.setData('text/plain', String(i));
-      });
-      li.addEventListener('dragend', function () { li.draggable = false; li.classList.remove('dragging'); dropMarks(); });
-      li.addEventListener('dragover', function (ev) {
-        if (dragFrom < 0) return;
-        ev.preventDefault();
-        dropMarks();
-        li.classList.add(dropsBefore(li, ev) ? 'drop-before' : 'drop-after');
-      });
-      li.addEventListener('drop', function (ev) {
-        if (dragFrom < 0) return;
-        ev.preventDefault();
-        let to = dropsBefore(li, ev) ? i : i + 1;
-        if (dragFrom < to) to--;
-        const from = dragFrom;
-        dragFrom = -1;
-        if (from !== to) { move(state.tiles, from, to); setDirty(true); }
-        renderTiles();
-      });
       ol.appendChild(li);
     });
+    sortable(ol, state.tiles, renderTiles);
     show($('tiles-empty'), state.tiles.length === 0);
     renderItemResults();
   }
@@ -594,17 +572,59 @@
     if (old) old.replaceWith(glyph(t.icon));
   }
 
+  // dragHandle is the grip ☰ an entry is dragged by (see sortable).
+  function dragHandle() {
+    return el('span', { cls: 'handle', text: '☰', attrs: { title: 'Ziehen zum Verschieben', 'aria-hidden': 'true' } });
+  }
+
+  // sortable lets the entries of ol (one li per element of list, in order) be dragged by their grip
+  // to another place in list; after a move the list is drawn again with redraw. An entry is draggable
+  // only while the grip is held, so its fields can still be selected.
+  function sortable(ol, list, redraw) {
+    Array.prototype.forEach.call(ol.children, function (li, i) {
+      const handle = li.querySelector('.handle');
+      if (!handle) return;
+      handle.addEventListener('mousedown', function () { li.draggable = true; });
+      handle.addEventListener('mouseup', function () { li.draggable = false; });
+      li.addEventListener('dragstart', function (ev) {
+        dragFrom = i;
+        dragList = list;
+        li.classList.add('dragging');
+        ev.dataTransfer.effectAllowed = 'move';
+        ev.dataTransfer.setData('text/plain', String(i));
+      });
+      li.addEventListener('dragend', function () { li.draggable = false; li.classList.remove('dragging'); dropMarks(ol); dragFrom = -1; dragList = null; });
+      li.addEventListener('dragover', function (ev) {
+        if (dragFrom < 0 || dragList !== list) return;
+        ev.preventDefault();
+        dropMarks(ol);
+        li.classList.add(dropsBefore(ol, li, ev) ? 'drop-before' : 'drop-after');
+      });
+      li.addEventListener('drop', function (ev) {
+        if (dragFrom < 0 || dragList !== list) return;
+        ev.preventDefault();
+        let to = dropsBefore(ol, li, ev) ? i : i + 1;
+        if (dragFrom < to) to--;
+        const from = dragFrom;
+        dragFrom = -1;
+        dragList = null;
+        if (from !== to) { move(list, from, to); setDirty(true); }
+        redraw();
+      });
+    });
+  }
+
   // dropsBefore reports whether a drop at the pointer goes before li: by the left and right half when
-  // the tiles stand side by side (wide screens), else by the upper and lower half.
-  function dropsBefore(li, ev) {
+  // the entries of ol stand side by side (wide screens), else by the upper and lower half.
+  function dropsBefore(ol, li, ev) {
     const r = li.getBoundingClientRect();
-    const cols = window.getComputedStyle($('tiles')).gridTemplateColumns || 'none';
+    const cols = window.getComputedStyle(ol).gridTemplateColumns || 'none';
     if (cols !== 'none' && cols.trim().split(/\s+/).length > 1) return ev.clientX < r.left + r.width / 2;
     return ev.clientY < r.top + r.height / 2;
   }
 
-  function dropMarks() {
-    $('tiles').querySelectorAll('.drop-before, .drop-after').forEach(function (e) { e.classList.remove('drop-before', 'drop-after'); });
+  function dropMarks(ol) {
+    ol.querySelectorAll('.drop-before, .drop-after').forEach(function (e) { e.classList.remove('drop-before', 'drop-after'); });
   }
 
   function addTile(name) {
@@ -675,22 +695,178 @@
 
   // ---- radio, phrases -----------------------------------------------------------------------------
 
+  // initials stand for a station without a logo: the first letters of the first two words, or the
+  // first two letters of a single word, in capitals ("SWR3" → "SW", "89.0 RTL" → "8R"); "?" for none.
+  function initials(name) {
+    const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (words.length === 0) return '?';
+    const s = words.length > 1 ? Array.from(words[0])[0] + Array.from(words[1])[0] : Array.from(words[0]).slice(0, 2).join('');
+    return s.toUpperCase();
+  }
+
+  // logoEl is a station's logo, px square (36 or 40), fetched through the Show (never from the internet
+  // by the browser); without an address, or when the Show has none, a glass box with the initials.
+  function logoEl(url, name, px) {
+    const box = el('span', { cls: 'logo px' + px, attrs: { 'aria-hidden': 'true' } });
+    function letters() {
+      clear(box);
+      box.classList.add('none');
+      box.textContent = initials(name);
+    }
+    url = String(url || '').trim();
+    if (!url) {
+      letters();
+      return box;
+    }
+    const img = el('img', { attrs: { alt: '', width: px, height: px, decoding: 'async' } });
+    img.addEventListener('error', letters);
+    img.src = '/web/radio/logo?u=' + encodeURIComponent(url);
+    box.appendChild(img);
+    return box;
+  }
+
+  function isFavorite(url) {
+    url = String(url || '').trim();
+    return state.radio.some(function (s) { return String(s.url || '').trim() === url; });
+  }
+
+  function addStation(name, url, logo) {
+    state.radio.push({ name: name, url: url, logo: logo || '' });
+    renderRadio();
+    setDirty(true);
+    const last = $('radio').lastElementChild;
+    if (last) last.scrollIntoView({ block: 'nearest' });
+  }
+
   function renderRadio() {
     const ol = $('radio');
     clear(ol);
     state.radio.forEach(function (st, i) {
       const name = st.name || 'Sender ' + (i + 1);
-      const li = el('li', { cls: 'entry', attrs: { 'data-field': 'radio.favorites[' + i + ']' } });
-      li.appendChild(el('div', { cls: 'entry-head' }, [el('span', { cls: 'name', text: name })].concat(entryButtons(state.radio, i, renderRadio, name))));
-      li.appendChild(textField('Name', st.name, 'radio.favorites[' + i + '].name', function (v) { st.name = v; }, { maxlength: 60 }));
-      li.appendChild(textField('Adresse des Streams', st.url, 'radio.favorites[' + i + '].url', function (v) { st.url = v; }, { type: 'url' }));
+      const li = el('li', { cls: 'entry station', attrs: { 'data-field': 'radio.favorites[' + i + ']', 'data-index': i } });
+      const title = el('b', { text: name });
+      let logo = logoEl(st.logo, name, 40);
+      li.appendChild(el('div', { cls: 'entry-head' }, [dragHandle(), el('span', { cls: 'num', text: String(i + 1) }), logo,
+        el('span', { cls: 'name' }, [title, el('small', { text: i < 6 ? 'Taste ' + (i + 1) : 'nur per Sprache' })])]
+        .concat(entryButtons(state.radio, i, renderRadio, name))));
+      const logoField = textField('Logo-Adresse', st.logo, 'radio.favorites[' + i + '].logo', function (v) { st.logo = v; }, { type: 'url', placeholder: 'leer: Anfangsbuchstaben' });
+      // The logo is asked for again only when the field is left, not at every key.
+      logoField.querySelector('input').addEventListener('change', function () {
+        const fresh = logoEl(st.logo, st.name || name, 40);
+        logo.replaceWith(fresh);
+        logo = fresh;
+      });
+      li.appendChild(el('details', { cls: 'advanced edit' }, [
+        el('summary', { text: 'Bearbeiten' }),
+        textField('Name', st.name, 'radio.favorites[' + i + '].name', function (v) { st.name = v; title.textContent = v || 'Sender ' + (i + 1); }, { maxlength: 60 }),
+        textField('Stream-Adresse', st.url, 'radio.favorites[' + i + '].url', function (v) { st.url = v; }, { type: 'url' }),
+        logoField,
+      ]));
       ol.appendChild(li);
     });
+    sortable(ol, state.radio, renderRadio);
+    show($('radio-empty'), state.radio.length === 0);
+    renderRadioResults();
   }
-  $('radio-add').addEventListener('click', function () {
-    state.radio.push({ name: '', url: '' });
-    renderRadio();
-    setDirty(true);
+
+  // ---- station search: Radio-Browser through the Show ----------------------------------------------
+
+  // radioFind is the search as the owner types: the hits of the last answer (null: nothing to show),
+  // or a line of text instead (no hits, an error); seq numbers the inputs, so only the answer to the
+  // last one is shown; abort stops the request still running, timer the one about to start.
+  const radioFind = { hits: null, line: '', seq: 0, abort: null, timer: 0 };
+
+  function radioInput() {
+    clearTimeout(radioFind.timer);
+    if (radioFind.abort) radioFind.abort.abort();
+    radioFind.abort = null;
+    const seq = ++radioFind.seq;
+    const q = $('radio-search').value.trim();
+    radioFind.hits = null;
+    radioFind.line = '';
+    if (Array.from(q).length < 2) {
+      renderRadioResults();
+      return;
+    }
+    radioFind.timer = setTimeout(function () { searchRadio(q, seq); }, 300);
+  }
+
+  async function searchRadio(q, seq) {
+    const ctl = new AbortController();
+    radioFind.abort = ctl;
+    let status = 0;
+    let data = null;
+    try {
+      const r = await fetch('/web/radio/search?q=' + encodeURIComponent(q), { credentials: 'same-origin', cache: 'no-store', signal: ctl.signal });
+      status = r.status;
+      try { data = await r.json(); } catch (e) { data = null; }
+    } catch (e) {
+      status = 0;
+    }
+    if (seq !== radioFind.seq || ctl.signal.aborted) return;
+    radioFind.abort = null;
+    if (status === 200 && data && Array.isArray(data.hits)) {
+      radioFind.hits = data.hits;
+      radioFind.line = data.hits.length ? '' : 'Kein Sender gefunden.';
+    } else {
+      radioFind.hits = [];
+      radioFind.line = status === 0 ? errText({ status: 0 }) : (data && data.error) || errText({ status: status, data: data }, 'Die Suche hat nicht geklappt.');
+    }
+    renderRadioResults();
+  }
+
+  // hitLine is "Land · Musikrichtung · FORMAT Bitrate kbit/s", without the parts Radio-Browser left empty.
+  function hitLine(h) {
+    const codec = String(h.codec || '').trim().toUpperCase();
+    const rate = Number(h.bitrate) > 0 ? h.bitrate + ' kbit/s' : '';
+    return [String(h.country || '').trim(), String(h.tags || '').trim(), [codec, rate].filter(Boolean).join(' ')]
+      .filter(Boolean).join(' · ');
+  }
+
+  // renderRadioResults draws the hits; all their text is Radio-Browser's and set only as text.
+  function renderRadioResults() {
+    const ul = $('radio-results');
+    clear(ul);
+    (radioFind.hits || []).forEach(function (h) {
+      const name = String(h.name || '').trim();
+      const url = String(h.url || '').trim();
+      const known = isFavorite(url);
+      ul.appendChild(el('li', {}, [
+        logoEl(h.logo, name, 36),
+        el('span', { cls: 'what' }, [el('b', { text: name }), el('small', { text: hitLine(h) })]),
+        el('button', { cls: 'btn small', text: known ? 'Schon Favorit' : 'Hinzufügen', attrs: { type: 'button', 'aria-label': (known ? 'Schon Favorit: ' : 'Hinzufügen: ') + name }, prop: { disabled: known || !url },
+          on: { click: function () { addStation(name, url, String(h.logo || '').trim()); } } }),
+      ]));
+    });
+    if (radioFind.line) ul.appendChild(el('li', { cls: 'more', text: radioFind.line }));
+  }
+
+  $('radio-search').addEventListener('input', radioInput);
+  $('radio-search').addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      $('radio-search').value = '';
+      radioInput();
+    } else if (ev.key === 'Enter') {
+      ev.preventDefault();
+    }
+  });
+
+  $('radio-manual-add').addEventListener('click', function () {
+    const n = $('radio-manual-name');
+    const u = $('radio-manual-url');
+    const name = n.value.trim();
+    const url = u.value.trim();
+    n.classList.toggle('invalid', !name);
+    u.classList.toggle('invalid', !url);
+    if (!name) { n.focus(); return; }
+    if (!url) { u.focus(); return; }
+    n.value = '';
+    u.value = '';
+    addStation(name, url, '');
+  });
+  ['radio-manual-name', 'radio-manual-url'].forEach(function (id) {
+    $(id).addEventListener('input', function () { $(id).classList.remove('invalid'); });
   });
 
   function renderPhrases() {
@@ -1031,7 +1207,7 @@
     cfg.panel.tiles = state.tiles.map(function (t) { return { item: t.item.trim(), label: (t.label || '').trim(), icon: t.icon || '', kind: t.kind || '' }; });
     cfg.panel.power = state.power.map(function (p) { return { item: (p.item || '').trim(), label: (p.label || '').trim(), icon: p.icon || '' }; });
     cfg.radio = cfg.radio || {};
-    cfg.radio.favorites = state.radio.map(function (s) { return { name: (s.name || '').trim(), url: (s.url || '').trim() }; });
+    cfg.radio.favorites = state.radio.map(function (s) { return { name: (s.name || '').trim(), url: (s.url || '').trim(), logo: (s.logo || '').trim() }; });
     cfg.announce = cfg.announce || {};
     cfg.announce.phrases = state.phrases.map(function (p) { return p.trim(); }).filter(function (p) { return p !== ''; });
     cfg.openhab = cfg.openhab || {};
@@ -1096,7 +1272,7 @@
   // ---- saving ---------------------------------------------------------------------------------------
 
   // Fields that are not settings: typing in them changes nothing to save.
-  const notSettings = { 'item-search': true, 'voice-search': true, 'manual-item': true, 'camera-new-name': true };
+  const notSettings = { 'item-search': true, 'voice-search': true, 'manual-item': true, 'camera-new-name': true, 'radio-search': true, 'radio-manual-name': true, 'radio-manual-url': true };
 
   $('settings').addEventListener('input', function (ev) {
     if (notSettings[ev.target.id]) return;

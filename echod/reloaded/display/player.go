@@ -96,6 +96,7 @@ type playerView struct {
 	mc       MusicControl
 	covers   *Covers
 	dismiss  func()
+	onRadio  func()
 	sentence func(error) string
 	geom     playerGeom
 	now      func() time.Time
@@ -120,13 +121,14 @@ type playerView struct {
 // and "+". Commands run in a goroutine; one the source did not confirm yet shows what was asked for
 // (music.Requested), a failed one sentence(err), for 4 s in yellow. Next is pale and does nothing for
 // radio and for a sender on AirPlay other than Music Assistant.
-// The chevron at the top left calls onDismiss and closes the view.
+// The chevron at the top left calls onDismiss and closes the view. A swipe to the right calls onRadio
+// (the radio view) and closes the view too; with onRadio nil it does nothing.
 //
 // It is drawn again when changed or covers signal (Notifier); changed must be closed when the view
 // is no longer used, which ends its signal merger. covers may be nil (no covers).
 func NewPlayerView(mc MusicControl, changed <-chan struct{}, covers *Covers, onDismiss func(),
-	sentence func(error) string) Scene {
-	p := &playerView{mc: mc, covers: covers, dismiss: onDismiss, sentence: sentence, geom: playerLayout(),
+	sentence func(error) string, onRadio func()) Scene {
+	p := &playerView{mc: mc, covers: covers, dismiss: onDismiss, onRadio: onRadio, sentence: sentence, geom: playerLayout(),
 		now: time.Now, ready: make(chan struct{}, 1)}
 	var coverReady <-chan struct{}
 	if covers != nil {
@@ -194,6 +196,21 @@ func (p *playerView) Tap(at image.Point) bool {
 				p.volume(&n, 0)
 			}
 		}
+	}
+	return false
+}
+
+// Gesture implements Gesturer: a swipe to the right opens the radio view (true closes the player, as
+// the chevron does), a hold counts as a tap (as for a scene without gestures).
+func (p *playerView) Gesture(g Gesture) bool {
+	switch g.Kind {
+	case GestureSwipeRight:
+		if p.onRadio != nil {
+			p.onRadio()
+			return true
+		}
+	case GestureHold:
+		return p.Tap(g.At)
 	}
 	return false
 }

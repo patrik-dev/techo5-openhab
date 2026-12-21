@@ -26,6 +26,30 @@ User-Agent gegenüber Radio-Browser und den Sendern: `techo-reloaded/<version>` 
 `main` zu setzen). `radiobrowser.Search` wird nicht benutzt (es nennt sich fest „TECHO5/…“); an
 `http.DefaultTransport` ändert `radio` nichts.
 
+## Logos und Zuletzt gehört
+
+Zur Radio-Ansicht (Bedienung: [Musik](musik.md#radio-ansicht)) gehören zwei Dinge, die der Show ablegt, beide
+unter `/data/misc/techo-reloaded/`:
+
+- **`radio-recent.json`** (`radio.Recent`): der zuletzt gestartete Sender (auch ein Favorit) und die
+  letzten 4 verschiedenen Sender, die beim Start kein Favorit waren, neueste zuerst; je Eintrag `name`, `url`
+  und freiwillig `logo`. Ein Sender gilt über seine Stream-Adresse. Eine fehlende oder kaputte Datei ist ein
+  leerer Speicher; Einträge, die keine Adresse im Internet sind, fallen beim Lesen weg, Namen werden auf 100
+  Zeichen gekürzt.
+- **`logos/`** (`radio.Logos`): die Logos, auf 160 × 160 Punkte verkleinert, als PNG, benannt nach einem Hash
+  der Logo-Adresse, höchstens 200, das am längsten nicht benutzte fällt zuerst. Die Adresse steht als Feld
+  `logo` am Favoriten (`radio.favorites[].logo`: leer oder http/https mit Rechnername, ohne Anmeldedaten, bis
+  2048 Bytes) und im Eintrag des zuletzt gehörten Senders. Beim Anlegen eines Favoriten über die Suche der
+  Seite trägt die Seite sie aus Radio-Browser ein.
+
+Eine Logo-Adresse ist so wenig vertrauenswürdig wie eine Stream-Adresse. Sie wird nur aus dem Internet
+geholt (dieselbe Adressprüfung wie unten), mit höchstens 2 Abrufen gleichzeitig, höchstens 5 s je Abruf und
+höchstens 256 KB; nur PNG, JPEG und GIF (erstes Bild); die Bildgröße wird vor dem Dekodieren geprüft
+(höchstens 1024 Punkte je Seite), ein Bild wird nach der Prüfung einzeln dekodiert. Schlägt ein Abruf fehl,
+bleibt eine `.miss`-Datei, und es wird 24 Stunden lang nicht erneut versucht. Beim Zeichnen wartet nichts auf
+ein Logo: die Radio-Ansicht zeigt es, sobald es da ist (bis dahin die Anfangsbuchstaben des Senders), die
+Webseite wartet auf das PNG. Ohne den Ordner gibt es keine Logos, sonst funktioniert alles.
+
 ## Wiedergabe (`radio.NewSource`)
 
 - **Nicht-HLS** (MP3, AAC, …): Go holt den Stream selbst mit `Icy-MetaData: 1`, entfernt die
@@ -84,7 +108,7 @@ Go läuft als root. Abgelehnt werden Adressen ins LAN, auf das Gerät selbst, li
 - ffmpeg holt nichts selbst (`-protocol_whitelist pipe`); `radiobrowser.Resolves` wird daher nicht mehr
   gebraucht.
 
-Kein Proxy aus der Umgebung. Das gilt auch für Favoriten: ein Sender im eigenen Netz ist nicht abspielbar.
+Kein Proxy aus der Umgebung. Das gilt auch für Logos und für Favoriten: ein Sender im eigenen Netz ist nicht abspielbar.
 
 ## Messung auf dem Gerät (`radiocheck`)
 

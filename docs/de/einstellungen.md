@@ -49,7 +49,7 @@ Spalte, und die Abschnitte stehen oben unter „Bereiche“.
 | **Kacheln** | Ein Item suchen und hinzufügen, für jede Kachel Name, Symbol und Art wählen. Die Reihenfolge änderst du, indem du eine Kachel am Griff ☰ ziehst oder ↑ und ↓ antippst (am Handy). Dazu das Raster: Spalten (3–5), Zeilen (2–3). Ist ein Name aus openHAB zu lang für die Kachel, trag hier einen kürzeren ein; er gilt nur auf dem Bedienfeld. |
 | **Strom-Anzeigen** | bis zu drei Strom-Items mit Name und Symbol |
 | **Wetter** | Breite/Länge (Open-Meteo) oder eigene Items |
-| **Musik** | Radio-Favoriten (Name und Stream-Adresse), Startlautstärke, Absenkung bei Ansagen (Spotify und AirPlay: Karten Music Assistant und AirPlay) |
+| **Musik** | Radio-Favoriten: Sender suchen (ab 2 Zeichen, höchstens 8 Treffer, Radio-Browser) und hinzufügen, Reihenfolge ändern (↑ ↓ immer, Ziehen nur mit Maus; die ersten 6 liegen auf den Tasten der Radio-Ansicht), Eintrag von Hand eingeklappt; Startlautstärke, Absenkung bei Ansagen (Spotify und AirPlay: Karten Music Assistant und AirPlay) |
 | **Nacht** | Nachtmodus an/aus, von/bis, Bildschirm (dunkle Uhr, gedimmt, aus), Nacht-Helligkeit, Sprachsteuerung nachts, Türgong in der Ruhezeit |
 | **Anzeige & Ansagen** | Helligkeit, Ruhe-Helligkeit, Ansage-Lautstärke, Banner-Dauer, feste Ansagesätze |
 | **Sprache** | Weckwort, Empfindlichkeit, Freigaben: welche Items die Sprache schalten darf (leer = alle, die openHAB freigibt) |
@@ -115,8 +115,9 @@ Diese Einstellungen wirken **sofort**, ohne Neustart:
 - Nacht (alle Felder außer „Türgong in der Ruhezeit“)
 - Helligkeit und Ruhe-Helligkeit
 - Startlautstärke der Musik
+- Radio-Favoriten (Suchen, Hinzufügen, Sortieren, Entfernen)
 
-Alle anderen Änderungen (Kacheln, Radio, Ansagen, Sprache, Zugänge, Kameras, Music Assistant, AirPlay)
+Alle anderen Änderungen (Kacheln, Ansagen, Sprache, Zugänge, Kameras, Music Assistant, AirPlay)
 brauchen einen **Neustart**. Die Seite zeigt dann:
 
 > Wird übernommen – der Show startet neu (ca. 15 s), Musik stoppt.

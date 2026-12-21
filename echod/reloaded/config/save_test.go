@@ -233,3 +233,13 @@ func TestSaveDropsSpotify(t *testing.T) {
 		t.Errorf("the old section was written: %s", b)
 	}
 }
+
+// A change of the radio favorites takes effect without a restart (P8-R1).
+func TestLiveOnlyRadio(t *testing.T) {
+	c := loadFull(t)
+	n := c.Clone()
+	n.Radio.Favorites = append(n.Radio.Favorites, RadioStation{Name: "SWR3", URL: "https://swr3.invalid/s", Logo: "https://swr3.invalid/l.png"})
+	if live, restart := LiveOnly(c, n); !live || len(restart) != 0 {
+		t.Errorf("radio.favorites: live %v restart %v", live, restart)
+	}
+}

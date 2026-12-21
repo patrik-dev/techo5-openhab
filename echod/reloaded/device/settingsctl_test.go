@@ -2,6 +2,7 @@ package device
 
 import (
 	"context"
+	"errors"
 	"net"
 	"os"
 	"path/filepath"
@@ -329,5 +330,29 @@ func TestWebURLPrefersWlan0(t *testing.T) {
 		if got := webURLFrom(c.ifs, c.listen); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
+	}
+}
+
+// writeConfig hands back why it did not save: f's own error at once, a changed file after one try,
+// a configuration that kept changing after the last try.
+func TestWriteConfigReturnsError(t *testing.T) {
+	st, _ := testStore(t)
+	mine := errors.New("mine")
+	tries := 0
+	if err := writeConfig(st, "t", func(*config.Config) error { return mine }, func() { tries++ }); !errors.Is(err, mine) || tries != 1 {
+		t.Errorf("f's error: %v after %d tries", err, tries)
+	}
+	tries = 0
+	err := writeConfig(st, "t", func(c *config.Config) error { c.Night.Enabled = true; return nil }, func() {
+		tries++
+		if _, err := st.Update(func(c *config.Config) error { c.Music.Volume = 3 + tries; return nil }); err != nil {
+			t.Error(err)
+		}
+	})
+	if !errors.Is(err, settings.ErrStale) || tries != sheetSaveTries {
+		t.Errorf("kept changing: %v after %d tries", err, tries)
+	}
+	if err := writeConfig(st, "t", func(c *config.Config) error { c.Night.Enabled = true; return nil }, nil); err != nil || !st.Get().Night.Enabled {
+		t.Errorf("plain save: %v", err)
 	}
 }

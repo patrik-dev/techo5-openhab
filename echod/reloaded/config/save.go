@@ -89,12 +89,12 @@ func syncDir(dir string) {
 }
 
 // Sections that take effect without a restart; of music only the volume does.
-var liveSections = map[string]bool{"display": true, "night": true}
+var liveSections = map[string]bool{"display": true, "night": true, "radio": true}
 
 // LiveOnly compares two configurations section by section. restart lists the sections (by their
 // JSON names, in file order) whose change needs the daemon to start again; live is true when there
-// is none. display, night and music.volume take effect while it runs. An empty list and none are
-// the same.
+// is none. display, night, radio (the favorites, P8-R1) and music.volume take effect while it runs.
+// An empty list and none are the same.
 func LiveOnly(old, new Config) (live bool, restart []string) {
 	ov, nv := reflect.ValueOf(old), reflect.ValueOf(new)
 	t := ov.Type()

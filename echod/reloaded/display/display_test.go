@@ -1026,3 +1026,58 @@ func TestSlowDrawLogged(t *testing.T) {
 		t.Fatalf("slow draw line without priority or time: %s", s)
 	}
 }
+
+// The radio view has the panel's priority: a banner covers it and its gestures do not reach it, the
+// view is still there when the banner goes, and the night picture keeps gestures from it too.
+func TestRadioBelowOtherScenes(t *testing.T) {
+	clk := newFakeClock()
+	hw := newFakeHW()
+	d := New(hw, testCfg, clk.now)
+	d.recheck = 5 * time.Millisecond
+	night := newFakeNight(false, config.NightClock, 8)
+	d.SetPolicy(nightPolicy(night))
+	nightScene := newGestureScene(Idle, 60)
+	d.SetNightIdle(nightScene)
+
+	r := newFakeRadio(stations("SWR3")...)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	h := NewHome(ctx, HomeModel{Store: nil, Radio: r.model()}).(*home)
+	h.now = clk.now
+	homeMark := background().RGBAAt(0, 0).R
+	if homeMark == 10 || homeMark == 60 {
+		t.Fatalf("the panel's mark %d is a test scene's", homeMark)
+	}
+	h.OpenRadio()
+	d.SetIdle(h)
+	t.Cleanup(startWith(t, d))
+	waitFor(t, "radio open", func() bool { return len(r.opened()) == 1 })
+	waitFor(t, "panel", presented(hw, homeMark))
+
+	closeBanner := d.Show(&testScene{prio: Banner, mark: 10})
+	waitFor(t, "banner", presented(hw, 10))
+	if d.Top() != Banner {
+		t.Fatalf("top %v, want the banner", d.Top())
+	}
+	hw.gestures <- Gesture{Kind: GestureSwipeLeft}
+	waitFor(t, "swipe taken", func() bool { return len(hw.gestures) == 0 })
+	closeBanner()
+	waitFor(t, "panel again", presented(hw, homeMark))
+	if got := r.opened(); len(got) != 1 {
+		t.Fatalf("OnOpen %v after a swipe on the banner", got)
+	}
+
+	night.active.Store(true)
+	clk.add(31 * time.Second) // the swipe on the banner was a touch: night comes 30 s after it
+	waitFor(t, "night picture", presented(hw, 60))
+	hw.gestures <- Gesture{Kind: GestureSwipeLeft} // only wakes
+	waitFor(t, "panel after waking", presented(hw, homeMark))
+	time.Sleep(30 * time.Millisecond)
+	if got := r.opened(); len(got) != 1 {
+		t.Fatalf("OnOpen %v after a swipe on the night picture", got)
+	}
+	// The view was there all along: the next swipe (screen awake) closes it.
+	clk.add(time.Second)
+	hw.gestures <- Gesture{Kind: GestureSwipeLeft}
+	waitFor(t, "radio closed", func() bool { got := r.opened(); return len(got) == 2 && !got[1] })
+}

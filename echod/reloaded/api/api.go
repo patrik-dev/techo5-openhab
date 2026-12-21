@@ -155,6 +155,12 @@ type Options struct {
 	MATest func(ctx context.Context, url, token, player string) MATestResult
 	// AirPlay is the AirPlay receiver's state for the page; nil (or a nil answer): none shown.
 	AirPlay func() *AirPlay
+	// RadioSearch finds stations in Radio-Browser for the settings page (GET /web/radio/search); nil:
+	// the route answers 404.
+	RadioSearch func(ctx context.Context, q string) ([]RadioHit, error)
+	// RadioLogo is the station logo of an internet address as PNG, false if there is none (GET
+	// /web/radio/logo); nil: the route answers 404.
+	RadioLogo func(ctx context.Context, u string) ([]byte, bool)
 }
 
 type server struct {
@@ -164,6 +170,8 @@ type server struct {
 	fails  *limiter // requests without (or with a wrong) token, failed logins, sessions, CSRF tokens
 	// maLimit is the connection tests per session.
 	maLimit maTestLimit
+	// radioSlots holds a place for each station search running (at most radioSearches).
+	radioSlots chan struct{}
 }
 
 // New returns the handler of /api/* alone (no configuration page). Every request is authenticated,
@@ -184,7 +192,8 @@ func NewServer(o Options) http.Handler {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
-	return &server{o: o, digest: sha256.Sum256([]byte(o.API.Token)), lim: newLimiter(o.Now), fails: newLimiter(o.Now)}
+	return &server{o: o, digest: sha256.Sum256([]byte(o.API.Token)), lim: newLimiter(o.Now), fails: newLimiter(o.Now),
+		radioSlots: make(chan struct{}, radioSearches)}
 }
 
 type recorder struct {

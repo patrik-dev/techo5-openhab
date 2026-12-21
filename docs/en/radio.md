@@ -26,6 +26,29 @@ User agent towards Radio-Browser and the stations: `techo-reloaded/<version>` (`
 `main`). `radiobrowser.Search` is not used (it calls itself "TECHO5/…" for good); `radio` changes nothing
 in `http.DefaultTransport`.
 
+## Logos and recently heard
+
+The radio view (using it: [Music](music.md#radio-view)) comes with two things the Show keeps, both under
+`/data/misc/techo-reloaded/`:
+
+- **`radio-recent.json`** (`radio.Recent`): the station started last (a favourite too) and the last 4
+  different stations that were not a favourite when they started, newest first; per entry `name`, `url` and
+  optionally `logo`. A station is known by its stream address. A missing or broken file is an empty store;
+  entries that are not an address on the internet are dropped when reading, names are cut to 100 characters.
+- **`logos/`** (`radio.Logos`): the logos, scaled to 160 × 160 pixels, as PNG, named by a hash of the logo
+  address, at most 200, the least recently used dropped first. The address is the field `logo` of the
+  favourite (`radio.favorites[].logo`: empty or http/https with a host, without credentials, up to 2048
+  bytes) and in the entry of the station heard last. When a favourite is added through the page's search,
+  the page fills it in from Radio-Browser.
+
+A logo address is as little to be trusted as a stream address. It is fetched from the internet only (the same
+address check as below), with at most 2 fetches at a time, at most 5 s per fetch and at most 256 KB; only
+PNG, JPEG and GIF (first frame); the picture size is checked before decoding (at most 1024 pixels a side),
+and one picture is decoded at a time. A failed fetch leaves a `.miss` file and is not tried again for 24
+hours. Nothing waits for a logo while drawing: the radio view shows it as soon as it is there (the station's
+initials until then), the web page waits for the PNG. Without the folder there are no logos, and everything
+else works.
+
 ## Playback (`radio.NewSource`)
 
 - **Non-HLS** (MP3, AAC, …): Go fetches the stream itself with `Icy-MetaData: 1`, removes the metadata
@@ -83,7 +106,7 @@ other ranges of `radiobrowser.PublicAddr`:
 - ffmpeg fetches nothing itself (`-protocol_whitelist pipe`); `radiobrowser.Resolves` is therefore no
   longer needed.
 
-No proxy from the environment. This applies to favourites too: a station in your own network cannot be
+No proxy from the environment. This applies to logos and favourites too: a station in your own network cannot be
 played.
 
 ## Measurement on the device (`radiocheck`)

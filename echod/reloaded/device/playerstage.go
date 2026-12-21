@@ -3,6 +3,7 @@ package device
 import (
 	"context"
 	"sync"
+	"time"
 
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/display"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/music"
@@ -16,6 +17,9 @@ import (
 //
 // It is the only reader of the player's change signal and hands it on to the view shown and to the
 // panel (HomeChanged).
+//
+// While the radio view is open (Hold) the player stays away; when it closes, what plays then stays
+// laid down. A swipe to the right on the player lays it down and opens the radio view (setRadio).
 type playerStage struct {
 	show    func(display.Scene) func()
 	mc      display.MusicControl
@@ -29,7 +33,18 @@ type playerStage struct {
 	key       string // source and station the player was laid down for
 	gen       uint64 // counts views, so a late dismissal of an old one is ignored
 	view      *stageView
+	onRadio   func() // opens the radio view (setRadio); nil: none
+	held      bool   // the radio view is open (Hold)
+	heldUntil time.Time
+	// holdMax is the longest a hold lasts without being renewed: the view tells of its closing only
+	// when it is drawn, which a banner or the night picture can put off (stageHoldMax).
+	holdMax   time.Duration
+	holdTimer *time.Timer
 }
+
+// stageHoldMax is the longest the radio view holds the player down without a new Hold(true): longer
+// than the view stays open untouched (60 s), and every command from the view renews it (radioCtl).
+const stageHoldMax = 2 * time.Minute
 
 // stageView is the view shown now.
 type stageView struct {
@@ -42,7 +57,56 @@ type stageView struct {
 func newPlayerStage(show func(display.Scene) func(), mc display.MusicControl, changed <-chan struct{},
 	covers *display.Covers) *playerStage {
 	return &playerStage{show: show, mc: mc, changed: changed, covers: covers,
-		home: make(chan struct{}, 1), wake: make(chan struct{}, 1)}
+		home: make(chan struct{}, 1), wake: make(chan struct{}, 1), holdMax: stageHoldMax}
+}
+
+// setRadio gives the stage what opens the radio view (Home.OpenRadio), for the player's swipe to the
+// right; players shown from now on take it.
+func (s *playerStage) setRadio(f func()) {
+	s.mu.Lock()
+	s.onRadio = f
+	s.mu.Unlock()
+}
+
+// Hold keeps the player away while the radio view is open (on) and closes one shown. When the view
+// closes (off), or a hold was not renewed for holdMax, what plays then stays laid down until the
+// source or the station changes. From any goroutine.
+func (s *playerStage) Hold(on bool) {
+	t, _ := s.mc.Now()
+	s.mu.Lock()
+	if on {
+		s.held, s.heldUntil = true, time.Now().Add(s.holdMax)
+		if s.holdTimer != nil {
+			s.holdTimer.Stop()
+		}
+		s.holdTimer = time.AfterFunc(s.holdMax, func() { signal(s.wake) })
+		s.closeViewLocked()
+	} else if s.held {
+		s.releaseLocked(t)
+	}
+	s.mu.Unlock()
+	signal(s.home)
+	signal(s.wake)
+}
+
+// releaseLocked ends a hold: t, what plays now, stays laid down. Needs s.mu.
+func (s *playerStage) releaseLocked(t music.Track) {
+	s.held = false
+	if s.holdTimer != nil {
+		s.holdTimer.Stop()
+		s.holdTimer = nil
+	}
+	if t.Source != "" {
+		s.dismissed, s.key = true, sourceKey(t)
+	}
+}
+
+// holdingLocked says whether the hold still stands, ending one that ran out (t plays now). Needs s.mu.
+func (s *playerStage) holdingLocked(t music.Track) bool {
+	if s.held && !time.Now().Before(s.heldUntil) {
+		s.releaseLocked(t)
+	}
+	return s.held
 }
 
 // HomeChanged signals the panel that what Active returns changed (HomeModel.MusicChanged).
@@ -88,6 +152,10 @@ func (s *playerStage) sync() {
 		s.closeViewLocked()
 		return
 	}
+	if s.holdingLocked(t) {
+		s.closeViewLocked()
+		return
+	}
 	if s.dismissed && key != s.key {
 		s.dismissed = false
 	}
@@ -102,7 +170,11 @@ func (s *playerStage) sync() {
 			t, _ := s.mc.Now()
 			return turn.MusicSentenceFor(err, t.Source)
 		}
-		sc := display.NewPlayerView(s.mc, v.changed, s.covers, func() { s.dismiss(gen) }, sentence)
+		var toRadio func()
+		if s.onRadio != nil {
+			toRadio = func() { s.toRadio(gen) }
+		}
+		sc := display.NewPlayerView(s.mc, v.changed, s.covers, func() { s.dismiss(gen) }, sentence, toRadio)
 		v.close = s.show(sc)
 		s.view = v
 	default:
@@ -133,6 +205,23 @@ func (s *playerStage) dismiss(gen uint64) {
 	signal(s.wake)
 }
 
+// toRadio is the swipe to the right on view gen: it is laid down like a dismissal and the radio view
+// opens (the display closes the player itself).
+func (s *playerStage) toRadio(gen uint64) {
+	s.mu.Lock()
+	open := s.onRadio
+	if s.view != nil && s.view.gen == gen {
+		s.dismissed, s.key = true, s.view.key
+		s.closeViewLocked()
+	}
+	s.mu.Unlock()
+	signal(s.home)
+	signal(s.wake)
+	if open != nil {
+		open()
+	}
+}
+
 // Open shows the player again after it was laid down (the panel's music pill); with nothing
 // playing it shows nothing.
 func (s *playerStage) Open() {
@@ -142,11 +231,15 @@ func (s *playerStage) Open() {
 	signal(s.wake)
 }
 
-// Active is what plays (as music.Player.Now) and whether the player was laid down.
+// Active is what plays (as music.Player.Now) and whether the player was laid down (or is held away
+// by the radio view).
 func (s *playerStage) Active() (music.Track, bool, bool) {
 	t, playing := s.mc.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if t.Source != "" && s.held && time.Now().Before(s.heldUntil) {
+		return t, playing, true
+	}
 	return t, playing, s.dismissed && t.Source != "" && sourceKey(t) == s.key
 }
 

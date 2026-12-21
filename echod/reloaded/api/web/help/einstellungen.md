@@ -38,7 +38,8 @@ Sofort, ohne Neustart, wirken:
 
 - **Nacht** (alle Felder außer „Türgong in der Ruhezeit“),
 - **Helligkeit** und **Ruhe-Helligkeit**,
-- die **Startlautstärke** der Musik.
+- die **Startlautstärke** der Musik,
+- die **Radio-Favoriten** (Suchen, Hinzufügen, Sortieren, Entfernen).
 
 Alles andere braucht einen **Neustart**. Die Seite zeigt dann „Wird übernommen – der Show startet neu (ca.
 15 s), Musik stoppt.“ und lädt von selbst neu, sobald der Show wieder da ist.
@@ -75,8 +76,15 @@ Zwei Wege, die du auch mischen kannst:
 
 ## Musik
 
-- **Radio-Favoriten:** Name und Adresse des Streams (mit http oder https am Anfang). Diese Sender spielt der
-  Show zuerst, wenn du ihren Namen sagst. Mehr unter [Radio](musik.md#radio).
+- **Radio-Favoriten:** Diese Sender spielt der Show zuerst, wenn du ihren Namen sagst.
+  Die ersten 6 liegen auf den Radio-Tasten des Show. Änderungen wirken sofort. Mehr unter [Radio](musik.md#radio) und [Radio-Ansicht](musik.md#radio-ansicht).
+  - **Suchen:** Gib im Feld „Sender suchen“ mindestens 2 Zeichen ein (zum Beispiel „SWR3“). Die Treffer
+    (höchstens 8) kommen von Radio-Browser; bei einem Treffer drückst du **Hinzufügen**. Name, Stream-Adresse und Logo
+    trägt die Seite selbst ein.
+  - **Reihenfolge:** ↑ und ↓ antippen (immer da) oder am PC den Sender am Griff ziehen (nur mit Maus). Die oberen 6 stehen auf den
+    Tasten, die übrigen erreichst du nur per Sprache. ✕ entfernt einen Sender.
+  - **Von Hand eintragen:** Unter „Eigenen Sender von Hand eintragen“ (eingeklappt) gibst du Name und
+    Adresse des Streams selbst ein, für Sender, die Radio-Browser nicht kennt.
 - **Startlautstärke** (0 bis 10): so laut beginnt die Musik.
 - **Absenkung bei Ansagen und Sprache:** um so viel wird die Musik leiser, während der Show spricht, eine
   Ansage macht oder ein Timer klingelt.

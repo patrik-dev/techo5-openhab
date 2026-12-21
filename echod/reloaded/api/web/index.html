@@ -183,9 +183,26 @@
     <summary><span class="title">Musik</span><button type="button" class="help-btn" data-help="einstellungen#musik" aria-label="Hilfe: Musik" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
     <div class="body">
       <h3>Radio-Favoriten</h3>
-      <p class="hint">Diese Sender bietet der Show zuerst an – per Sprache und im Musik-Blatt.</p>
+      <p class="hint">Diese Sender bietet der Show zuerst an – per Sprache und im Musik-Blatt. Die ersten 6 liegen auf den Radio-Tasten des Show.</p>
+      <div class="radio-find">
+        <input id="radio-search" type="search" autocomplete="off" placeholder="Sender suchen, z. B. SWR3" spellcheck="false" aria-label="Sender suchen" maxlength="60">
+        <ul id="radio-results" class="list results radio-results" aria-live="polite"></ul>
+      </div>
       <ol id="radio" class="list" data-field="radio.favorites"></ol>
-      <button type="button" id="radio-add" class="btn small">+ Sender</button>
+      <p id="radio-empty" class="hint" hidden>Noch keine Favoriten – oben einen Sender suchen und hinzufügen.</p>
+      <details id="radio-manual" class="advanced">
+        <summary>Eigenen Sender von Hand eintragen (Name + Stream-Adresse)</summary>
+        <p class="hint">Für Sender, die Radio-Browser nicht kennt.</p>
+        <div class="grid2">
+          <label class="field"><span class="label">Name</span>
+            <input id="radio-manual-name" type="text" maxlength="60" spellcheck="false" placeholder="z. B. Mein Sender">
+          </label>
+          <label class="field"><span class="label">Stream-Adresse</span>
+            <input id="radio-manual-url" type="url" spellcheck="false" placeholder="Adresse des Streams">
+          </label>
+        </div>
+        <button type="button" id="radio-manual-add" class="btn small">Hinzufügen</button>
+      </details>
 
       <h3>Lautstärke</h3>
       <label class="field"><span class="label">Startlautstärke <output data-for="music.volume"></output></span>

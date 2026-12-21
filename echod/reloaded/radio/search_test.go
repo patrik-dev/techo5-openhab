@@ -3,6 +3,8 @@ package radio
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -28,7 +30,7 @@ type fakeDirectory struct {
 	ua    string
 }
 
-func (d *fakeDirectory) start(t *testing.T, hits []rbHit) {
+func (d *fakeDirectory) start(t *testing.T, hits any) {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		d.mu.Lock()
@@ -139,5 +141,115 @@ func TestNormalize(t *testing.T) {
 		if got := normalize(in); got != want {
 			t.Errorf("normalize(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// rbFull is a Radio-Browser hit with the fields the settings page shows.
+type rbFull struct {
+	Name    string `json:"name"`
+	URL     string `json:"url_resolved"`
+	Codec   string `json:"codec"`
+	Bitrate int    `json:"bitrate"`
+	Favicon string `json:"favicon"`
+	Country string `json:"country"`
+	Tags    string `json:"tags"`
+}
+
+func TestSearchFields(t *testing.T) {
+	var d fakeDirectory
+	d.start(t, []rbFull{{Name: "SWR3", URL: "https://swr3.invalid/live.mp3", Codec: "MP3", Bitrate: 128,
+		Favicon: "https://logo.invalid/swr3.png", Country: "Germany", Tags: "pop,rock,charts"}})
+	got, err := Search(context.Background(), "SWR3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Station{Name: "SWR3", URL: "https://swr3.invalid/live.mp3", Codec: "MP3", Bitrate: 128,
+		Logo: "https://logo.invalid/swr3.png", Country: "Germany", Tags: "pop, rock"}
+	if len(got) != 1 || got[0] != want {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+	for _, q := range []string{"name=SWR3", "limit=16", "hidebroken=true"} {
+		if !strings.Contains(d.query, q) {
+			t.Errorf("query %q lacks %q", d.query, q)
+		}
+	}
+}
+
+// Search leaves out what Find leaves out (OGG, FLAC, repeated addresses, addresses in the LAN) and
+// returns at most 8 hits.
+func TestSearchFiltersLikeVoice(t *testing.T) {
+	hits := []rbFull{
+		{Name: "Ogg", URL: "https://a.invalid/ogg", Codec: "OGG"},
+		{Name: "Flac", URL: "https://a.invalid/flac", Codec: "flac"},
+		{Name: "One", URL: "https://a.invalid/one", Codec: "MP3"},
+		{Name: "One again", URL: "https://a.invalid/one", Codec: "MP3"},
+		{Name: "Home", URL: "http://192.168.1.9/x", Codec: "MP3"},
+	}
+	for i := 0; i < 11; i++ {
+		hits = append(hits, rbFull{Name: fmt.Sprintf("S%d", i), URL: fmt.Sprintf("https://a.invalid/s%d", i), Codec: "AAC"})
+	}
+	var d fakeDirectory
+	d.start(t, hits)
+	got, err := Search(context.Background(), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 8 || got[0].Name != "One" || got[1].Name != "S0" || got[7].Name != "S6" {
+		t.Fatalf("got %+v", got)
+	}
+	seen := map[string]bool{}
+	for _, s := range got {
+		if seen[s.URL] || s.Codec == "OGG" || strings.EqualFold(s.Codec, "flac") || strings.Contains(s.URL, "192.168") {
+			t.Errorf("should be left out: %+v", s)
+		}
+		seen[s.URL] = true
+	}
+	if got, err := Search(context.Background(), "   "); err != nil || got != nil {
+		t.Errorf("blank: %+v %v", got, err)
+	}
+}
+
+func TestSearchLogoOnlyPublic(t *testing.T) {
+	var d fakeDirectory
+	d.start(t, []rbFull{
+		{Name: "A", URL: "https://a.invalid/a", Codec: "MP3", Favicon: "http://10.0.0.7/l.png"},
+		{Name: "B", URL: "https://a.invalid/b", Codec: "MP3", Favicon: "data:image/png;base64,iVBORw0KGgo="},
+		{Name: "C", URL: "https://a.invalid/c", Codec: "MP3", Favicon: "ftp://logo.invalid/l.png"},
+	})
+	got, err := Search(context.Background(), "x")
+	if err != nil || len(got) != 3 {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	for _, s := range got {
+		if s.Logo != "" {
+			t.Errorf("%s: logo %q, want none", s.Name, s.Logo)
+		}
+	}
+}
+
+func TestSearchDirectoryDownNamesNoHost(t *testing.T) {
+	was := directoryServers
+	directoryServers = []string{"http://no-such-host.invalid", "http://127.0.0.1:1"}
+	defer func() { directoryServers = was }()
+	_, err := Search(context.Background(), "SWR3")
+	if !errors.Is(err, ErrSearchUnavailable) || strings.Contains(err.Error(), "invalid") || strings.Contains(err.Error(), "127.0.0.1") {
+		t.Fatalf("err = %v, want ErrSearchUnavailable without host", err)
+	}
+}
+
+func TestFindFavoriteCarriesLogo(t *testing.T) {
+	var d fakeDirectory
+	d.start(t, []rbHit{})
+	favs := []config.RadioStation{{Name: "SWR3", URL: "https://swr3.invalid/live.m3u8", Logo: "https://logo.invalid/swr3.png"}}
+	got, err := Find(context.Background(), favs, "swr3")
+	if err != nil || len(got) != 1 {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	want := Station{Name: "SWR3", URL: "https://swr3.invalid/live.m3u8", Logo: "https://logo.invalid/swr3.png", HLS: true, Favorite: true}
+	if got[0] != want {
+		t.Fatalf("got %+v, want %+v", got[0], want)
+	}
+	if FromConfig(favs[0]) != want {
+		t.Fatalf("FromConfig = %+v", FromConfig(favs[0]))
 	}
 }

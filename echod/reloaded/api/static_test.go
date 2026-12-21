@@ -166,3 +166,33 @@ func TestStaticNoSpotify(t *testing.T) {
 		t.Fatalf("walked %d files: %v", n, err)
 	}
 }
+
+// TestRadioSettingsParts: the radio favorites are found by name through the Show (never in Radio-Browser
+// directly), logos come through the Show, and entry by hand is folded away.
+func TestRadioSettingsParts(t *testing.T) {
+	f := pageFiles(t)
+	html, js := f["/"], f["/app.js"]
+	for _, want := range []string{`id="radio-search"`, `id="radio-results"`, `id="radio"`, `<details id="radio-manual"`,
+		`id="radio-manual-name"`, `id="radio-manual-url"`, `id="radio-manual-add"`, "Die ersten 6 liegen auf den Radio-Tasten des Show."} {
+		if !strings.Contains(html, want) {
+			t.Errorf("index.html lacks %q", want)
+		}
+	}
+	search := regexp.MustCompile(`<input[^>]*id="radio-search"[^>]*>`).FindString(html)
+	for _, want := range []string{`type="search"`, `autocomplete="off"`, `placeholder="Sender suchen, z. B. SWR3"`} {
+		if !strings.Contains(search, want) {
+			t.Errorf("#radio-search lacks %s: %q", want, search)
+		}
+	}
+	if strings.Contains(html, "radio-add") {
+		t.Error("index.html still has radio-add")
+	}
+	for _, want := range []string{"/web/radio/search", "/web/radio/logo?u=", "encodeURIComponent"} {
+		if !strings.Contains(js, want) {
+			t.Errorf("app.js lacks %q", want)
+		}
+	}
+	if strings.Contains(js, "radio-browser.info") {
+		t.Error("app.js talks to radio-browser.info itself")
+	}
+}

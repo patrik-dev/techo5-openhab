@@ -212,6 +212,28 @@ input.switch:focus-visible { box-shadow: 0 0 0 3px rgba(255, 204, 0, .4); }
 .results li.more { color: var(--sub); font-size: 14px; min-height: 0; border: 0; }
 .adder { margin-top: 18px; }
 
+/* Radio favorites: the station search, logos (through the Show) and the entries with their key */
+.radio-find { margin: 0 0 14px; }
+.radio-find input[type="search"] { padding-left: 42px; background-image: radial-gradient(circle at 19px 22px, transparent 6px, var(--sub) 6.5px, var(--sub) 8px, transparent 8.5px); }
+.radio-results { margin: 6px 0 0; }
+.radio-results li { padding-left: 8px; min-width: 0; }
+.radio-results .btn { flex: none; }
+.radio-results .btn:disabled { background: transparent; }
+.logo {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; overflow: hidden;
+  border-radius: 10px; background: var(--glass); border: 1px solid var(--glass-line);
+  color: var(--text); font-weight: 700; letter-spacing: .02em; line-height: 1; user-select: none;
+}
+.logo img { display: block; width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.logo.px36 { width: 36px; height: 36px; font-size: 13px; }
+.logo.px40 { width: 40px; height: 40px; font-size: 14px; border-radius: 11px; }
+.station .entry-head { margin-bottom: 0; }
+.station .name b { font-weight: 600; }
+.station .num { flex: none; width: 16px; text-align: right; color: var(--sub); font-size: 15px; font-variant-numeric: tabular-nums; }
+.station .handle { width: 24px; }
+.station details.edit { margin: 8px 0 0; }
+.station details.edit > summary { min-height: 32px; font-size: 14px; }
+
 /* Chips (voice items) */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 6px 0 14px; border-radius: 20px; background: rgba(255, 204, 0, .18); border: 1px solid rgba(255, 204, 0, .5); }
@@ -329,13 +351,14 @@ h3.with-help .help-btn { width: 26px; height: 26px; font-size: 13px; letter-spac
   .page { padding: 28px 36px 0; }
   /* The tiles and the other lists as cards side by side. */
   .tiles, #radio, #cameras { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+  #radio { align-items: start; }
   #power { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
   .tiles .entry, #radio .entry, #cameras .entry, #power .entry { margin: 0; }
   /* Side by side the head is narrow: a long name takes two lines instead of ending early. */
   .tiles .entry-head .name { white-space: normal; overflow-wrap: break-word; hyphens: auto; }
   .tiles .entry-head .name small { white-space: nowrap; overflow-wrap: normal; }
-  .tiles .entry.drop-before { box-shadow: -4px 0 0 var(--accent); }
-  .tiles .entry.drop-after { box-shadow: 4px 0 0 var(--accent); }
+  .tiles .entry.drop-before, #radio .entry.drop-before { box-shadow: -4px 0 0 var(--accent); }
+  .tiles .entry.drop-after, #radio .entry.drop-after { box-shadow: 4px 0 0 var(--accent); }
   .results { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; }
   .results li:last-child { border-bottom: 1px solid var(--glass-line); }
   .adder { max-width: none; }
@@ -378,6 +401,9 @@ h3.with-help .help-btn { width: 26px; height: 26px; font-size: 13px; letter-spac
   details.card > summary { padding: 0 18px; }
   .card > .body { padding: 0 16px 18px; }
   .grid2, .grid3 { grid-template-columns: 1fr; }
+  /* The station's place is in its second line ("Taste n"); the name needs the room. */
+  .station .num { display: none; }
+  .station .entry-head { gap: 6px; }
   .savebar { padding-left: 8px; padding-right: 8px; }
   .savebar .btn.primary { min-width: 120px; }
 }

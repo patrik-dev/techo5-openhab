@@ -4,12 +4,9 @@ import (
 	"bytes"
 	"errors"
 	"image"
-	"image/draw"
 	_ "image/jpeg" // AirPlay covers
 	_ "image/png"
 	"sync"
-
-	xdraw "golang.org/x/image/draw"
 )
 
 const (
@@ -101,21 +98,5 @@ func decodeCover(b []byte) (image.Image, error) {
 // roundCover scales src to coverSize square and makes its corners transparent (radius 24), so it
 // is drawn with draw.Over.
 func roundCover(src image.Image) *image.RGBA {
-	out := image.NewRGBA(image.Rect(0, 0, coverSize, coverSize))
-	xdraw.ApproxBiLinear.Scale(out, out.Rect, src, src.Bounds(), draw.Src, nil)
-	m := cornerMasks(coverRadius)
-	at := [4]image.Point{{0, 0}, {coverSize - coverRadius, 0}, {0, coverSize - coverRadius},
-		{coverSize - coverRadius, coverSize - coverRadius}}
-	for k, p := range at {
-		for y := 0; y < coverRadius; y++ {
-			for x := 0; x < coverRadius; x++ {
-				a := uint32(m[k].Pix[y*coverRadius+x])
-				i := out.PixOffset(p.X+x, p.Y+y)
-				for j := 0; j < 4; j++ { // premultiplied: every channel scales with the coverage
-					out.Pix[i+j] = uint8(uint32(out.Pix[i+j]) * a / 255)
-				}
-			}
-		}
-	}
-	return out
+	return roundScaled(src, coverSize, coverRadius)
 }

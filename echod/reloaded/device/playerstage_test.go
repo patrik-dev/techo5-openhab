@@ -4,6 +4,7 @@ import (
 	"context"
 	"image"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -255,4 +256,101 @@ func TestCoverFeedNeverBlocks(t *testing.T) {
 	if len(got) != 2 || got[0] != "airplay-1" || got[1] != "airplay-4" {
 		t.Fatalf("decoded %v", got)
 	}
+}
+
+// While the radio view is open the player stays down; once it closes the station playing stays laid
+// down, and the next source or station brings the player back.
+func TestStageHeldWhileRadioOpen(t *testing.T) {
+	st, m, scr := newStageEnv(t)
+	st.Hold(true)
+	m.set(swr3, true)
+	settleSignal(t, m.changed)
+	if scr.count() != 0 {
+		t.Fatal("player shown over the radio view")
+	}
+	if _, _, down := st.Active(); !down {
+		t.Error("held but not reported laid down")
+	}
+	st.Hold(false)
+	settleSignal(t, st.wake)
+	if scr.count() != 0 {
+		t.Fatal("player shown when the radio view closed")
+	}
+	if _, _, down := st.Active(); !down {
+		t.Error("not laid down after the radio view")
+	}
+	m.set(music.Track{Source: "radio", Station: "SWR1"}, true)
+	waitUntil(t, "player for the next station", func() bool { return scr.count() == 1 })
+
+	// A player shown when the view opens goes away.
+	st.Hold(true)
+	waitUntil(t, "player gone for the view", func() bool { return scr.count() == 0 })
+	st.Hold(false)
+}
+
+// A hold whose end is never told (the view not drawn to close) ends by itself after holdMax.
+func TestStageHoldEnds(t *testing.T) {
+	st, m, scr := newStageEnv(t)
+	st.mu.Lock()
+	st.holdMax = 100 * time.Millisecond
+	st.mu.Unlock()
+	st.Hold(true)
+	m.set(swr3, true)
+	settleSignal(t, m.changed)
+	time.Sleep(200 * time.Millisecond)
+	if scr.count() != 0 {
+		t.Fatal("the expired hold showed the station playing")
+	}
+	m.set(music.Track{Source: "airplay", Title: "Eins"}, true)
+	waitUntil(t, "player after the hold ran out", func() bool { return scr.count() == 1 })
+}
+
+// A swipe to the right on the player closes it and opens the radio view.
+func TestStageSwipeOpensRadio(t *testing.T) {
+	st, m, scr := newStageEnv(t)
+	var opened atomic.Int32
+	st.setRadio(func() { opened.Add(1) })
+	m.set(swr3, true)
+	waitUntil(t, "player shown", func() bool { return scr.count() == 1 })
+	sc := scr.top()
+	g, ok := sc.(display.Gesturer)
+	if !ok {
+		t.Fatal("player takes no gestures")
+	}
+	if !g.Gesture(display.Gesture{Kind: display.GestureSwipeRight, At: image.Pt(200, 240)}) {
+		t.Fatal("swipe not taken")
+	}
+	waitUntil(t, "player gone", func() bool { return scr.count() == 0 })
+	if opened.Load() != 1 {
+		t.Errorf("radio opened %d times", opened.Load())
+	}
+	if _, _, down := st.Active(); !down {
+		t.Error("the station playing would bring the player back")
+	}
+}
+
+// Hold and setRadio come from the display's and the start's goroutines while the stage runs (race test).
+func TestStageHoldConcurrent(t *testing.T) {
+	st, m, _ := newStageEnv(t)
+	var wg sync.WaitGroup
+	for i := range 4 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := range 50 {
+				switch (i + j) % 4 {
+				case 0:
+					st.Hold(true)
+				case 1:
+					st.Hold(false)
+				case 2:
+					st.setRadio(func() {})
+				default:
+					m.set(music.Track{Source: "radio", Station: "S" + string(rune('A'+j%3))}, true)
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	st.Hold(false)
 }

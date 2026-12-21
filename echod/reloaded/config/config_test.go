@@ -878,3 +878,66 @@ func TestValidateAllowsNoOpenHABAndNoKey(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// A favorite's logo is empty or an http or https address with a host, without a user, at most
+// 2048 bytes; the error names the field and never shows what was entered.
+func TestRadioLogoValidation(t *testing.T) {
+	long := "https://x.invalid/" + strings.Repeat("a", 2049-len("https://x.invalid/"))
+	cases := []struct {
+		logo string
+		bad  bool
+	}{
+		{"", false},
+		{"https://x.invalid/l.png", false},
+		{"ftp://x/l.png", true},
+		{"https://", true},
+		{"javascript:alert(1)", true},
+		{"https://u:p@x.invalid/l.png", true},
+		{long, true},
+	}
+	for _, tc := range cases {
+		c := valid()
+		c.Radio.Favorites = []RadioStation{{Name: "A", URL: "https://a.invalid/s", Logo: tc.logo}}
+		err := c.Validate()
+		if !tc.bad {
+			if err != nil {
+				t.Errorf("%.40q: err = %v", tc.logo, err)
+			}
+			continue
+		}
+		var fe *FieldError
+		if !errors.As(err, &fe) || fe.Field != "radio.favorites[0].logo" {
+			t.Errorf("%.40q: err = %v (%+v)", tc.logo, err, fe)
+			continue
+		}
+		if !strings.Contains(fe.Text, "Logo") {
+			t.Errorf("%.40q: text %q does not name the logo", tc.logo, fe.Text)
+		}
+		if strings.Contains(fe.Text, tc.logo) || strings.Contains(fe.Msg, tc.logo) {
+			t.Errorf("%.40q: error shows the input: %q / %q", tc.logo, fe.Text, fe.Msg)
+		}
+	}
+}
+
+// A favorite without a logo (an old file) loads and validates, and is written without one.
+func TestOldRadioFavoritesStayValid(t *testing.T) {
+	var c Config
+	if err := json.Unmarshal([]byte(`{"radio":{"favorites":[{"name":"A","url":"https://a.invalid/s"}]}}`), &c); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Radio.Favorites) != 1 || c.Radio.Favorites[0] != (RadioStation{Name: "A", URL: "https://a.invalid/s"}) {
+		t.Fatalf("favorites = %+v", c.Radio.Favorites)
+	}
+	v := valid()
+	v.Radio = c.Radio
+	if err := v.Validate(); err != nil {
+		t.Errorf("Validate: %v", err)
+	}
+	b, err := marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), `"logo"`) {
+		t.Errorf("an empty logo is written: %s", b)
+	}
+}

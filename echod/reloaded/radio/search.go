@@ -21,7 +21,7 @@ import (
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
 )
 
-// ErrSearchUnavailable is returned by Find when no Radio-Browser mirror answered.
+// ErrSearchUnavailable is returned by Find and Search when no Radio-Browser mirror answered.
 var ErrSearchUnavailable = errors.New("radio: searching Radio-Browser failed")
 
 // UserAgent names this daemon to Radio-Browser and to the stations. main sets it to
@@ -30,15 +30,35 @@ var UserAgent = "techo-reloaded/dev"
 
 // Station is a playable station. HLS marks an HLS playlist address, whose playlists and segments
 // Go fetches through the checked client and pipes to ffmpeg (ruling P3-R5); Favorite marks one from
-// the owner's configuration.
+// the owner's configuration. Logo is the address of its picture (an internet address, or empty);
+// Country, Tags (at most two of Radio-Browser's, joined by ", ") and Bitrate (kbit/s, 0 unknown)
+// are what Radio-Browser says of it.
 type Station struct {
 	Name, URL, Codec string
+	Logo             string
+	Country, Tags    string
+	Bitrate          int
 	HLS              bool
 	Favorite         bool
 }
 
-// searchLimit is how many Radio-Browser hits are asked for (most votes first).
+// FromConfig is the station of a favorite.
+func FromConfig(f config.RadioStation) Station {
+	return Station{Name: f.Name, URL: f.URL, Logo: f.Logo, HLS: isHLSURL(f.URL), Favorite: true}
+}
+
+// searchLimit is how many Radio-Browser hits Find asks for (most votes first).
 const searchLimit = 8
+
+// Search asks Radio-Browser for pageAsk hits and returns at most pageHits of them, as some are
+// left out (P8-PF6).
+const (
+	pageAsk  = 16
+	pageHits = 8
+)
+
+// maxLogoURL is the longest logo address kept, as long as a favorite's may be.
+const maxLogoURL = 2048
 
 // directoryServers are Radio-Browser's mirrors, tried in turn (the same as radiobrowser's).
 var directoryServers = []string{"https://de1.api.radio-browser.info", "https://de2.api.radio-browser.info",
@@ -60,16 +80,35 @@ func Find(ctx context.Context, favs []config.RadioStation, name string) ([]Stati
 	var out []Station
 	for _, f := range favs {
 		if normalize(f.Name) == want {
-			out = append(out, Station{Name: f.Name, URL: f.URL, HLS: isHLSURL(f.URL), Favorite: true})
+			out = append(out, FromConfig(f))
 		}
 	}
 	if len(out) > 0 {
 		return out, nil
 	}
-	hits, err := searchDirectory(ctx, strings.TrimSpace(name))
+	return search(ctx, strings.TrimSpace(name), searchLimit, 0)
+}
+
+// Search returns at most 8 Radio-Browser stations whose name contains q, most voted first, for the
+// settings page: only Radio-Browser (favorites are not looked at), left out what Find leaves out
+// (OGG, FLAC, addresses not on the internet, repeated addresses). A logo that is not an internet
+// address is dropped, the hit kept. A blank q is no hits.
+func Search(ctx context.Context, q string) ([]Station, error) {
+	q = strings.TrimSpace(q)
+	if q == "" {
+		return nil, nil
+	}
+	return search(ctx, q, pageAsk, pageHits)
+}
+
+// search asks Radio-Browser for ask stations called name and returns the playable ones, at most keep
+// (0: all).
+func search(ctx context.Context, name string, ask, keep int) ([]Station, error) {
+	hits, err := searchDirectory(ctx, name, ask)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s", ErrSearchUnavailable, why(err))
 	}
+	var out []Station
 	seen := map[string]bool{}
 	for _, h := range hits {
 		switch strings.ToUpper(strings.TrimSpace(h.Codec)) {
@@ -81,15 +120,19 @@ func Find(ctx context.Context, favs []config.RadioStation, name string) ([]Stati
 		}
 		seen[h.URL] = true
 		out = append(out, h)
+		if keep > 0 && len(out) == keep {
+			break
+		}
 	}
 	return out, nil
 }
 
-// searchDirectory asks the first mirror that answers for stations whose name contains name, most
-// voted first, working streams only: the query radiobrowser.Search makes, under this daemon's name.
-func searchDirectory(ctx context.Context, name string) ([]Station, error) {
+// searchDirectory asks the first mirror that answers for limit stations whose name contains name,
+// most voted first, working streams only: the query radiobrowser.Search makes, under this daemon's
+// name.
+func searchDirectory(ctx context.Context, name string, limit int) ([]Station, error) {
 	v := url.Values{"hidebroken": {"true"}, "order": {"votes"}, "reverse": {"true"},
-		"limit": {strconv.Itoa(searchLimit)}, "name": {name}}
+		"limit": {strconv.Itoa(limit)}, "name": {name}}
 	var last error
 	for _, srv := range directoryServers {
 		out, err := directoryGet(ctx, srv+"/json/stations/search?"+v.Encode())
@@ -124,6 +167,10 @@ func directoryGet(ctx context.Context, u string) ([]Station, error) {
 		URL         string `json:"url"`
 		Codec       string `json:"codec"`
 		HLS         int    `json:"hls"`
+		Favicon     string `json:"favicon"`
+		Country     string `json:"country"`
+		Tags        string `json:"tags"`
+		Bitrate     int    `json:"bitrate"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&raw); err != nil {
 		return nil, errors.New("directory answer not readable")
@@ -138,9 +185,36 @@ func directoryGet(ctx context.Context, u string) ([]Station, error) {
 		if name == "" || !radiobrowser.Public(u) {
 			continue
 		}
-		out = append(out, Station{Name: name, URL: u, Codec: r.Codec, HLS: r.HLS == 1 || isHLSURL(u)})
+		out = append(out, Station{Name: name, URL: u, Codec: r.Codec, HLS: r.HLS == 1 || isHLSURL(u),
+			Logo: logoURL(r.Favicon), Country: oneLine(r.Country), Tags: firstTags(r.Tags), Bitrate: max(r.Bitrate, 0)})
 	}
 	return out, nil
+}
+
+// logoURL is a logo address if it is an internet one of at most maxLogoURL bytes, otherwise "".
+func logoURL(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if len(raw) > maxLogoURL || !radiobrowser.Public(raw) {
+		return ""
+	}
+	return raw
+}
+
+// oneLine is untrusted text on one line, its spaces collapsed.
+func oneLine(s string) string { return strings.Join(strings.Fields(cleanText(s)), " ") }
+
+// firstTags are the first two of Radio-Browser's comma-separated tags, joined by ", ".
+func firstTags(raw string) string {
+	var out []string
+	for _, t := range strings.Split(raw, ",") {
+		if t = oneLine(t); t != "" {
+			out = append(out, t)
+			if len(out) == 2 {
+				break
+			}
+		}
+	}
+	return strings.Join(out, ", ")
 }
 
 // isHLSURL is whether an address names an HLS playlist by its extension.

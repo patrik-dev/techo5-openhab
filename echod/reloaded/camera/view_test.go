@@ -137,7 +137,17 @@ func (f *fakes) openCount() int {
 	return f.opens
 }
 
-// useFakes swaps OpenStream and Snapshot for fakes and shortens the viewer's timings.
+// Shortened give-up timings, for the tests about giving up. useFakes leaves both off (an hour): a
+// test about live frames or snapshots must not race them. With the race detector or on a loaded
+// runner one fake snapshot (fit) alone can take longer than the shortened give-up, and a test that
+// reads its frame later than the live check gets none: the view had given the stream up meanwhile.
+const (
+	shortLiveCheck = 300 * time.Millisecond
+	shortGiveUp    = 250 * time.Millisecond
+)
+
+// useFakes swaps OpenStream and Snapshot for fakes and shortens the viewer's timings; the live
+// check and the banner are off unless the test turns them on (shortLiveCheck, shortGiveUp).
 func useFakes(t *testing.T) *fakes {
 	t.Helper()
 	f := &fakes{}
@@ -177,7 +187,7 @@ func useFakes(t *testing.T) *fakes {
 		}
 		return m, nil
 	}
-	liveCheck, minLiveFrames, pollEvery, giveUpAfter, watchEvery, stallAfter = 300*time.Millisecond, 5, 30*time.Millisecond, 250*time.Millisecond, 10*time.Millisecond, 300*time.Millisecond
+	liveCheck, minLiveFrames, pollEvery, giveUpAfter, watchEvery, stallAfter = time.Hour, 5, 30*time.Millisecond, time.Hour, 10*time.Millisecond, 300*time.Millisecond
 	t.Cleanup(func() {
 		openStream, takeSnapshot = oldOpen, oldSnap
 		liveCheck, minLiveFrames, pollEvery, giveUpAfter, watchEvery, stallAfter = oldLive, oldMin, oldPoll, oldGive, oldWatch, oldStall
@@ -262,7 +272,9 @@ func TestOpenShowsSceneAndLiveFrames(t *testing.T) {
 	if c := cv.RGBAAt(2, 240); c.R > 20 {
 		t.Fatalf("no letterbox bar: %v", c)
 	}
-	waitFor(t, "stream", func() bool { return f.last() != nil })
+	// The live stream is the view's (not only opened) before its frame is sent: Ready may already
+	// hold the snapshot's signal, and a Frame before then finds no stream to read.
+	waitFor(t, "stream", func() bool { w.mu.Lock(); defer w.mu.Unlock(); return w.stream != nil })
 	st := f.last()
 	st.send(frameOf(7)[:16])
 	waitFor(t, "ready", func() bool {
@@ -291,14 +303,13 @@ func TestSecondOpenExtendsOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "stream", func() bool { return f.openCount() == 1 })
-	// Keep it live so it does not fall back meanwhile.
 	stop := feed(f, sc)
 	defer stop()
-	time.Sleep(120 * time.Millisecond)
-	if err := v.Open("haustuer", 400*time.Millisecond); err != nil {
+	// Extended while it shows, well before the first deadline, and well beyond it.
+	if err := v.Open("haustuer", 1500*time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(200 * time.Millisecond) // past the first deadline
+	time.Sleep(400 * time.Millisecond) // past the first deadline
 	if cameraScene(sc) == nil {
 		t.Fatal("view closed at the first deadline although Open extended it")
 	}
@@ -364,6 +375,7 @@ func TestOpenOtherCameraReplaces(t *testing.T) {
 
 func TestNoFramesFallsBackToSnapshots(t *testing.T) {
 	f := useFakes(t)
+	liveCheck = shortLiveCheck
 	sc := &screen{}
 	v := NewViewer(cams, sc.show)
 	defer v.Close()
@@ -397,6 +409,7 @@ func TestNoFramesFallsBackToSnapshots(t *testing.T) {
 // A stream that opens only after the live picture was given up is closed at once, not shown.
 func TestLateStreamClosed(t *testing.T) {
 	f := useFakes(t)
+	liveCheck = shortLiveCheck
 	f.openDelay = liveCheck + 200*time.Millisecond
 	sc := &screen{}
 	v := NewViewer(cams, sc.show)
@@ -427,6 +440,7 @@ func TestStreamEndFallsBack(t *testing.T) {
 
 func TestBothFailShowBanner(t *testing.T) {
 	f := useFakes(t)
+	giveUpAfter = shortGiveUp
 	f.openErr = errors.New("rtsp://admin:Geheim-123@192.0.2.7/cam: Connection refused")
 	f.snapErr = errors.New("dial tcp 192.0.2.7:80: connect: no route to host")
 	var logs bytes.Buffer
@@ -541,7 +555,7 @@ func bannerShown(sc *screen) bool {
 // give-up time.
 func TestBlackHoleBannerWithin3s(t *testing.T) {
 	f := useFakes(t)
-	giveUpAfter = defaultGiveUp // the production value, not the shortened one
+	giveUpAfter = defaultGiveUp // the production value, not a shortened one
 	f.openErr = errors.New("connection refused")
 	f.snapHang = true
 	sc := &screen{}
@@ -625,6 +639,7 @@ func TestOpenSameCameraWhileEndingStartsNew(t *testing.T) {
 // After the banner, opening the same camera again starts a new view and takes the banner down.
 func TestOpenAfterBannerStartsNew(t *testing.T) {
 	f := useFakes(t)
+	giveUpAfter = shortGiveUp
 	f.openErr = errors.New("refused")
 	f.snapErr = errors.New("refused")
 	sc := &screen{}

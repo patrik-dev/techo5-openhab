@@ -8,6 +8,7 @@ import (
 	"math"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/image/font"
@@ -53,7 +54,8 @@ var (
 // changed (the panel is its only reader). Columns and Rows of 0 mean 4x2. Loading says the tiles
 // are still being resolved and come later through Home.SetTiles (until then the tile area reads
 // "Kacheln werden geladen …" instead of "Keine Kacheln eingerichtet"). Settings, if set, puts a gear
-// beside the clock that opens the settings sheet; nil means no gear.
+// beside the clock that opens the settings sheet; nil means no gear. Radio, if set, gives the panel a
+// radio view, opened by a swipe to the right on the first page (or Home.OpenRadio); nil means none.
 type HomeModel struct {
 	Tiles      []panel.Tile
 	Loading    bool
@@ -69,13 +71,16 @@ type HomeModel struct {
 	Columns      int
 	Rows         int
 	Settings     *SettingsModel
+	Radio        *RadioModel
 }
 
 // Home is the control panel scene (NewHome). SetTiles swaps its tiles in, from any goroutine: they
-// are taken over at the next draw (a tap goes to the tiles that were drawn), on page 1.
+// are taken over at the next draw (a tap goes to the tiles that were drawn), on page 1. OpenRadio
+// opens the radio view at the next draw, from any goroutine (nothing without HomeModel.Radio).
 type Home interface {
 	Scene
 	SetTiles(tiles []panel.Tile)
+	OpenRadio()
 }
 
 type home struct {
@@ -89,6 +94,11 @@ type home struct {
 	nextTiles []panel.Tile // SetTiles' tiles, taken over by the next Draw
 	hasNext   bool
 
+	radioAsked atomic.Bool // OpenRadio was called; the next Draw opens the view
+
+	toastMu   sync.Mutex
+	nextToast string // a toast from a radio command, taken over by the next Draw
+
 	// Only from Display.Run (Draw, Tap, Gesture).
 	page       int
 	lastTouch  time.Time
@@ -100,6 +110,8 @@ type home struct {
 	sheet      *sheetState           // the open detail sheet, nil when closed
 	settings   *settingsState        // the open settings sheet, nil when closed
 	labels     map[labelKey][]string // tile names as wrapLabel broke them, emptied with the tiles
+	radio      *radioState           // the open radio view, nil when closed
+	logos      map[logoKey]*image.RGBA
 
 	// The settings sheet's volume and night changes on their way to the model (kept past the sheet:
 	// one reopened at once still shows what was asked).
@@ -152,21 +164,24 @@ func NewHome(ctx context.Context, m HomeModel) Home {
 	}
 	h := &home{m: m, geom: homeLayout(m.Columns, m.Rows), now: time.Now,
 		ready: make(chan struct{}, 1), stopped: make(chan struct{})}
-	var cmd, weather <-chan struct{}
+	var cmd, weather, radio <-chan struct{}
 	if m.Cmd != nil {
 		cmd = m.Cmd.Changed()
 	}
 	if m.Weather != nil {
 		weather = m.Weather.Changed()
 	}
-	safego.Go("panel forward", func() { h.forward(ctx, m.Store.Changed(), cmd, weather, m.MusicChanged) })
+	if m.Radio != nil {
+		radio = m.Radio.Changed
+	}
+	safego.Go("panel forward", func() { h.forward(ctx, m.Store.Changed(), cmd, weather, m.MusicChanged, radio) })
 	safego.Go("panel hyphenation", func() { hyph.German() }) // parsed off the drawing goroutine, before the first names
 	return h
 }
 
-// forward turns every signal from the store, the commander, the weather and the music into one on
-// ready, until ctx ends.
-func (h *home) forward(ctx context.Context, store, cmd, weather, music <-chan struct{}) {
+// forward turns every signal from the store, the commander, the weather, the music and the radio into
+// one on ready, until ctx ends.
+func (h *home) forward(ctx context.Context, store, cmd, weather, music, radio <-chan struct{}) {
 	defer close(h.stopped)
 	for {
 		select {
@@ -176,6 +191,7 @@ func (h *home) forward(ctx context.Context, store, cmd, weather, music <-chan st
 		case <-cmd:
 		case <-weather:
 		case <-music:
+		case <-radio:
 		}
 		h.poke()
 	}
@@ -189,7 +205,8 @@ func (h *home) SetTiles(tiles []panel.Tile) {
 	h.poke()
 }
 
-// takeTiles takes over tiles given by SetTiles. Draw only.
+// takeTiles takes over tiles given by SetTiles. Draw only. An open radio view, its hold sheet and its
+// time stay as they are (P8-PF4): the tiles come again every 30 s while openHAB is down.
 func (h *home) takeTiles() {
 	h.tilesMu.Lock()
 	defer h.tilesMu.Unlock()
@@ -218,6 +235,10 @@ func (h *home) pages() int { return max(1, (len(h.m.Tiles)+h.perPage()-1)/h.perP
 // closes the panel.
 func (h *home) Tap(p image.Point) bool {
 	h.lastTouch = h.now()
+	if h.radio != nil {
+		h.radioTap(p)
+		return false
+	}
 	if h.settings != nil {
 		h.settingsTap(p)
 		return false
@@ -288,10 +309,16 @@ func (h *home) send(t panel.Tile, cmd string) {
 }
 
 // Gesture turns the page on a sideways swipe (not past the first or last), and opens the detail
-// sheet of the tile a finger is held on. While a sheet (detail or settings) is open only taps count
-// (they touch it, so it stays); swipes, holds and the release of the hold that opened it do nothing.
+// sheet of the tile a finger is held on. A swipe to the right on the first page opens the radio view
+// (with a radio model), one to the left closes it. While a sheet (detail, settings or the radio's)
+// is open only taps count (they touch it, so it stays); swipes, holds and the release of the hold
+// that opened it do nothing.
 func (h *home) Gesture(g Gesture) bool {
 	h.lastTouch = h.now()
+	if h.radio != nil {
+		h.radioGesture(g)
+		return false
+	}
 	if h.sheet != nil || h.settings != nil {
 		return false
 	}
@@ -311,6 +338,8 @@ func (h *home) Gesture(g Gesture) bool {
 		if h.page > 0 {
 			h.page--
 			h.poke()
+		} else if h.m.Radio != nil {
+			h.openRadio()
 		}
 	}
 	return false
@@ -325,11 +354,20 @@ func (h *home) disconnected(now time.Time) bool {
 func (h *home) Draw(cv *image.RGBA, now time.Time) time.Duration {
 	now = now.In(time.Local)
 	h.takeTiles()
+	if h.radioAsked.Swap(false) {
+		h.lastTouch = h.now()
+		h.openRadio()
+	}
 	if h.m.Cmd != nil {
 		if t, ok := h.m.Cmd.TakeToast(); ok {
 			h.toast, h.toastUntil = t, now.Add(toastFor)
 		}
 	}
+	h.toastMu.Lock()
+	if h.nextToast != "" {
+		h.toast, h.toastUntil, h.nextToast = h.nextToast, now.Add(toastFor), ""
+	}
+	h.toastMu.Unlock()
 	if h.toast != "" && !now.Before(h.toastUntil) {
 		h.toast = ""
 	}
@@ -343,10 +381,25 @@ func (h *home) Draw(cv *image.RGBA, now time.Time) time.Duration {
 	if h.settings != nil && now.Sub(h.lastTouch) >= settingsIdleAfter {
 		h.settings = nil
 	}
+	if h.radio != nil {
+		if now.Sub(h.lastTouch) >= pageBackAfter {
+			h.closeRadio()
+		} else if h.radio.hold != nil && now.Sub(h.lastTouch) >= sheetIdleAfter {
+			h.radio.hold = nil
+		}
+	}
+	if h.radio != nil {
+		timers := h.drawRadio(cv, now)
+		if h.toast != "" {
+			h.drawToast(cv, radioToast)
+		}
+		return h.next(now, timers)
+	}
 
 	Background(cv)
 	h.drawTiles(cv, now) // first: the tile surfaces are laid on the bare background (FillRoundOnBackground)
 	timers := h.drawSidebar(cv, now)
+	h.drawPageDots(cv) // under a sheet, dimmed with the page
 	box := h.geom.Toast
 	if h.m.Settings != nil {
 		drawGear(cv)
@@ -387,8 +440,11 @@ func (h *home) next(now time.Time, timers []timer.Timer) time.Duration {
 	if h.toast != "" {
 		soon(h.toastUntil.Sub(now))
 	}
-	if h.page != 0 {
+	if h.page != 0 || h.radio != nil {
 		soon(h.lastTouch.Add(pageBackAfter).Sub(now))
+	}
+	if h.radio != nil && h.radio.hold != nil {
+		soon(h.lastTouch.Add(sheetIdleAfter).Sub(now))
 	}
 	if h.sheet != nil {
 		soon(h.lastTouch.Add(sheetIdleAfter).Sub(now))
@@ -416,16 +472,8 @@ func (h *home) drawSidebar(cv *image.RGBA, now time.Time) []timer.Timer {
 	DrawText(cv, df, SubTextColor, Ellipsize(df, germanDate(now), width), x, dateBaseline)
 
 	pf := Face(true, 18)
-	var timers []timer.Timer
-	if h.m.Timers != nil {
-		timers = h.m.Timers()
-		if len(timers) > len(g.Timers) {
-			timers = timers[:len(g.Timers)]
-		}
-		for i, t := range timers {
-			Pill(cv, g.Timers[i], "timer-outline", timerText(t, now), pf)
-		}
-	}
+	timers := h.timers(len(g.Timers))
+	drawTimers(cv, g.Timers, timers, now)
 
 	h.musicShown = false
 	if h.m.Music != nil {
@@ -450,6 +498,27 @@ func (h *home) drawSidebar(cv *image.RGBA, now time.Time) []timer.Timer {
 		h.drawPower(cv, Face(true, 16))
 	}
 	return timers
+}
+
+// timers are the running timers to show, at most n.
+func (h *home) timers(n int) []timer.Timer {
+	if h.m.Timers == nil {
+		return nil
+	}
+	timers := h.m.Timers()
+	if len(timers) > n {
+		timers = timers[:n]
+	}
+	return timers
+}
+
+// drawTimers draws timers as pills into rects (one each). The tile pages and the radio view show
+// running timers the same way.
+func drawTimers(cv *image.RGBA, rects []image.Rectangle, timers []timer.Timer, now time.Time) {
+	pf := Face(true, 18)
+	for i, t := range timers[:min(len(timers), len(rects))] {
+		Pill(cv, rects[i], "timer-outline", timerText(t, now), pf)
+	}
 }
 
 // drawPower draws the power pills side by side, each as wide as its value. When they do not fit
@@ -501,7 +570,7 @@ func (h *home) drawPower(cv *image.RGBA, f font.Face) {
 	}
 }
 
-// drawTiles draws the page shown, its dots, or the note that there are no tiles (yet).
+// drawTiles draws the page shown, or the note that there are no tiles (yet).
 func (h *home) drawTiles(cv *image.RGBA, now time.Time) {
 	g := h.geom
 	if len(h.m.Tiles) == 0 {
@@ -522,9 +591,21 @@ func (h *home) drawTiles(cv *image.RGBA, now time.Time) {
 		}
 		h.drawTile(cv, r, h.m.Tiles[n], now)
 	}
-	for i, d := range g.dots(h.pages()) {
+}
+
+// drawPageDots draws a dot for each page, the one shown filled: the radio view first (it opens with a
+// swipe to the right on page 1), then the tile pages. Nothing for a single page.
+func (h *home) drawPageDots(cv *image.RGBA) {
+	n, cur := h.pages(), h.page
+	if h.m.Radio != nil {
+		n, cur = n+1, cur+1
+		if h.radio != nil {
+			cur = 0
+		}
+	}
+	for i, d := range pageDots(n) {
 		c := dotColor
-		if i == h.page {
+		if i == cur {
 			c = TextColor
 		}
 		FillRound(cv, d, dotSize/2, c)

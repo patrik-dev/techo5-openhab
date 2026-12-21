@@ -17,7 +17,7 @@ const (
 	stateSize      = 20 // a tile's state
 	zoneHeight     = 52 // a rollershutter's tap zones: the bottom of the tile
 	dotSize        = 8
-	dotStep        = 14 // from one page dot to the next
+	dotStep        = 18 // from one page dot to the next (10 px between two)
 	dotCenterY     = 466
 	clockBaseline  = 104
 	clockSize      = 96
@@ -91,18 +91,20 @@ func (g homeGeom) zones(tile image.Rectangle) [3]image.Rectangle {
 	return z
 }
 
-// dots are the page dots (8 px, 14 apart, centered under the tile area at y 466); none for a
-// single page.
-func (g homeGeom) dots(pages int) []image.Rectangle {
-	if pages <= 1 {
+// pageDots are the dots of n pages (8 px, 18 apart, centred on the canvas at y 466, in the strip
+// under the tiles and right of the power pills); closer together when that many do not fit between
+// the sidebar and its mirror on the right. None for a single page.
+func pageDots(n int) []image.Rectangle {
+	if n <= 1 {
 		return nil
 	}
-	span := (pages - 1) * dotStep
-	x := (g.Area.Min.X+g.Area.Max.X)/2 - span/2
-	var out []image.Rectangle
-	for i := 0; i < pages; i++ {
-		c := image.Pt(x+i*dotStep, dotCenterY)
-		out = append(out, image.Rect(c.X-dotSize/2, c.Y-dotSize/2, c.X+dotSize/2, c.Y+dotSize/2))
+	room := canvasW - 2*(sidebarRight+homeGap) - dotSize // from the first dot's centre to the last's at most
+	step := min(dotStep, room/(n-1))
+	x := canvasW/2 - (n-1)*step/2
+	out := make([]image.Rectangle, n)
+	for i := range out {
+		c := image.Pt(x+i*step, dotCenterY)
+		out[i] = image.Rect(c.X-dotSize/2, c.Y-dotSize/2, c.X+dotSize/2, c.Y+dotSize/2)
 	}
 	return out
 }

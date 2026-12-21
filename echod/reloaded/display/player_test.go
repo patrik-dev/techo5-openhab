@@ -108,7 +108,7 @@ func newPlayerEnv(t *testing.T, tr music.Track, playing bool) *playerEnv {
 		changed: make(chan struct{}, 1)}
 	t.Cleanup(func() { close(e.changed) })
 	sentence := func(err error) string { return "Fehler: " + err.Error() }
-	e.p = NewPlayerView(e.mc, e.changed, NewCovers(), func() { e.dismissed++ }, sentence).(*playerView)
+	e.p = NewPlayerView(e.mc, e.changed, NewCovers(), func() { e.dismissed++ }, sentence, nil).(*playerView)
 	e.draw()
 	return e
 }
@@ -365,5 +365,35 @@ func TestPlayerRedrawsOnChange(t *testing.T) {
 	case <-e.p.Ready():
 	case <-time.After(2 * time.Second):
 		t.Fatal("no redraw signal")
+	}
+}
+
+// A swipe to the right opens the radio view and closes the player, like the chevron (P8-PF4); a hold
+// still counts as a tap.
+func TestPlayerSwipeRightOpensRadio(t *testing.T) {
+	e := newPlayerEnv(t, radioTrack, true)
+	if _, ok := Scene(e.p).(Gesturer); !ok {
+		t.Fatal("player is not a Gesturer")
+	}
+	if e.p.Gesture(Gesture{Kind: GestureSwipeRight}) {
+		t.Fatal("without onRadio a swipe closed the player")
+	}
+	if e.p.Gesture(Gesture{Kind: GestureHold, At: center(e.p.geom.Stop)}) {
+		t.Fatal("hold on stop closed the player")
+	}
+	if got := e.mc.wait(t); got != "stop" {
+		t.Fatalf("hold on stop sent %q", got)
+	}
+
+	radio := 0
+	sentence := func(err error) string { return err.Error() }
+	changed := make(chan struct{})
+	t.Cleanup(func() { close(changed) })
+	p := NewPlayerView(e.mc, changed, nil, nil, sentence, func() { radio++ }).(*playerView)
+	if p.Gesture(Gesture{Kind: GestureSwipeLeft}) || radio != 0 {
+		t.Fatal("swipe left opened the radio")
+	}
+	if !p.Gesture(Gesture{Kind: GestureSwipeRight}) || radio != 1 {
+		t.Fatalf("swipe right: radio %d, want 1 and the player closed", radio)
 	}
 }

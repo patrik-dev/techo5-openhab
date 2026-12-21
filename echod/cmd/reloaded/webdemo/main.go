@@ -8,14 +8,19 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"flag"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
 	"log"
 	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -67,6 +72,44 @@ var demoItems = []openhab.Item{
 	{Name: "Demo_Bewegung", Label: "Bewegung Demo", Type: "Switch"},
 }
 
+// demoHits are three made-up stations whose names contain q (at least 2 characters, as the page asks);
+// their addresses are under .invalid, so nothing is ever fetched.
+func demoHits(_ context.Context, q string) ([]api.RadioHit, error) {
+	q = strings.TrimSpace(q)
+	if len([]rune(q)) < 2 {
+		return nil, nil
+	}
+	out := make([]api.RadioHit, 0, 3)
+	for i, s := range []struct {
+		name, country, tags, codec string
+		kbit                       int
+	}{
+		{q + " Demo", "Germany", "pop, rock", "MP3", 128},
+		{"Radio " + q + " Jazz", "Austria", "jazz", "AAC", 96},
+		{q + " Klassik", "Switzerland", "classical", "MP3", 192},
+	} {
+		out = append(out, api.RadioHit{Name: s.name, URL: fmt.Sprintf("https://radio.invalid/demo%d.mp3", i+1),
+			Logo: fmt.Sprintf("https://radio.invalid/demo%d.png", i+1), Country: s.country, Tags: s.tags,
+			Codec: s.codec, Bitrate: s.kbit})
+	}
+	return out, nil
+}
+
+// demoLogo is a coloured 160x160 PNG, made at start, that stands for every station logo.
+func demoLogo() []byte {
+	img := image.NewRGBA(image.Rect(0, 0, 160, 160))
+	for y := range 160 {
+		for x := range 160 {
+			img.Set(x, y, color.RGBA{R: uint8(40 + x/2), G: uint8(90 + y/3), B: 200, A: 255})
+		}
+	}
+	var b bytes.Buffer
+	if err := png.Encode(&b, img); err != nil {
+		log.Fatal(err)
+	}
+	return b.Bytes()
+}
+
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8187", "address of the page")
 	side := flag.String("side", "127.0.0.1:8188", "address of the login codes")
@@ -86,6 +129,7 @@ func main() {
 		}
 	}
 	codes := api.NewLoginCodes(time.Now)
+	logo := demoLogo()
 	sessions := api.OpenSessions(filepath.Join(*dir, "web-sessions.json"), time.Now)
 
 	var cur atomic.Pointer[http.Handler]
@@ -118,6 +162,9 @@ func main() {
 			AirPlay: func() *api.AirPlay {
 				return &api.AirPlay{Enabled: c.AirPlay.Enabled, Running: c.AirPlay.Enabled, Mode: c.AirPlay.Mode}
 			},
+			// Made-up stations and one made-up logo; no network.
+			RadioSearch: demoHits,
+			RadioLogo:   func(context.Context, string) ([]byte, bool) { return logo, true },
 		})
 		cur.Store(&h)
 		safego.Go("webdemo restart", func() {

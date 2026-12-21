@@ -10,7 +10,8 @@ Milchglas-Kacheln für openHAB.
 Links die Seitenleiste: Uhr und Datum, darunter laufende Timer, die Musik-Pille (wenn der Player abgelegt
 ist), die Wetterzeile und bis zu drei Strom-Pillen (Watt, ab 1000 W in kW). Oben rechts in der Seitenleiste
 das Zahnrad. Rechts die Kacheln, 4 × 2 pro Seite (mit drei Zeilen 4 × 3, mit drei bis fünf Spalten
-entsprechend); gibt es mehr, zeigen Punkte unten die Seiten.
+entsprechend). Punkte unten in der Mitte zeigen, wo man ist: der erste steht für die Radio-Ansicht, die
+weiteren für die Kachelseiten, der weiße ist die Seite, die gerade zu sehen ist.
 
 Eine eingeschaltete Kachel ist hell, eine ausgeschaltete Milchglas. Ein langer Name steht auf zwei Zeilen:
 getrennt an Leerzeichen, nach einem Bindestrich, sonst nach deutscher Silbentrennung (zuerst zwischen den
@@ -38,7 +39,9 @@ unten über den Kacheln. Ist openHAB länger nicht erreichbar, steht statt der S
   +10 und festen Stufen, Rollladen mit Richtungen und Stufen, Sollwerte mit kleinen Schritten. Das Blatt
   schließt mit dem Kreuz, mit einem Tipp daneben oder nach 20 s ohne Berührung.
 - **Wischen** nach links oder rechts blättert die Seiten; nach einer Minute ohne Berührung kommt Seite 1
-  zurück.
+  zurück. Auf Seite 1 öffnet ein Wisch von links nach rechts die **Radio-Ansicht** (Favoriten wie bei einem
+  Autoradio, siehe [Musik](musik.md#radio-ansicht)); ein Wisch nach links oder eine Minute ohne Berührung
+  bringt das Bedienfeld zurück.
 - Zahlen, Kontakte und Texte zeigen nur an.
 - Ein **fester Druck** (Halten) auf ein Banner oder den „Stopp“-Knopf eines Timers wirkt wie ein Tipp.
 

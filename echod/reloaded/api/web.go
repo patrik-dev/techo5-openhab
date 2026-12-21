@@ -70,6 +70,8 @@ var webRoutes = map[string]webRoute{
 	"/web/restart":        {http.MethodPost, (*server).restart},
 	"/web/fallback/clear": {http.MethodPost, (*server).clearFallback},
 	"/web/ma/test":        {http.MethodPost, (*server).maTest},
+	"/web/radio/search":   {http.MethodGet, (*server).radioSearch},
+	"/web/radio/logo":     {http.MethodGet, (*server).radioLogo},
 }
 
 // serveWeb serves the configuration page. Order: security headers; page on (else 404); Host is an IP

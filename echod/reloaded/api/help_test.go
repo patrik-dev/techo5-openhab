@@ -161,3 +161,15 @@ func TestHelpMentionsMA(t *testing.T) {
 		}
 	}
 }
+
+func TestHelpMentionsRadioView(t *testing.T) {
+	files := helpFiles(t)
+	for _, want := range []string{"Radio-Ansicht", "nach rechts", "Halten", "Zuletzt gehört"} {
+		if !strings.Contains(files["musik"], want) {
+			t.Errorf("musik: no %q", want)
+		}
+	}
+	if !strings.Contains(files["einstellungen"], "Die ersten 6 liegen auf den Radio-Tasten des Show.") {
+		t.Error("einstellungen: no sentence on the first six favorites")
+	}
+}

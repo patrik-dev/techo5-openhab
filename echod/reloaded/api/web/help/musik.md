@@ -43,13 +43,39 @@ Die Lautstärke am iPhone und in Music Assistant stellt die Lautstärke des Show
 
 ## Radio
 
-Unter **Musik** trägst du **Radio-Favoriten** ein: einen Namen und die Adresse des Streams (mit http oder
-https am Anfang, ins Internet, nicht ins Heimnetz). Einen Favoriten nimmt der Show immer zuerst. Beim
-Vergleich zählen Groß- und Kleinschreibung, Umlaute, Leerzeichen und ein vorangestelltes „Radio“ nicht:
-„Radio SWR 3“ findet den Favoriten „SWR3“.
+Unter **Musik** legst du **Radio-Favoriten** an: Du suchst den Sender dort einfach nach seinem Namen, die
+Adresse des Streams und das Logo kommen vom freien Senderverzeichnis Radio-Browser. Einen Favoriten nimmt
+der Show immer zuerst. Beim Vergleich zählen Groß- und Kleinschreibung, Umlaute, Leerzeichen und ein
+vorangestelltes „Radio“ nicht: „Radio SWR 3“ findet den Favoriten „SWR3“. Was du anlegen und sortieren
+kannst, steht unter [Radio-Favoriten](einstellungen.md#musik).
 
 Ohne passenden Favoriten sucht der Show im freien Senderverzeichnis im Internet. Bricht ein Sender ab,
 verbindet der Show bis zu dreimal neu; danach sagt er, dass der Sender nicht erreichbar ist.
+
+## Radio-Ansicht
+
+Die Radio-Ansicht ist wie ein Autoradio: sechs große Tasten mit deinen Favoriten, links die Karte mit dem
+Sender, der gerade läuft, rechts die Tasten, darunter die zuletzt gehörten Sender. Laufende Timer zählen
+oben neben der Uhr herunter, wie auf den Seiten des Bedienfelds.
+
+- **Öffnen:** Auf der ersten Seite des Bedienfelds oder auf dem Musik-Player von links nach rechts wischen
+  (also nach rechts). Zurück geht es mit einem Wisch zurück nach links; nach 60 Sekunden ohne Berührung
+  schließt sich die Ansicht von selbst.
+- **Tippen** auf eine Taste spielt den Sender. Beim laufenden Sender gibt es Stopp bzw. Wiedergabe sowie
+  leiser und lauter.
+- **Halten** auf einer leeren Taste speichert den Sender, der gerade läuft, auf den ersten freien Platz.
+  Läuft nichts, zeigt der Show den Hinweis „Erst einen Sender spielen“; ist der Sender schon Favorit,
+  zeigt er „Schon Favorit“. Auf der Karte des laufenden Senders gibt es dafür auch die Taste **Als Favorit
+  speichern**.
+  Halten auf einer belegten Taste fragt nach: **Ersetzen** durch den laufenden Sender, **Entfernen** oder
+  **Abbrechen**.
+- **Zuletzt gehört:** Unter den Tasten stehen die letzten vier Sender, die kein Favorit sind. Tippen spielt
+  einen, Halten macht ihn zum Favoriten. Die Liste bleibt auch nach einem Neustart erhalten.
+- **Mehr als 6 Favoriten:** Auf den Tasten liegen nur die ersten 6. Alle weiteren erreichst du weiterhin
+  per Sprache („Alexa, spiel …“).
+- **Logos:** Die Bilder der Sender lädt der Show selbst aus dem Internet (Radio-Browser). Das geht nur
+  mit Internet, nur für kleine Bilder (PNG, JPEG oder GIF) und kommt erst kurz nach dem Öffnen; ein Sender
+  ohne Logo zeigt an dessen Stelle seine Anfangsbuchstaben. Geladene Bilder bleiben gespeichert.
 
 ## Wenn etwas nicht klappt
 

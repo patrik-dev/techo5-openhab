@@ -143,27 +143,35 @@ func (c *settingsCtl) setNight(on bool) {
 	c.write("night", func(cfg *config.Config) { cfg.Night.Enabled = on })
 }
 
-// write saves f's change on top of the current configuration. It goes through UpdateIf with the
-// revision it just read: if another change (from the page) was saved in between, it reads the
-// configuration again and applies f to that, so the other change stays.
+// write saves f's change on top of the current configuration (writeConfig); a failure is logged.
 func (c *settingsCtl) write(what string, f func(*config.Config)) {
+	_ = writeConfig(c.st, what, func(cfg *config.Config) error { f(cfg); return nil }, c.beforeSave)
+}
+
+// writeConfig saves f's change on top of the current configuration. It goes through UpdateIf with
+// the revision it just read: if another change (from the page) was saved in between, it reads the
+// configuration again and applies f to that, so the other change stays; f checks what it needs
+// again on each try. It tries sheetSaveTries times, once only when the file was changed from outside
+// (the daemon restarts to load it). f's own error ends it at once. beforeSave, if set, runs between
+// reading the revision and saving (tests). The error says why nothing was saved.
+func writeConfig(st *settings.Store, what string, f func(*config.Config) error, beforeSave func()) error {
+	var err error
 	for range sheetSaveTries {
-		rev := c.st.Revision()
-		if c.beforeSave != nil {
-			c.beforeSave()
+		rev := st.Revision()
+		if beforeSave != nil {
+			beforeSave()
 		}
-		_, _, err := c.st.UpdateIf(rev, func(cfg *config.Config) error { f(cfg); return nil })
-		if err == nil {
-			slog.Info("settings sheet: saved", "what", what)
-			return
+		if _, _, err = st.UpdateIf(rev, f); err == nil {
+			slog.Info("settings: saved on the Show", "what", what)
+			return nil
 		}
 		if !errors.Is(err, settings.ErrStale) || errors.Is(err, settings.ErrChangedOutside) {
-			// Changed from outside: no retry, the daemon restarts to load the new file.
-			slog.Warn("settings sheet: not saved", "what", what, "err", err)
-			return
+			slog.Warn("settings: not saved on the Show", "what", what, "err", err)
+			return err
 		}
 	}
-	slog.Warn("settings sheet: not saved, the configuration kept changing", "what", what)
+	slog.Warn("settings: not saved on the Show, the configuration kept changing", "what", what)
+	return err
 }
 
 // netIface is a network interface as webURLFrom needs it.

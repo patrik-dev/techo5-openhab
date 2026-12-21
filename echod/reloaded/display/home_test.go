@@ -58,27 +58,6 @@ func checkLayout(t *testing.T, g homeGeom, n int) {
 			t.Errorf("tile %d zones not equal: %d %d %d", i, w0, w1, w2)
 		}
 	}
-	for _, pages := range []int{2, 5} {
-		ds := g.dots(pages)
-		if len(ds) != pages {
-			t.Fatalf("%d dots for %d pages", len(ds), pages)
-		}
-		for i, d := range ds {
-			if d.Dx() != 8 || d.Dy() != 8 || (d.Min.Y+d.Max.Y)/2 != 466 || !d.In(screen) {
-				t.Errorf("dot %d %v", i, d)
-			}
-			if i > 0 && d.Min.X-ds[i-1].Min.X != 14 {
-				t.Errorf("dots %d and %d are %d apart", i-1, i, d.Min.X-ds[i-1].Min.X)
-			}
-		}
-		mid := (ds[0].Min.X + ds[len(ds)-1].Max.X) / 2
-		if c := (g.Area.Min.X + g.Area.Max.X) / 2; mid-c > 1 || c-mid > 1 {
-			t.Errorf("dots centered on %d, tile area on %d", mid, c)
-		}
-	}
-	if len(g.dots(1)) != 0 {
-		t.Error("dots for a single page")
-	}
 }
 
 func TestHomeLayout4x2(t *testing.T) {
@@ -648,5 +627,137 @@ func TestHomeRedrawsOnMusicChange(t *testing.T) {
 	case <-e.h.Ready():
 	case <-time.After(2 * time.Second):
 		t.Fatal("no Ready after a music change")
+	}
+}
+
+// The page dots are 8 px, 18 apart (10 between two), centred on the canvas at y 466: in the strip
+// under the tiles, clear of the tiles, the sidebar's pills and the radio view's card and buttons in
+// every layout, also with many pages (then closer together). None for a single page.
+func TestPageDotsLayout(t *testing.T) {
+	screen := image.Rect(0, 0, canvasW, canvasH)
+	var keepOut []image.Rectangle
+	for _, cr := range [][2]int{{4, 2}, {3, 2}, {4, 3}, {5, 2}, {5, 3}, {3, 3}} {
+		g := homeLayout(cr[0], cr[1])
+		keepOut = append(keepOut, g.Tiles...)
+		keepOut = append(keepOut, g.Area, g.Power, g.Music, g.Toast)
+		keepOut = append(keepOut, g.Timers...)
+	}
+	keepOut = append(keepOut, radioCard, radioFavButton)
+	for i := 0; i < RadioSlots; i++ {
+		keepOut = append(keepOut, radioSlotRect(i))
+	}
+	for i := 0; i < RadioRecent; i++ {
+		keepOut = append(keepOut, radioChipRect(i))
+	}
+	for _, n := range []int{2, 3, 4, 7, 12, 30} {
+		ds := pageDots(n)
+		if len(ds) != n {
+			t.Fatalf("%d dots for %d pages", len(ds), n)
+		}
+		for i, d := range ds {
+			if d.Dx() != 8 || d.Dy() != 8 || (d.Min.Y+d.Max.Y)/2 != 466 || !d.In(screen) {
+				t.Errorf("%d pages: dot %d %v", n, i, d)
+			}
+			if i > 0 {
+				step := d.Min.X - ds[i-1].Min.X
+				if n <= 12 && step != 18 {
+					t.Errorf("%d pages: dots %d and %d are %d apart, want 18", n, i-1, i, step)
+				}
+				if step <= 8 {
+					t.Errorf("%d pages: dots %d and %d touch (%d apart)", n, i-1, i, step)
+				}
+			}
+			for _, r := range keepOut {
+				if d.Overlaps(r) {
+					t.Errorf("%d pages: dot %d %v overlaps %v", n, i, d, r)
+				}
+			}
+		}
+		if mid := (ds[0].Min.X + ds[n-1].Max.X) / 2; mid-canvasW/2 > 1 || canvasW/2-mid > 1 {
+			t.Errorf("%d pages: dots centred on %d, want %d", n, mid, canvasW/2)
+		}
+	}
+	if len(pageDots(1)) != 0 || len(pageDots(0)) != 0 {
+		t.Error("dots for a single page")
+	}
+}
+
+// drawnDots reports which of n page dots cv shows filled; it fails when one is missing.
+func drawnDots(t *testing.T, cv *image.RGBA, n int) []bool {
+	t.Helper()
+	bg := image.NewRGBA(cv.Bounds())
+	Background(bg)
+	var out []bool
+	for i, d := range pageDots(n) {
+		c := cv.RGBAAt(center(d).X, center(d).Y)
+		switch {
+		case c.R == 255 && c.G == 255 && c.B == 255:
+			out = append(out, true)
+		case c.R > bg.RGBAAt(center(d).X, center(d).Y).R+30 && c.R < 200:
+			out = append(out, false)
+		default:
+			t.Fatalf("%d dots: dot %d not drawn (%v)", n, i, c)
+		}
+	}
+	return out
+}
+
+// noDots fails when anything is drawn in the dots' strip under the tiles.
+func noDots(t *testing.T, cv *image.RGBA) {
+	t.Helper()
+	bg := image.NewRGBA(cv.Bounds())
+	Background(bg)
+	if strip := image.Rect(sidebarRight+homeGap, 456, canvasW-sidebarRight-homeGap, canvasH); !same(cv, bg, strip) {
+		t.Fatal("dots drawn")
+	}
+}
+
+func filled(n, cur int) []bool {
+	out := make([]bool, n)
+	out[cur] = true
+	return out
+}
+
+// The page dots show where one is: the radio view first (left of page 1), then the tile pages; the
+// one shown filled. Without a radio only the tile pages count, and a single page has none.
+func TestHomePageDots(t *testing.T) {
+	r := newFakeRadio(stations("SWR3")...)
+	e := newRadioEnv(t, r) // 20 tiles at 4x2: three pages, and the radio view
+	if got, want := drawnDots(t, e.cv, 4), filled(4, 1); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("page 1: dots %v, want %v", got, want)
+	}
+	e.h.Gesture(Gesture{Kind: GestureSwipeLeft})
+	e.draw()
+	if got, want := drawnDots(t, e.cv, 4), filled(4, 2); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("page 2: dots %v, want %v", got, want)
+	}
+	e.h.Gesture(Gesture{Kind: GestureSwipeRight})
+	e.open(t)
+	if got, want := drawnDots(t, e.cv, 4), filled(4, 0); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("radio view: dots %v, want %v", got, want)
+	}
+
+	// Without a radio: the tile pages alone.
+	h := newHomeEnv(t, switchTiles(10), nil) // two pages
+	h.h.Draw(h.cv, h.clk.Now())
+	if got, want := drawnDots(t, h.cv, 2), filled(2, 0); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("no radio, page 1: dots %v, want %v", got, want)
+	}
+	h.h.Gesture(Gesture{Kind: GestureSwipeLeft})
+	h.h.Draw(h.cv, h.clk.Now())
+	if got, want := drawnDots(t, h.cv, 2), filled(2, 1); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("no radio, page 2: dots %v, want %v", got, want)
+	}
+	one := newHomeEnv(t, switchTiles(5), nil)
+	one.h.Draw(one.cv, one.clk.Now())
+	noDots(t, one.cv)
+
+	// With a radio a single tile page still has two: the radio view and it, also before tiles come.
+	for _, n := range []int{5, 0} {
+		w := newHomeEnv(t, switchTiles(n), func(m *HomeModel) { m.Radio = newFakeRadio().model() })
+		w.h.Draw(w.cv, w.clk.Now())
+		if got, want := drawnDots(t, w.cv, 2), filled(2, 1); fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Errorf("%d tiles and a radio: dots %v, want %v", n, got, want)
+		}
 	}
 }

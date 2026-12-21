@@ -724,3 +724,45 @@ func TestRequestedTexts(t *testing.T) {
 		}
 	}
 }
+
+// A source replaced or stopped before WaitStarted took it is told apart from one that failed on its
+// own: the first is ErrReplaced, the second its own error, even after others played since.
+func TestWaitStartedAfterItWasGone(t *testing.T) {
+	p := NewPlayer(newFakeOut(), 4, -15)
+	defer p.Close()
+	a := &scripted{delay: time.Hour}
+	b := &scripted{delay: time.Hour}
+	if err := p.Play(context.Background(), a); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Play(context.Background(), b); err != nil {
+		t.Fatal(err)
+	}
+	if started, err := p.WaitStarted(context.Background(), a); started || !errors.Is(err, ErrReplaced) {
+		t.Errorf("replaced: %v %v", started, err)
+	}
+	p.Stop()
+	if started, err := p.WaitStarted(context.Background(), b); started || !errors.Is(err, ErrReplaced) {
+		t.Errorf("stopped: %v %v", started, err)
+	}
+
+	boom := errors.New("boom")
+	c := &scripted{delay: time.Millisecond, err: boom}
+	if err := p.Play(context.Background(), c); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for p.LastError() == nil && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	d := &scripted{delay: time.Hour}
+	if err := p.Play(context.Background(), d); err != nil {
+		t.Fatal(err)
+	}
+	if started, err := p.WaitStarted(context.Background(), c); started || !errors.Is(err, boom) || errors.Is(err, ErrReplaced) {
+		t.Errorf("failed on its own: %v %v", started, err)
+	}
+	if started, err := p.WaitStarted(context.Background(), &scripted{}); started || !errors.Is(err, ErrNothingPlaying) || errors.Is(err, ErrReplaced) {
+		t.Errorf("never played: %v %v", started, err)
+	}
+}

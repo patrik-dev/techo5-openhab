@@ -32,11 +32,16 @@ type idleSource struct {
 	delay  time.Duration
 	err    error
 	fromMA bool
+	title  string // the title reported, the name if empty
 }
 
 func (s *idleSource) Kind() string { return s.kind }
 func (s *idleSource) Run(ctx context.Context, out music.Sink, meta func(music.Track)) error {
-	meta(music.Track{Station: s.name, Title: s.name, FromMA: s.fromMA})
+	title := s.title
+	if title == "" {
+		title = s.name
+	}
+	meta(music.Track{Station: s.name, Title: title, FromMA: s.fromMA})
 	select {
 	case <-ctx.Done():
 		return nil
@@ -58,7 +63,7 @@ func (s *idleSource) Next() error   { return s.ctlErr }
 
 func ctlWith(stations []radio.Station) (*musicCtl, *music.Player) {
 	p := music.NewPlayer(nullOut{}, 4, -15)
-	c := newMusicCtl(p, nil, &fakeRecv{state: airplay.State{Enabled: true}}, nil, nil)
+	c := newMusicCtl(p, noFavs, &fakeRecv{state: airplay.State{Enabled: true}}, nil, nil)
 	c.find = func(context.Context, []config.RadioStation, string) ([]radio.Station, error) { return stations, nil }
 	c.newRadio = func(st radio.Station) music.Source { return &idleSource{kind: "radio", name: st.Name} }
 	return c, p
@@ -454,7 +459,7 @@ func maCtl(t *testing.T) (*musicCtl, *music.Player, *fakeRecv, *fakeMA, *events)
 	rcv := &fakeRecv{ev: ev, state: airplay.State{Enabled: true, Running: true}}
 	ma := newFakeMA(ev)
 	w := newMAWatch(ma, rcv, "Echo Show", "", nil)
-	c := newMusicCtl(p, nil, rcv, ma, w)
+	c := newMusicCtl(p, noFavs, rcv, ma, w)
 	c.find = func(context.Context, []config.RadioStation, string) ([]radio.Station, error) { return nil, nil }
 	c.newRadio = func(st radio.Station) music.Source { return &idleSource{kind: "radio", name: st.Name} }
 	c.songWait = 200 * time.Millisecond
@@ -935,7 +940,7 @@ func realMA(t *testing.T, within time.Duration) (*musicCtl, *music.Player, *airp
 	ma := newFakeMA(&events{})
 	ma.setState("playing")
 	w := newMAWatch(ma, rcv, "Echo Show", "", nil)
-	c := newMusicCtl(p, nil, rcv, ma, w)
+	c := newMusicCtl(p, noFavs, rcv, ma, w)
 	c.stopWithin = within
 	c.find = func(context.Context, []config.RadioStation, string) ([]radio.Station, error) {
 		return []radio.Station{{Name: "SWR3"}}, nil
@@ -1007,5 +1012,88 @@ func TestRadioOverMAStopFailsKeepsRadio(t *testing.T) {
 				time.Sleep(5 * time.Millisecond)
 			}
 		})
+	}
+}
+
+// noFavs is the favorites of a configuration without any.
+func noFavs() []config.RadioStation { return nil }
+
+// RadioPlay asks for the favorites at each call, so a change saved meanwhile is seen without a
+// restart (P8-R1).
+func TestRadioPlaySeesNewFavorites(t *testing.T) {
+	p := music.NewPlayer(nullOut{}, 4, -15)
+	defer p.Close()
+	var favs []config.RadioStation
+	c := newMusicCtl(p, func() []config.RadioStation { return favs }, &fakeRecv{state: airplay.State{Enabled: true}}, nil, nil)
+	var got []config.RadioStation
+	c.find = func(_ context.Context, f []config.RadioStation, _ string) ([]radio.Station, error) {
+		got = f
+		return nil, nil
+	}
+	c.newRadio = func(st radio.Station) music.Source { return &idleSource{kind: "radio", name: st.Name} }
+	if _, _, err := c.RadioPlay(context.Background(), "SWR3"); err != nil || len(got) != 0 {
+		t.Fatalf("first: favs %+v err %v", got, err)
+	}
+	favs = []config.RadioStation{{Name: "SWR3", URL: "https://swr3.invalid/s"}}
+	if _, _, err := c.RadioPlay(context.Background(), "SWR3"); err != nil || len(got) != 1 || got[0] != favs[0] {
+		t.Fatalf("second: favs %+v err %v", got, err)
+	}
+	// Without a favorites func there are none.
+	c.favs = nil
+	if _, _, err := c.RadioPlay(context.Background(), "SWR3"); err != nil || got != nil {
+		t.Fatalf("nil func: favs %+v err %v", got, err)
+	}
+}
+
+// Every station that started (or is still starting) is handed to onStart once, with its logo; one
+// that failed or was replaced before it played is not. A station played by voice is handed on too.
+func TestPlayStationRecords(t *testing.T) {
+	x := radio.Station{Name: "X", URL: "https://x.invalid/live", Logo: "https://x.invalid/l.png"}
+	cases := []struct {
+		name    string
+		src     func(*music.Player) music.Source
+		replace bool
+		want    int
+	}{
+		{"started", func(*music.Player) music.Source { return &idleSource{kind: "radio", name: "X"} }, false, 1},
+		{"starting", func(*music.Player) music.Source { return &idleSource{kind: "radio", name: "X", delay: time.Hour} }, false, 1},
+		{"unreachable", func(*music.Player) music.Source {
+			return &idleSource{kind: "radio", name: "X", delay: 10 * time.Millisecond, err: errors.New("gone")}
+		}, false, 0},
+		{"replaced", func(*music.Player) music.Source { return &idleSource{kind: "radio", name: "X", delay: time.Hour} }, true, 0},
+	}
+	for _, cs := range cases {
+		c, p := ctlWith(nil)
+		c.startWait = 300 * time.Millisecond
+		c.newRadio = func(radio.Station) music.Source { return cs.src(p) }
+		var got []radio.Station
+		var mu sync.Mutex
+		c.onStart = func(st radio.Station) { mu.Lock(); got = append(got, st); mu.Unlock() }
+		if cs.replace {
+			time.AfterFunc(50*time.Millisecond, func() { _ = p.Play(context.Background(), &idleSource{kind: "airplay"}) })
+		}
+		_, err := c.PlayStation(context.Background(), x)
+		mu.Lock()
+		if len(got) != cs.want || (cs.want == 1 && got[0] != x) {
+			t.Errorf("%s: recorded %+v (err %v)", cs.name, got, err)
+		}
+		mu.Unlock()
+		p.Close()
+	}
+
+	// By voice: the hit Radio-Browser gave, logo included.
+	hit := radio.Station{Name: "SWR3", URL: "https://swr3.invalid/live", Logo: "https://swr3.invalid/l.png"}
+	c, p := ctlWith([]radio.Station{hit})
+	defer p.Close()
+	var got []radio.Station
+	c.onStart = func(st radio.Station) { got = append(got, st) }
+	if played, _, err := c.RadioPlay(context.Background(), "SWR3"); err != nil || played != "SWR3" {
+		t.Fatalf("%q %v", played, err)
+	}
+	if len(got) != 1 || got[0] != hit {
+		t.Errorf("voice: %+v", got)
+	}
+	if st, ok := c.Station(); !ok || st != hit {
+		t.Errorf("station %+v %v", st, ok)
 	}
 }

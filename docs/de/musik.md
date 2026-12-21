@@ -100,12 +100,18 @@ Warteschlange (ohne Bild).
 
 ## Favoriten
 
-Auf der Einstellungsseite unter **Musik** (in der Konfiguration `radio.favorites`):
+Auf der Einstellungsseite unter **Musik** (in der Konfiguration `radio.favorites`). Die Seite sucht ab
+2 Zeichen bei Radio-Browser; ein Treffer wird mit **Hinzufügen** übernommen und bringt Name, Stream-Adresse
+und Logo mit. Die Reihenfolge entspricht den Tasten der Radio-Ansicht (unten): Die ersten 6 Favoriten liegen
+auf den Tasten, alle sind per Sprache erreichbar. Zum Sortieren tippst du ↑ und ↓ (immer da) oder ziehst mit der Maus den
+Griff. Wer einen Sender hat, den Radio-Browser nicht kennt, trägt ihn unter „Eigenen Sender von Hand
+eintragen“ (eingeklappt) mit Name und Adresse ein. In der Datei sieht ein Eintrag so aus (`logo` ist
+freiwillig):
 
 ```json
 "radio": {
   "favorites": [
-    {"name": "SWR3", "url": "https://example.invalid/swr3.mp3"}
+    {"name": "SWR3", "url": "https://example.invalid/swr3.mp3", "logo": "https://example.invalid/swr3.png"}
   ]
 }
 ```
@@ -113,6 +119,31 @@ Auf der Einstellungsseite unter **Musik** (in der Konfiguration `radio.favorites
 Ein Favorit, dessen Name passt (ohne Groß/Klein, Umlautschreibung, Leerzeichen, Satzzeichen und ein
 führendes „Radio“), wird immer genommen, ohne Radio-Browser zu fragen. Die Adresse muss http oder https sein
 und ins Internet zeigen (nicht ins Heimnetz). Einzelheiten zur Suche und Wiedergabe: [Radio](radio.md).
+
+## Radio-Ansicht
+
+Eine eigene Ansicht wie bei einem Autoradio: links die Karte mit dem laufenden Sender (Logo, Name, Titel,
+Stopp/Wiedergabe, leiser/lauter und „Als Favorit speichern“, wenn er noch keiner ist), rechts 6 Tasten mit
+den Favoriten und darunter „Zuletzt gehört“. Laufende Timer zählen oben neben der Uhr herunter, wie auf den
+Seiten des Bedienfelds.
+
+- **Öffnen und Schließen:** Auf Seite 1 des Bedienfelds oder auf dem Player von links nach rechts wischen
+  (Wischen nach rechts). Ein Wisch nach links schließt sie; nach 60 s ohne Berührung schließt sie sich von
+  selbst.
+- **Tippen** auf eine Taste spielt den Sender.
+- **Halten** auf einer leeren Taste speichert den laufenden Sender auf den ersten freien Platz (Hinweis auf
+  dem Bild „Erst einen Sender spielen“, wenn nichts läuft; „Schon Favorit“, wenn er einer ist). Halten auf
+  einer belegten Taste öffnet ein Blatt mit **Durch … ersetzen** (nur wenn ein anderer Sender läuft),
+  **Entfernen** und **Abbrechen**. Das Blatt wirkt nur, wenn sich die Favoriten inzwischen nicht geändert
+  haben („Die Favoriten wurden inzwischen geändert“, dann wird nichts gespeichert).
+- **Zuletzt gehört:** die letzten 4 verschiedenen Sender, die beim Start kein Favorit waren, neueste zuerst
+  (zwei Spalten). Tippen spielt, Halten macht den Sender zum Favoriten (hinten angehängt). Die Liste steht in
+  `radio-recent.json` und übersteht einen Neustart.
+- **Mehr als 6 Favoriten:** Die Tasten zeigen nur die ersten 6, per Sprache sind alle erreichbar.
+- **Logos:** Der Show lädt sie selbst von der Adresse im Feld `logo` (Radio-Browser), nur aus dem Internet,
+  nur PNG, JPEG oder GIF, höchstens 256 KB und 5 s je Bild; er verkleinert sie auf 160 × 160 Punkte und
+  legt sie im Ordner `logos/` ab (Einzelheiten: [Radio](radio.md#logos-und-zuletzt-gehört)). Ohne
+  Internet oder ohne Logo stehen an seiner Stelle die Anfangsbuchstaben des Senders.
 
 ## Fehlersätze
 
@@ -141,6 +172,8 @@ Sobald Musik läuft (auch pausiert), zeigt der Show den Player über dem Bedienf
 
 Titel, Künstler und Sender werden vor dem Zeichnen bereinigt (keine Steuer- oder Richtungszeichen, keine
 Zeilenumbrüche); was nicht passt, endet mit „…“.
+
+Von links nach rechts wischen öffnet dazu die [Radio-Ansicht](#radio-ansicht).
 
 Der Pfeil oben links legt den Player ab: Das Bedienfeld kommt zurück, die Musik läuft weiter und steht als
 Pille links im Bedienfeld. Ein Tipp auf die Pille holt den Player wieder. Abgelegt bleibt er, bis eine
