@@ -6,6 +6,7 @@ import (
 
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/airplay"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/api"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/mass"
 )
 
@@ -42,7 +43,7 @@ func probeMA(ctx context.Context, c maProbe, airplayName, player string) api.MAT
 	default:
 		name := airplayName
 		if name == "" {
-			name = "Echo Show"
+			name = board.PlayerName
 		}
 		_, err = c.FindPlayer(ctx, name, "")
 	}

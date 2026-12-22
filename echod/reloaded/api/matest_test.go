@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
 )
 
@@ -78,7 +79,7 @@ func TestMATestNeverEchoesToken(t *testing.T) {
 	old := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	defer slog.SetDefault(old)
-	f := &maFake{res: MATestResult{OK: true, Sentence: "Verbunden mit Music Assistant 2.5.0. Der Show ist dort als Lautsprecher bekannt.", Version: "2.5.0", PlayerFound: true}}
+	f := &maFake{res: MATestResult{OK: true, Sentence: "Verbunden mit Music Assistant 2.5.0. Der " + board.Short + " ist dort als Lautsprecher bekannt.", Version: "2.5.0", PlayerFound: true}}
 	e := newMAEnv(t, f)
 	l := e.login()
 	w := e.authed(l, "POST", "/web/ma/test", `{"url":"http://ma2.local:8095","token":"NEW-MA-TOKEN-777","player":"p1"}`)
@@ -212,11 +213,11 @@ func TestMATestNilIs404(t *testing.T) {
 }
 
 func TestMASentences(t *testing.T) {
-	if got := MAConnected("2.5.0", true).Sentence; got != "Verbunden mit Music Assistant 2.5.0. Der Show ist dort als Lautsprecher bekannt." {
+	if got := MAConnected("2.5.0", true).Sentence; got != "Verbunden mit Music Assistant 2.5.0. Der "+board.Short+" ist dort als Lautsprecher bekannt." {
 		t.Error(got)
 	}
 	r := MAConnected("2.5.0", false)
-	if r.OK != true || r.PlayerFound || r.Sentence != "Verbunden mit Music Assistant 2.5.0. Der Show ist dort noch nicht bekannt – läuft AirPlay auf dem Show und ist in Music Assistant der AirPlay-Anbieter an?" {
+	if r.OK != true || r.PlayerFound || r.Sentence != "Verbunden mit Music Assistant 2.5.0. Der "+board.Short+" ist dort noch nicht bekannt – läuft AirPlay auf dem "+board.Short+" und ist in Music Assistant der AirPlay-Anbieter an?" {
 		t.Error(r)
 	}
 	if r := MAUnreachable(); r.OK || r.Sentence != "Music Assistant ist unter dieser Adresse nicht erreichbar." {

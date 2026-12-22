@@ -33,6 +33,9 @@ func object(required []string, props map[string]any) map[string]any {
 const itemDesc = "Der exakte Item-Name aus der ersten Spalte der Item-Liste, Zeichen für Zeichen " +
 	"mit Groß- und Kleinschreibung und Unterstrichen (z. B. Licht_Wohnzimmer); nie das Label, nie übersetzt oder umformuliert."
 
+// targetDesc describes the speaker of a music tool.
+const targetDesc = "Anderer Lautsprecher oder Gruppe, wie gesagt, z. B. Dot, Show oder Überall; leer, wenn keiner genannt ist: dann dieses Gerät."
+
 // tools are the functions offered to the model (Runner.offered leaves calendar_search out while
 // the calendar is not available).
 var tools = []gemini.Tool{
@@ -77,7 +80,10 @@ var tools = []gemini.Tool{
 		Name: "radio_play",
 		Description: "Spielt einen Internet-Radiosender auf dem Gerät (Favoriten zuerst, sonst Radio-Browser). " +
 			"Passen mehrere Sender, wird nichts gespielt und es kommen Kandidaten zurück: dann nachfragen.",
-		Parameters: object([]string{"name"}, map[string]any{"name": strParam("Name des Senders, wie gesagt, z. B. SWR3.")}),
+		Parameters: object([]string{"name"}, map[string]any{
+			"name":   strParam("Name des Senders, wie gesagt, z. B. SWR3."),
+			"target": strParam(targetDesc),
+		}),
 	},
 	{
 		Name: "song_play",
@@ -87,12 +93,14 @@ var tools = []gemini.Tool{
 		Parameters: object(nil, map[string]any{
 			"track":  strParam("Titel des Lieds; leer, wenn nur ein Künstler gewünscht ist."),
 			"artist": strParam("Künstler oder Band; leer, wenn nicht genannt."),
+			"target": strParam(targetDesc),
 		}),
 	},
 	{Name: "music_pause", Description: "Pausiert die laufende Musik (Radio oder AirPlay)."},
 	{Name: "music_resume", Description: "Setzt pausierte Musik fort (fortsetzen; weiter, wenn die Musik pausiert ist)."},
 	{Name: "music_next", Description: "Springt zum nächsten Titel (nächstes Lied), wo die Quelle das kann. Beim Radio nicht möglich."},
-	{Name: "music_stop", Description: "Beendet die Musik (Radio oder AirPlay)."},
+	{Name: "music_stop", Description: "Beendet die Musik (Radio oder AirPlay).",
+		Parameters: object(nil, map[string]any{"target": strParam(targetDesc)})},
 	{
 		Name: "volume_set",
 		Description: "Stellt die Lautstärke des Geräts (0 bis 10) für Musik und Antworten. Genau eins angeben: " +
@@ -112,6 +120,7 @@ var tools = []gemini.Tool{
 			"day": map[string]any{"type": "integer", "description": "Wie viele Tage ab heute: 0 = heute (Vorgabe), 1 = morgen, bis 6. Für einen Wochentag rechne ihn anhand des Datums im Prompt in diese Zahl um."},
 		}),
 	},
+	{Name: "end_conversation", Description: "Beendet das Gespräch sofort und ohne Antwort, wenn jemand nichts mehr möchte (Stopp, Abbrechen, Schon gut, Vergiss es)."},
 	calendarTool, // offered only while the calendar is available (Runner.offered)
 }
 
@@ -168,11 +177,25 @@ func (r *Runner) run(ctx context.Context, c gemini.Call, st *turnState) map[stri
 	case "timer_list":
 		return r.timerList()
 	case "radio_play":
-		return r.radioPlay(ctx, argString(c.Args, "name"), st)
+		return r.radioPlay(ctx, argString(c.Args, "name"), argString(c.Args, "target"), st)
 	case "song_play":
-		return r.songPlay(ctx, argString(c.Args, "track"), argString(c.Args, "artist"), st)
-	case "music_pause", "music_resume", "music_next", "music_stop":
+		return r.songPlay(ctx, argString(c.Args, "track"), argString(c.Args, "artist"), argString(c.Args, "target"), st)
+	case "music_stop":
+		if target := strings.TrimSpace(argString(c.Args, "target")); target != "" {
+			return r.musicStopOn(ctx, target, st)
+		}
 		return r.musicControl(ctx, c.Name, st)
+	case "music_pause", "music_resume", "music_next":
+		return r.musicControl(ctx, c.Name, st)
+	case "end_conversation":
+		if r.music != nil && !st.followUp {
+			// "Stopp" out of the blue means the music, whichever tool the model picks.
+			if _, playing := r.music.Now(); playing {
+				return r.musicControl(ctx, "music_stop", st)
+			}
+		}
+		st.dismissals++
+		return okResult("result", "Das Gespräch ist beendet. Sage nichts mehr.")
 	case "volume_set":
 		return r.volumeSet(c.Args, st)
 	case "music_now":

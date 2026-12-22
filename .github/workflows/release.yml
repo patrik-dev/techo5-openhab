@@ -39,28 +39,31 @@ jobs:
         run: |
           mkdir -p ../dist
           go build -trimpath -ldflags "-s -w -X main.version=${TAG}" -o ../dist/reloaded-arm ./cmd/reloaded
+          go build -tags dot -trimpath -ldflags "-s -w -X main.version=${TAG}" -o ../dist/reloaded-dot-arm ./cmd/reloaded
       - name: Write compat.json
         working-directory: echod
-        run: go run ./cmd/reloaded-compatjson > ../dist/compat.json
+        run: |
+          go run ./cmd/reloaded-compatjson > ../dist/compat.json
+          go run -tags dot ./cmd/reloaded-compatjson > ../dist/compat-dot.json
       - name: Write SHA256SUMS
         working-directory: dist
-        run: sha256sum reloaded-arm compat.json > SHA256SUMS
+        run: sha256sum reloaded-arm compat.json reloaded-dot-arm compat-dot.json > SHA256SUMS
       - name: Attest reloaded-arm
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: dist/reloaded-arm
+          subject-path: |
+            dist/reloaded-arm
+            dist/reloaded-dot-arm
       # The tested TECHO5 versions head the notes (from compat.json, the one list); gh puts the
       # generated notes (changes since the last tag) after them.
       - name: Write the release notes
         run: |
           versions=$(jq -r '.techo5 | join(", ")' dist/compat.json)
-          board=$(jq -r '.board' dist/compat.json)
-          if [ "$board" = cronos ]; then device="Echo Show 5 (2nd gen, cronos)"; geraet="Echo Show 5 (2. Generation, cronos)"
-          else device="board $board"; geraet="Board $board"; fi
+          dot=$(jq -r '.techo5 | join(", ")' dist/compat-dot.json)
           {
-            echo "Tested with TECHO5: ${versions} on ${device}."
+            echo "Tested with TECHO5: ${versions} on Echo Show 5 (2nd gen, cronos), ${dot} on Echo Dot (2nd gen, biscuit)."
             echo
-            echo "Getestet mit TECHO5: ${versions} auf ${geraet}."
+            echo "Getestet mit TECHO5: ${versions} auf Echo Show 5 (2. Generation, cronos), ${dot} auf Echo Dot (2. Generation, biscuit)."
             echo
           } > dist/notes.md
           cat dist/notes.md
@@ -68,4 +71,4 @@ jobs:
         run: |
           gh release create "$TAG" --draft --verify-tag --title "$TAG" \
             --notes-file dist/notes.md --generate-notes \
-            dist/reloaded-arm dist/compat.json dist/SHA256SUMS
+            dist/reloaded-arm dist/compat.json dist/reloaded-dot-arm dist/compat-dot.json dist/SHA256SUMS

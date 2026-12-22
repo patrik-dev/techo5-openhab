@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 )
 
 func writeCfg(t *testing.T, body string) string {
@@ -714,7 +716,7 @@ func TestAirPlayDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := AirPlay{Enabled: true, Name: "Echo Show", Mode: "airplay2"}
+	want := AirPlay{Enabled: true, Name: board.PlayerName, Mode: "airplay2"}
 	if c.AirPlay != want {
 		t.Errorf("AirPlay = %+v, want %+v", c.AirPlay, want)
 	}
@@ -723,12 +725,12 @@ func TestAirPlayDefaults(t *testing.T) {
 	}
 	var z Config
 	z.ApplyDefaults()
-	if z.AirPlay.Name != "Echo Show" || z.AirPlay.Mode != "airplay2" {
+	if z.AirPlay.Name != board.PlayerName || z.AirPlay.Mode != "airplay2" {
 		t.Errorf("ApplyDefaults: %+v", z.AirPlay)
 	}
 	// An explicit "enabled": false is kept.
 	c, err = Load(writeCfg(t, `{"gemini":{"api_key":"k"},"openhab":{"url":"http://oh:8080","token":"t"},"airplay":{"enabled":false,"mode":"classic"}}`))
-	if err != nil || c.AirPlay.Enabled || c.AirPlay.Mode != "classic" || c.AirPlay.Name != "Echo Show" {
+	if err != nil || c.AirPlay.Enabled || c.AirPlay.Mode != "classic" || c.AirPlay.Name != board.PlayerName {
 		t.Errorf("explicit airplay: %+v, %v", c.AirPlay, err)
 	}
 }
@@ -791,7 +793,7 @@ func TestAirPlayNameNotOverwritten(t *testing.T) {
 	}
 	// An airplay section without a name gets the default, not the Spotify name.
 	c, err = Load(writeCfg(t, `{"gemini":{"api_key":"k"},"openhab":{"url":"http://oh:8080","token":"t"},"spotify":{"device_name":"Küche"},"airplay":{"enabled":true}}`))
-	if err != nil || c.AirPlay.Name != "Echo Show" {
+	if err != nil || c.AirPlay.Name != board.PlayerName {
 		t.Errorf("name = %q, %v", c.AirPlay.Name, err)
 	}
 }

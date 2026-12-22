@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/patrik-dev/techo5-openhab/echod/internal/lib/mdi"
+
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 )
 
 // pageFiles are the page's three files as the server answers them.
@@ -174,7 +176,7 @@ func TestRadioSettingsParts(t *testing.T) {
 	f := pageFiles(t)
 	html, js := f["/"], f["/app.js"]
 	for _, want := range []string{`id="radio-search"`, `id="radio-results"`, `id="radio"`, `<details id="radio-manual"`,
-		`id="radio-manual-name"`, `id="radio-manual-url"`, `id="radio-manual-add"`, "Die ersten 6 liegen auf den Radio-Tasten des Show."} {
+		`id="radio-manual-name"`, `id="radio-manual-url"`, `id="radio-manual-add"`, "Die ersten 6 liegen auf den Radio-Tasten des " + board.Short + "."} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html lacks %q", want)
 		}

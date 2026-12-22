@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the cleaned public tree of this project in a separate git repository.
 
-    python3 tools/export-public.py --out ../techo5-openhab-public --email ADDRESS [--tag vX.Y.Z] [--dry-run]
+    python3 tools/export-public.py --out ../techo5-openhab --email ADDRESS [--tag vX.Y.Z] [--dry-run]
 
 What it does:
   * takes every file tracked at HEAD (not the working tree), minus the exclude

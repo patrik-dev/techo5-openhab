@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -162,5 +164,55 @@ func TestPendingFileFormat(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	cancel()
+	<-done
+}
+
+// heldSink holds each write until it is let go, as the speaker's queue does when it is full; what was
+// written counts as queued.
+type heldSink struct {
+	let    chan struct{}
+	queued atomic.Int64 // samples
+}
+
+func (h *heldSink) WritePCM(pcm []int16) error { <-h.let; h.queued.Add(int64(len(pcm))); return nil }
+func (h *heldSink) Flush()                     {}
+
+// The receiver is told of audio the moment it leaves the pipe, while it waits for the speaker's queue
+// too, and not only every pendingEvery: what it is not told of it would take for played and skip.
+func TestPendingCountsAudioOnItsWay(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "pending")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	out := &heldSink{let: make(chan struct{})}
+	r := newTestReceiver(t, Options{Pending: func() time.Duration {
+		return time.Duration(out.queued.Load()/channels) * time.Second / outRate
+	}})
+	r.pendingOut.Store(f)
+	told := func() time.Duration {
+		b, _ := os.ReadFile(path)
+		var ns, at int64
+		_, _ = fmt.Sscanf(string(b), "%d %d", &ns, &at)
+		return time.Duration(ns)
+	}
+	near := func(want time.Duration) func() bool {
+		return func() bool { return (told() - want).Abs() < 2*time.Millisecond }
+	}
+
+	r.tookIn(bytesPerSecond / 10) // read from the pipe, taken by nobody yet
+	if got := told(); got != 100*time.Millisecond {
+		t.Fatalf("told %v right after 100 ms left the pipe", got)
+	}
+	s := r.newSource()
+	done := make(chan error, 1)
+	go func() { done <- s.Run(context.Background(), out, func(music.Track) {}) }()
+	feed(t, s, tone(100*time.Millisecond), bytesPerSecond/10)
+	waitFor(t, "a waiting write to stay counted", near(100*time.Millisecond))
+	close(out.let)
+	waitFor(t, "the write to be queued", func() bool { return r.inFlight.Load() == 0 })
+	waitFor(t, "queued audio to be counted once", near(100*time.Millisecond))
+	s.finish()
 	<-done
 }

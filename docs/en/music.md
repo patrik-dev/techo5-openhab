@@ -17,7 +17,7 @@ After "Alexa", for example (the Show understands German):
 | "Spiel Yesterday von den Beatles" / "Spiel die Beatles" (also "auf Spotify") | `song_play{track, artist}` | Music Assistant (MA) searches and plays it on the Show, see below |
 | "Pause" / "Fortsetzen" (resume) | `music_pause` / `music_resume` | pause or resume the music; if nothing plays, the Show only says there is nothing to pause |
 | "Nächstes Lied" (next song) | `music_next` | with radio the Show says that this is not possible; with a phone as the sender "Nächstes Lied geht hier nur am Handy." (next song only works on the phone here) |
-| "Stopp" | `music_stop` | music off |
+| "Stopp" | `music_stop` | music off, without a spoken answer |
 | "Lauter" / "Leiser" (louder / quieter) | `volume_set{delta: +1/-1}` | one step; never to 10 without a stated value |
 | "Lautstärke 3" (volume 3) | `volume_set{level: 3}` | volume 0 to 10 |
 | "Was läuft gerade?" (what is playing?) | `music_now` | station and title (radio) or title and artist |
@@ -78,6 +78,20 @@ Sentences when something is missing:
 | nothing found | "Dazu habe ich nichts gefunden." (I found nothing) |
 | MA reports an error | "Music Assistant hat einen Fehler gemeldet." (MA reported an error) |
 | other sender, "next" | "Nächstes Lied geht hier nur am Handy." (next song only on the phone) |
+
+## On another device or a group
+
+Add the speaker's name as it is called in Music Assistant ("Dot" is enough for "Echo Dot"):
+
+- „Spiel Hello von Adele **auf dem Dot**“ (on the Dot), „Spiel SWR3 **überall**“ (everywhere, if a group is
+  called "Überall"), „Stopp **auf dem Dot**“. Without a name the device that answered plays.
+- If MA does not know the name, the answer lists the speakers there are.
+- Radio stations are played there by MA, not by the device itself. A group takes about 5 s to the first sound.
+- **In a group** pause, next and stop apply to all its devices. If you start something else on one of them, the
+  others play on.
+- The volume is always that of the device you talk to.
+
+To create a group see [Music Assistant](music-assistant.md#4-airplay-player).
 
 ## AirPlay from a phone
 

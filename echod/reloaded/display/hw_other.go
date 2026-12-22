@@ -1,4 +1,4 @@
-//go:build !linux
+//go:build !linux || dot
 
 package display
 
@@ -8,10 +8,10 @@ import (
 	"image"
 )
 
-// errUnsupported: there is no Echo Show screen off Linux. Tests use a fake Hardware.
-var errUnsupported = errors.New("display: screen only on the device (linux)")
+// errUnsupported: there is no Echo Show screen off Linux, nor on the Echo Dot. Tests use a fake Hardware.
+var errUnsupported = errors.New("display: no screen on this device")
 
-// Screen stands in for the device's screen off Linux; Open always fails.
+// Screen stands in for the device's screen off Linux and on the Echo Dot; Open always fails.
 type Screen struct{}
 
 var _ Hardware = (*Screen)(nil)

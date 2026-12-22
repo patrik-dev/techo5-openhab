@@ -1,14 +1,17 @@
 <#
 .SYNOPSIS
-  Cross-compiles a package of the echod module for the Echo Show 5 (cronos, linux/arm v7).
+  Cross-compiles a package of the echod module for the Echo Show 5 (cronos, linux/arm v7)
+  or, with -Dot, for the Echo Dot 2nd gen (biscuit).
 .EXAMPLE
   ./tools/build.ps1                                         # ./cmd/reloaded -> bin/reloaded-arm
+  ./tools/build.ps1 -Dot                                    # -> bin/reloaded-dot-arm
   ./tools/build.ps1 -Pkg ./cmd/echod -Name echod            # -> bin/echod-arm
 #>
 param(
     [string]$Pkg = './cmd/reloaded',
     [string]$Name = 'reloaded',
-    [string]$Out = 'bin'
+    [string]$Out = 'bin',
+    [switch]$Dot
 )
 
 $ErrorActionPreference = 'Stop'
@@ -23,6 +26,8 @@ if (-not $go) {
 
 $outDir = if ([System.IO.Path]::IsPathRooted($Out)) { $Out } else { Join-Path $repo $Out }
 New-Item -ItemType Directory -Force $outDir | Out-Null
+$tags = @()
+if ($Dot) { $Name = "$Name-dot"; $tags = @('-tags', 'dot') }
 $outFile = Join-Path $outDir "$Name-arm"
 
 $saved = @{}
@@ -31,7 +36,7 @@ $code = 0
 Push-Location (Join-Path $repo 'echod')
 try {
     $env:GOOS = 'linux'; $env:GOARCH = 'arm'; $env:GOARM = '7'; $env:CGO_ENABLED = '0'
-    & $go build -trimpath -ldflags '-s -w' -o $outFile $Pkg
+    & $go build @tags -trimpath -ldflags '-s -w' -o $outFile $Pkg
     $code = $LASTEXITCODE
 }
 finally {

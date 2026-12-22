@@ -37,3 +37,17 @@ func TestStartRunsAndReportsExitCode(t *testing.T) {
 		}
 	}
 }
+
+func TestTECHO5RunCommandLines(t *testing.T) {
+	for cmdline, want := range map[string]bool{
+		"/bin/sh\x00/usr/local/sbin/techo5-run":                   true, // the Show
+		"/bin/busybox.static\x00sh\x00/usr/local/sbin/techo5-run": true, // the Dot
+		"/usr/local/sbin/techo5-run":                              true,
+		"/bin/busybox.static\x00sh":                               false,
+		"tail\x00-f\x00/usr/local/sbin/techo5-run":                false,
+	} {
+		if got := isTECHO5Run(bytes.Split([]byte(cmdline), []byte{0})); got != want {
+			t.Errorf("%q: %v", cmdline, got)
+		}
+	}
+}

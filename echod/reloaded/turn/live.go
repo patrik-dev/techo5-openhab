@@ -293,6 +293,10 @@ func (r *Runner) liveTurn(ctx, tctx context.Context, wav []byte, p *Pending, st 
 			inRound = false
 			return liveResult{}, false, false
 		}
+		if st.dismissed() { // nothing more to say; the whole batch is known by now
+			res, used := end("")
+			return res, used, true
+		}
 		if err := flush(); err != nil {
 			slog.Warn("turn: live tool result not sent", "err", err)
 			res, used := end(r.failure(ctx, err, pathLive))

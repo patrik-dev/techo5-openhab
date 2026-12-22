@@ -15,16 +15,12 @@ import (
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/safego"
 )
 
-// receiverUser is who the receivers run as (TECHO5 proc.go receiverUser): a user that owns nothing and
-// can only reach the network (group inet).
-const receiverUser = "streaming"
-
 // aidInet is the group these Android kernels give network sockets to.
 const aidInet = 3003
 
 // ReceiverCred is the receiver user, never root.
 func ReceiverCred() (*syscall.Credential, error) {
-	u, err := user.Lookup(receiverUser)
+	u, err := user.Lookup(ReceiverUser)
 	if err != nil {
 		return nil, errors.New("kein Benutzer streaming")
 	}

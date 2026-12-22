@@ -7,6 +7,7 @@ import (
 
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/airplay"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/api"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/mass"
 )
 
@@ -66,7 +67,7 @@ func TestProbeMAPlayerLookup(t *testing.T) {
 	}
 	p = &fakeProbe{}
 	probeMA(context.Background(), p, "", "")
-	if p.names[0] != "Echo Show" {
+	if p.names[0] != board.PlayerName {
 		t.Errorf("empty name: %v", p.names)
 	}
 	// A set player is an id first, then a name.

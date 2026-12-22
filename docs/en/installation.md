@@ -48,6 +48,7 @@ Options for `install` and `update`:
 
 | Option | Meaning |
 |---|---|
+| `--device dot` | For an Echo Dot (2nd gen), see [Echo Dot](#echo-dot). The default is `show`. |
 | `--version v1.2.3` | This release instead of the latest. |
 | `--file reloaded-arm --sums SHA256SUMS` | A file of your own instead of a download, for example one you built (below). Both together; not with `--version`. |
 | `--force` | Install even on a TECHO5 version this release was not tested with (or whose version is unknown). At your own risk. |
@@ -55,6 +56,32 @@ Options for `install` and `update`:
 
 Exit codes: 0 done, 1 failed, 2 wrong usage (also: key file or `ssh`/`scp` missing), 3 TECHO5 version not
 tested or unknown (without `--force`).
+
+## Echo Dot
+
+reloaded also runs on a 2nd gen Echo Dot (`biscuit`) with TECHO5 Dot. Every command takes `--device dot`
+there. This is a preview; it differs from the Show:
+
+- There is no screen: the **ring** shows listening, thinking, timers and the volume. Breathing orange means
+  the Gemini key is missing.
+- The **action button** (the dot) starts listening without the wake word, stops a ringing timer or cancels.
+  Held, it makes a new login code for the settings page (valid for 5 minutes, the ring lights up briefly).
+  Read the code over SSH: `ssh -i KEY root@HOST cat /run/techo-reloaded/login-code`
+- **Internet radio** plays MP3 stations only; stations with AAC or HLS do not show up in the search.
+- The panel, the door picture and everything else that needs a screen are left out.
+
+To build it yourself: as below, with `go build -tags dot … -o ../dist/reloaded-dot-arm ./cmd/reloaded`.
+
+## Several devices
+
+When several devices hear "Alexa", only the one that heard you best answers. Each has to know the others for
+that: on every settings page, under **Sprache** (voice), enter the addresses of the other devices (up to 8,
+separated by commas). If a device answers too often or too rarely, **Vorrang dieses Geräts** (this device's
+priority) shifts that by a few dB.
+
+- Give the devices fixed addresses in your router. If one changes, both answer again until you enter the new one.
+- The chime comes up to 0.3 s later than with a single device.
+- Music on a certain device or in a group: see [Music](music.md).
 
 ## What `install` does
 

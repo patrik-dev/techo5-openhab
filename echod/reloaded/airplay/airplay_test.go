@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/music"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/recv"
@@ -634,6 +635,17 @@ func TestClassicModeWithoutBinary(t *testing.T) {
 	}
 }
 
+// Where the kernel can, nqptp starts as the receiver user; elsewhere as root, told to become that user.
+func TestNqptpRights(t *testing.T) {
+	r := &Receiver{o: Options{NqptpPath: "/x"}}
+	if sp := r.nqptpSpecFor(true); !sp.Receiver || !slices.Equal(sp.AmbientCaps, []uintptr{capNetBindService}) || len(sp.Args) != 0 {
+		t.Errorf("with ambient capabilities: %+v", sp)
+	}
+	if sp := r.nqptpSpecFor(false); sp.Receiver || len(sp.AmbientCaps) != 0 || !slices.Equal(sp.Args, []string{"-u", "streaming"}) {
+		t.Errorf("without: %+v", sp)
+	}
+}
+
 // No program but avahi runs as root; nqptp gets exactly the right to bind low ports.
 func TestReceiversNeverRoot(t *testing.T) {
 	for _, classic := range []bool{false, true} {
@@ -654,7 +666,8 @@ func TestReceiversNeverRoot(t *testing.T) {
 					t.Errorf("avahi spec %+v", sp)
 				}
 			case sp.Path == w.paths["nqptp"]:
-				if !sp.Receiver || !slices.Equal(sp.AmbientCaps, []uintptr{capNetBindService}) || len(sp.Args) != 0 {
+				if want := (&Receiver{o: Options{NqptpPath: sp.Path}}).nqptpSpecFor(board.AmbientCaps); sp.Receiver != want.Receiver ||
+					!slices.Equal(sp.AmbientCaps, want.AmbientCaps) || !slices.Equal(sp.Args, want.Args) {
 					t.Errorf("nqptp spec %+v", sp)
 				}
 			default:

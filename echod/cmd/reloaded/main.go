@@ -99,7 +99,7 @@ func main() {
 		device.ExitOnError(err) // releases the hold: TECHO5 starts again instead of nothing
 	}
 	if created {
-		slog.Info("config: none found, defaults written; set the Show up on its page", "path", *cfgPath)
+		slog.Info("config: none found, defaults written; set it up on its page", "path", *cfgPath)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

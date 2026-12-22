@@ -19,9 +19,21 @@ class ReleaseTest(unittest.TestCase):
         self.assertIsNone(release.parse_techo5_release(b"daemon echod version v1.2.3\xc2\xa0"))
 
     def test_go_regex_is_the_same(self):
-        go = (REPO_ROOT / "echod" / "reloaded" / "compat" / "compat.go").read_text(encoding="utf-8")
-        self.assertIn(r"daemon echod version (v\d+\.\d+\.\d+)(?:\s|$|\()", go,
-                      "compat.ReadTECHO5 changed: update release.parse_techo5_release to match")
+        for name, want in (("board_show.go", r"`daemon echod version (v\d+\.\d+\.\d+)(?:\s|$|\()`"),
+                           ("board_dot.go", r"`^techo5-dot (v\d+\.\d+\.\d+)(?:\s|$|\()`")):
+            go = (REPO_ROOT / "echod" / "reloaded" / "board" / name).read_text(encoding="utf-8")
+            self.assertIn(want, go, "ReleaseVersion changed: update release.parse_techo5_release to match")
+
+    def test_dot_release(self):
+        dot = (RELEASE_TESTDATA / "techo5-release-dot-v1.0.113.txt").read_bytes()
+        self.assertEqual(release.parse_techo5_release(dot, "dot"), "v1.0.113")
+        self.assertIsNone(release.parse_techo5_release(dot))
+        show = (RELEASE_TESTDATA / "techo5-release-v1.6.84.txt").read_bytes()
+        self.assertIsNone(release.parse_techo5_release(show, "dot"))
+
+    def test_compat_of_another_board_refused(self):
+        with self.assertRaises(release.ReleaseError):
+            release.parse_compat(b'{"techo5":["v1.6.84"],"board":"cronos"}', "biscuit")
 
     def test_parse_sums(self):
         h = "a" * 64

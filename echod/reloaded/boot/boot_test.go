@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 )
 
 // fakeClock is a clock that moves only when the test advances it.
@@ -383,7 +385,7 @@ func TestCrashesSpreadOutKeepRunning(t *testing.T) {
 func TestStopsTECHO5First(t *testing.T) {
 	r := newRig(t)
 	r.o.hasIPv4 = func() bool { return false } // after TECHO5 is stopped the network is not waited for
-	put(t, filepath.Join(r.o.Proc, "412", "cmdline"), "/usr/local/bin/techo5\x00run\x00")
+	put(t, filepath.Join(r.o.Proc, "412", "cmdline"), board.TECHO5Daemon+"\x00run\x00")
 	put(t, filepath.Join(r.o.Proc, "77", "cmdline"), "/usr/local/sbin/techo5-console\x00")
 	put(t, filepath.Join(r.o.Proc, "self", "cmdline"), "x\x00")
 	r.o.signalPID = func(pid int, s os.Signal) error {
@@ -421,7 +423,7 @@ func TestStopsTECHO5RunThatMissedTheHold(t *testing.T) {
 
 func TestTECHO5WontStopFallsBack(t *testing.T) {
 	r := newRig(t)
-	put(t, filepath.Join(r.o.Proc, "412", "cmdline"), "/usr/local/bin/techo5\x00run\x00")
+	put(t, filepath.Join(r.o.Proc, "412", "cmdline"), board.TECHO5Daemon+"\x00run\x00")
 	r.run(t)
 	for i := 0; i < 15; i++ {
 		r.clk.step(t, time.Second)

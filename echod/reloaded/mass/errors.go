@@ -45,3 +45,8 @@ func plainCode(s string) string {
 	}
 	return s
 }
+
+// TargetError is a speaker asked for by a name MA does not have, or that fits several; Names are those it has.
+type TargetError struct{ Names []string }
+
+func (e *TargetError) Error() string { return "mass: no such speaker" }

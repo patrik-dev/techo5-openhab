@@ -19,6 +19,7 @@ RC_LOCAL_NEW = RC_LOCAL + ".new"
 # text as tools/install.ps1 writes, so either tool recognises the other's.
 RC_MARKER = "# techo-reloaded (tools/install.ps1)"
 TECHO5_RELEASE = "/etc/techo5-release"
+LOGIN_CODE = "/run/techo-reloaded/login-code"
 
 # The boot supervisor (rc.local execs it) and the reloaded it starts.
 SUPERVISOR_MATCH = "'^/data/techo-reloaded/reloaded -supervise'"
@@ -55,7 +56,8 @@ PREPARE_CMD = "mkdir -p " + DIR + " " + MISC + "; chmod 700 " + MISC + "; rm -f 
 
 # A copy of reloaded.new or a detached swap still running (an install whose connection dropped).
 # The bracket keeps this command's own command line out of the match.
-BUSY_CMD = ("if pgrep -f '[s]cp -t " + NEW_BINARY + "' >/dev/null || pgrep -f '[m]v -f " + NEW_BINARY +
+BUSY_CMD = ("if pgrep -f '[s]cp -t " + NEW_BINARY + "' >/dev/null || pgrep -f '[c]at > " + NEW_BINARY +
+            "' >/dev/null || pgrep -f '[m]v -f " + NEW_BINARY +
             " ' >/dev/null; then echo busy; else echo free; fi")
 
 RC_STATE_CMD = ("if [ ! -e " + RC_LOCAL + " ]; then echo none; elif sed -n 2p " + RC_LOCAL +

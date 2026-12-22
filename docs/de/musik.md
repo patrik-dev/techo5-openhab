@@ -17,7 +17,7 @@ Nach „Alexa“ zum Beispiel:
 | „Spiel Yesterday von den Beatles“ / „Spiel die Beatles“ (auch „auf Spotify“) | `song_play{track, artist}` | Music Assistant (MA) sucht und spielt es auf dem Show, siehe unten |
 | „Pause“ / „Fortsetzen“ | `music_pause` / `music_resume` | Die Musik anhalten bzw. fortsetzen; läuft nichts, antwortet der Show nur, dass es nichts zu pausieren gibt |
 | „Nächstes Lied“ | `music_next` | Beim Radio sagt der Show, dass das nicht geht; bei einem Handy als Absender „Nächstes Lied geht hier nur am Handy.“ |
-| „Stopp“ | `music_stop` | Musik aus |
+| „Stopp“ | `music_stop` | Musik aus, ohne Ansage |
 | „Lauter“ / „Leiser“ | `volume_set{delta: +1/-1}` | Eine Stufe; nie auf 10 ohne genannten Wert |
 | „Lautstärke 3“ | `volume_set{level: 3}` | Lautstärke 0 bis 10 |
 | „Was läuft gerade?“ | `music_now` | Sender und Titel (Radio) bzw. Titel und Künstler |
@@ -79,6 +79,20 @@ Sätze, wenn etwas fehlt:
 | Nichts gefunden | „Dazu habe ich nichts gefunden.“ |
 | MA meldet einen Fehler | „Music Assistant hat einen Fehler gemeldet.“ |
 | Fremder Absender, „Nächstes“ | „Nächstes Lied geht hier nur am Handy.“ |
+
+## Auf einem anderen Gerät oder einer Gruppe
+
+Nenne den Lautsprecher dazu, so wie er in Music Assistant heißt („Dot“ genügt für „Echo Dot“):
+
+- „Spiel Hello von Adele **auf dem Dot**“, „Spiel SWR3 **überall**“ (wenn eine Gruppe „Überall“ heißt),
+  „Stopp **auf dem Dot**“. Ohne Angabe spielt das Gerät, das geantwortet hat.
+- Kennt MA den Namen nicht, zählt die Antwort die vorhandenen Lautsprecher auf.
+- Radiosender spielt dort MA ab, nicht das Gerät selbst. Eine Gruppe braucht etwa 5 s bis zum ersten Ton.
+- **In einer Gruppe** gelten Pause, Nächstes und Stopp für alle Geräte der Gruppe. Startest du an einem davon
+  etwas anderes, spielen die übrigen weiter.
+- Die Lautstärke gilt immer nur für das Gerät, das du ansprichst.
+
+Eine Gruppe anlegen: siehe [Music Assistant](music-assistant.md#4-airplay-player).
 
 ## AirPlay vom Handy
 

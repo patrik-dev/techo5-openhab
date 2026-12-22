@@ -22,6 +22,7 @@ import (
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/announce"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/camera"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/nearest"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/openhab"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/safego"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/settings"
@@ -175,6 +176,8 @@ type Options struct {
 	// RadioLogo is the station logo of an internet address as PNG, false if there is none (GET
 	// /web/radio/logo); nil: the route answers 404.
 	RadioLogo func(ctx context.Context, u string) ([]byte, bool)
+	// Nearest takes the wake word claims of the other devices (POST /nearest); nil: 404.
+	Nearest http.Handler
 }
 
 type server struct {
@@ -228,6 +231,8 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		} else {
 			s.serve(rec, r, &extra)
 		}
+	} else if r.URL.Path == nearest.Path && s.o.Nearest != nil {
+		s.o.Nearest.ServeHTTP(rec, r) // only from the configured devices
 	} else {
 		s.serveWeb(rec, r)
 	}

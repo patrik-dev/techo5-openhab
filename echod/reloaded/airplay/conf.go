@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/patrik-dev/techo5-openhab/echod/internal/layout"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
 )
 
@@ -72,7 +73,7 @@ metadata = {
 }
 
 // defaultName is the name when none is set.
-const defaultName = "Echo Show"
+const defaultName = board.PlayerName
 
 // confName is the name as the receiver is announced: unprintable and direction-changing characters
 // out (a name in the AirPlay list must read as it is), cut to config.AirPlayNameMax characters, and

@@ -22,7 +22,8 @@ Diese Dokumentation gibt es auf Deutsch und Englisch.
 |---|---|---|
 | Echo Show 5, 2. Generation (2021, `cronos`, Modell C76N8S) | v1.6.84 | getestet |
 | Echo Show 5, 2. Generation | jede andere Version | nicht getestet: der Installer hält an und nennt sie (siehe [Aktualisieren](#aktualisieren)) |
-| alle anderen Geräte, die TECHO5 oder TECHO5 Dot unterstützt (Show 5 1. Gen., Show 8, Spot, Dots, …) | alle | nicht unterstützt |
+| Echo Dot, 2. Generation (2016, `biscuit`, Modell RS03QR) | TECHO5 Dot v1.0.113 | Vorschau, siehe [Echo Dot](docs/de/installation.md#echo-dot) |
+| alle anderen Geräte, die TECHO5 oder TECHO5 Dot unterstützt (Show 5 1. Gen., Show 8, Spot, andere Dots, …) | alle | nicht unterstützt |
 
 Jedes Release nennt die TECHO5-Versionen, mit denen es getestet ist (`compat.json` im Release und die
 Release-Notizen).

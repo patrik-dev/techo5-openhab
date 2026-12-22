@@ -16,8 +16,8 @@
   <div class="nav-brand"><strong>Echo Show</strong><span>Einstellungen</span></div>
   <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="nav-list">Bereiche</button>
   <ul id="nav-list" class="nav-list">
-    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-tiles">Kacheln</button></li>
-    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-power">Strom</button></li>
+    <li class="nav-setting needs-screen"><button type="button" class="nav-link" data-target="card-tiles">Kacheln</button></li>
+    <li class="nav-setting needs-screen"><button type="button" class="nav-link" data-target="card-power">Strom</button></li>
     <li class="nav-setting"><button type="button" class="nav-link" data-target="card-weather">Wetter</button></li>
     <li class="nav-setting"><button type="button" class="nav-link" data-target="card-music">Musik</button></li>
     <li class="nav-setting"><button type="button" class="nav-link" data-target="card-ma">Music Assistant</button></li>
@@ -108,7 +108,7 @@
   <form id="settings" autocomplete="off" hidden>
 
   <!-- Kacheln -->
-  <details class="card" id="card-tiles" open>
+  <details class="card needs-screen" id="card-tiles" open>
     <summary><span class="title">Kacheln</span><button type="button" class="help-btn" data-help="einstellungen#kacheln" aria-label="Hilfe: Kacheln" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
     <div class="body">
       <p class="hint">Reihenfolge per Ziehen am Griff ☰ oder mit ↑ und ↓. Ohne Name zeigt die Kachel die Bezeichnung aus openHAB; Symbol und Art „automatisch“ wählt der Show selbst.</p>
@@ -142,7 +142,7 @@
   </details>
 
   <!-- Strom -->
-  <details class="card" id="card-power">
+  <details class="card needs-screen" id="card-power">
     <summary><span class="title">Strom-Anzeigen</span><button type="button" class="help-btn" data-help="einstellungen#strom-anzeigen" aria-label="Hilfe: Strom-Anzeigen" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
     <div class="body">
       <p class="hint">Bis zu drei Pillen links im Bedienfeld, unter dem Wetter, z. B. Solar, Hausverbrauch, Netz. Das Item liefert eine Leistung in W oder kW.</p>
@@ -303,14 +303,14 @@
           <input data-field="night.to" data-kind="time" type="time" step="60">
         </label>
       </div>
-      <label class="field"><span class="label">Bildschirm in der Nacht</span>
+      <label class="field needs-screen"><span class="label">Bildschirm in der Nacht</span>
         <select data-field="night.screen" data-kind="text">
           <option value="clock">Dunkle Uhr</option>
           <option value="dim">Bedienfeld gedimmt</option>
           <option value="off">Aus</option>
         </select>
       </label>
-      <label class="field"><span class="label">Nacht-Helligkeit <output data-for="night.brightness"></output></span>
+      <label class="field needs-screen"><span class="label">Nacht-Helligkeit <output data-for="night.brightness"></output></span>
         <input data-field="night.brightness" data-kind="int" type="range" min="0" max="255" step="1">
       </label>
       <label class="switch-row"><span class="label">Sprachsteuerung nachts<span class="hint">Das Weckwort wirkt auch in der Nacht.</span></span>
@@ -326,10 +326,10 @@
   <details class="card" id="card-display">
     <summary><span class="title">Anzeige &amp; Ansagen</span><button type="button" class="help-btn" data-help="einstellungen#anzeige-und-ansagen" aria-label="Hilfe: Anzeige und Ansagen" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
     <div class="body form2">
-      <label class="field"><span class="label">Helligkeit <output data-for="display.brightness"></output></span>
+      <label class="field needs-screen"><span class="label">Helligkeit <output data-for="display.brightness"></output></span>
         <input data-field="display.brightness" data-kind="int" type="range" min="0" max="255" step="1">
       </label>
-      <label class="field"><span class="label">Ruhe-Helligkeit <output data-for="display.idle_brightness"></output></span>
+      <label class="field needs-screen"><span class="label">Ruhe-Helligkeit <output data-for="display.idle_brightness"></output></span>
         <input data-field="display.idle_brightness" data-kind="int" type="range" min="0" max="255" step="1">
         <span class="hint">So hell bleibt der Bildschirm, wenn eine Weile niemand ihn berührt.</span>
       </label>
@@ -362,6 +362,16 @@
           <option value="0.9">Etwas strenger</option>
           <option value="0.95">Streng – nur deutlich gesprochen</option>
         </select>
+      </label>
+      <h3>Mehrere Geräte im Haus</h3>
+      <p class="hint">Hören mehrere Geräte das Weckwort, antwortet nur das, das dich am besten hört. Trage auf jedem Gerät die anderen ein. Leer = dieses Gerät antwortet immer.</p>
+      <label class="field"><span class="label">Adressen der anderen Geräte</span>
+        <input data-field="nearest.peers" data-kind="list" type="text" placeholder="z. B. 192.0.2.20" autocomplete="off" spellcheck="false">
+        <span class="hint">Mehrere durch Komma trennen.</span>
+      </label>
+      <label class="field"><span class="label">Vorrang dieses Geräts <output data-for="nearest.offset" data-unit=" dB"></output></span>
+        <input data-field="nearest.offset" data-kind="int" type="range" min="-20" max="20" step="1">
+        <span class="hint">0 ist normal. Höher: antwortet öfter selbst. Niedriger: überlässt es öfter den anderen.</span>
       </label>
       <h3>Freigaben für die Sprachsteuerung</h3>
       <p class="hint">Leer = alle, die openHAB freigibt. Wer hier Items auswählt, erlaubt der Sprache nur noch diese.</p>

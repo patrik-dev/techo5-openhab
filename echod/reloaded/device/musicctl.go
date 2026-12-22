@@ -145,22 +145,32 @@ const candidates = 3
 // station that fails before returns its error, one still silent after startWait its name with
 // music.ErrStarting (P3-R13).
 func (c *musicCtl) RadioPlay(ctx context.Context, name string) (string, []string, error) {
+	st, cands, err := c.pickStation(ctx, name)
+	if err != nil || st.Name == "" {
+		return "", cands, err
+	}
+	played, err := c.PlayStation(ctx, st)
+	return played, nil, err
+}
+
+// pickStation is the station meant by name; without a clear one it has no name and the candidates.
+func (c *musicCtl) pickStation(ctx context.Context, name string) (radio.Station, []string, error) {
 	hits, err := c.find(ctx, c.favorites(), name)
 	if err != nil {
 		slog.Warn("music: station search failed", "err", err)
 		if cerr := ctx.Err(); cerr != nil {
-			return "", nil, cerr // the turn ran out of time: not the search's fault
+			return radio.Station{}, nil, cerr // the turn ran out of time: not the search's fault
 		}
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-			return "", nil, err
+			return radio.Station{}, nil, err
 		}
 		if !errors.Is(err, radio.ErrSearchUnavailable) {
 			err = fmt.Errorf("%w: %v", radio.ErrSearchUnavailable, err)
 		}
-		return "", nil, err
+		return radio.Station{}, nil, err
 	}
 	if len(hits) == 0 {
-		return "", nil, nil
+		return radio.Station{}, nil, nil
 	}
 	pick := -1
 	if hits[0].Favorite {
@@ -179,12 +189,11 @@ func (c *musicCtl) RadioPlay(ctx context.Context, name string) (string, []string
 	}
 	if pick < 0 {
 		if len(distinct(names, 2)) > 1 {
-			return "", distinct(names, candidates), nil
+			return radio.Station{}, distinct(names, candidates), nil
 		}
 		pick = 0
 	}
-	played, err := c.PlayStation(ctx, hits[pick])
-	return played, nil, err
+	return hits[pick], nil, nil
 }
 
 // PlayStation plays st: a sender on AirPlay gives way, MA is stopped in the background. It answers
@@ -196,7 +205,8 @@ func (c *musicCtl) PlayStation(ctx context.Context, st radio.Station) (string, e
 	// A sender on AirPlay gives way to the station: its audio is dropped until its session ends, so it
 	// does not take the speaker back. MA is stopped in the background instead, its audio dropped until
 	// it stands, for as long as the stop may take; a stop that fails drops it for the session (P6-R7).
-	if t, _ := c.player.Now(); t.Source == airplay.Kind && t.FromMA && c.w != nil && c.rcv != nil {
+	// In a group only this device leaves: the others play on, so the group is not stopped.
+	if t, _ := c.player.Now(); t.Source == airplay.Kind && t.FromMA && c.w != nil && c.rcv != nil && !c.grouped(ctx) {
 		c.w.expectStop()
 		c.rcv.SilenceFor(c.stopWithin+maStopSilenceAfter, c.w.MAIdle)
 		c.stopMAInBackground(c.rcv.Session())
@@ -481,7 +491,7 @@ func (c *musicCtl) toMA(ctx context.Context) bool {
 func (c *musicCtl) maCommand(ctx context.Context, cmd func(ctx context.Context, queueID string) error,
 	seen func(before, now music.Track, playing bool) bool) error {
 	before, _ := c.player.Now()
-	err := c.w.do(ctx, func(q string) error { return cmd(ctx, q) })
+	err := c.w.doActive(ctx, func(q string) error { return cmd(ctx, q) })
 	c.w.forgetActive()
 	if err != nil {
 		if cerr := ctx.Err(); cerr != nil {
@@ -546,7 +556,7 @@ func (c *musicCtl) Stop(ctx context.Context) error {
 		c.w.expectStop()
 		c.rcv.SilenceFor(maStopSilence, c.w.MAIdle)
 		c.player.Stop()
-		if err := c.w.do(ctx, func(q string) error { return c.ma.Stop(ctx, q) }); err != nil {
+		if err := c.w.doActive(ctx, func(q string) error { return c.ma.Stop(ctx, q) }); err != nil {
 			slog.Warn("music: Music Assistant not stopped; its audio stays dropped until its session ends", "err", err)
 			c.rcv.Silence()
 		}

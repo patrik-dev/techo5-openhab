@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""techo5-openhab installer: puts reloaded on an Echo Show 5 (2nd gen) running TECHO5, over SSH.
+"""techo5-openhab installer: puts reloaded on an Echo Show 5 (2nd gen) or, with --device dot, an
+Echo Dot (2nd gen) running TECHO5, over SSH.
 
   python3 tools/install.py install   --host HOST --key KEYFILE [--version vX.Y.Z | --file PATH --sums PATH] [--force]
   python3 tools/install.py update    --host HOST --key KEYFILE [--version vX.Y.Z | --file PATH --sums PATH] [--force]
@@ -97,12 +98,12 @@ class Installer:
         with tempfile.TemporaryDirectory(prefix="techo5-openhab-") as tmp:
             # The release is fetched and checked before the Show is even asked anything.
             if a.file:
-                release.check_local(a.file, a.sums)
+                release.check_local(a.file, a.sums, a.device)
                 binary, tested = a.file, None
                 self.say("{} matches its checksum.".format(a.file))
             else:
                 self.say("Downloading {} from {} ...".format(a.version or "the latest release", a.repo))
-                binary, tested = release.download(a.repo, a.version, tmp, fetch=self.fetch)
+                binary, tested = release.download(a.repo, a.version, tmp, fetch=self.fetch, device=a.device)
                 self.say("Download checked (SHA-256).")
 
             # Someone else's rc.local is never touched: stop before changing anything.
@@ -149,7 +150,12 @@ class Installer:
         else:
             self.say("reloaded is installed and runs under its supervisor; it starts at every power-on.")
             self.say("reloaded ist installiert und startet bei jedem Einschalten.")
-            self.say("Settings / Einstellungen: {} (login code on the Show's screen / Code auf dem Bildschirm)".format(page))
+            if a.device == "dot":
+                self.say("Settings / Einstellungen: {}\nHold the Dot's action button (the dot), then read the login code / "
+                         "Aktionstaste (Punkt) lange drücken, dann den Code lesen:\n  ssh -i KEY root@{} cat {}".format(
+                             page, a.host, device.LOGIN_CODE))
+            else:
+                self.say("Settings / Einstellungen: {} (login code on the Show's screen / Code auf dem Bildschirm)".format(page))
             self.say("Back to TECHO5: install.py restore (until the next reboot) or install.py uninstall (for good).")
         return EXIT_OK
 
@@ -158,7 +164,10 @@ class Installer:
         configuration from the wizard waits as config.json.new."""
         # 1. The binary waits as reloaded.new (a leftover from a broken run is replaced).
         self.say("Uploading reloaded ...")
-        self.ssh.copy(binary, device.NEW_BINARY)
+        if self.args.device == "dot":
+            self.ssh.copy_stdin(binary, device.NEW_BINARY)
+        else:
+            self.ssh.copy(binary, device.NEW_BINARY)
         self.ssh.run("chmod 700 " + device.NEW_BINARY)
 
         self.compat_check()
@@ -207,7 +216,7 @@ class Installer:
     def check_techo5_release(self, tested):
         """Before any upload: the TECHO5 version on the Show against the release's compat.json."""
         r = self.ssh.run_raw("cat " + device.TECHO5_RELEASE)
-        version = release.parse_techo5_release(r.out) if r.rc == 0 else None
+        version = release.parse_techo5_release(r.out, self.args.device) if r.rc == 0 else None
         if version is None:
             why = ("{} has no TECHO5 daemon version".format(device.TECHO5_RELEASE) if r.rc == 0
                    else "{} cannot be read".format(device.TECHO5_RELEASE))
@@ -228,10 +237,10 @@ class Installer:
         elif rc == 1:
             self.techo5_problem("The TECHO5 version on this Show is unknown: {}.".format(why or "no reason given"))
         else:
-            raise Stop("The uploaded reloaded does not run on this Show (exit code {}{}). Is it the reloaded-arm "
-                       "build for the Echo Show? Nothing was changed.\n"
+            raise Stop("The uploaded reloaded does not run on this Show (exit code {}{}). Is it the {} "
+                       "build? Nothing was changed.\n"
                        "Das hochgeladene reloaded läuft auf diesem Show nicht; es wurde nichts geändert.".format(
-                           rc, ": " + why if why else ""))
+                           rc, ": " + why if why else "", release.ASSETS[self.args.device][0]))
 
     def techo5_problem(self, text):
         if self.args.force:
@@ -323,7 +332,7 @@ class Installer:
                "echo reloaded=$(if pgrep -f " + device.CHILD_MATCH + " >/dev/null; then echo yes; else echo no; fi); "
                "echo version=$(" + device.BINARY + " -version 2>/dev/null || echo none); "
                "echo config=$(if [ -e " + device.CONFIG + " ]; then echo present; else echo missing; fi); "
-               "echo techo5=$(sed -n 's/.*daemon echod version \\(v[0-9.]*\\).*/\\1/p' " + device.TECHO5_RELEASE +
+               "echo techo5=$(sed -n 's/.*daemon echod version \\(v[0-9.]*\\).*/\\1/p; s/^techo5-dot \\(v[0-9.]*\\).*/\\1/p' " + device.TECHO5_RELEASE +
                " 2>/dev/null | head -n 1); "
                "echo fallback=$(cat " + d + "/fallback 2>/dev/null | head -n 1)")
         for line in self.ssh.lines(cmd):
@@ -347,10 +356,12 @@ class Installer:
 
 
 def parser():
-    p = argparse.ArgumentParser(prog="install.py", description="Install techo5-openhab (reloaded) on an Echo Show running TECHO5.")
+    p = argparse.ArgumentParser(prog="install.py", description="Install techo5-openhab (reloaded) on an Echo Show or Echo Dot running TECHO5.")
     p.add_argument("command", choices=["install", "update", "uninstall", "restore", "status", "logs"])
     p.add_argument("--host", required=True, help="the Show's address, e.g. 192.0.2.10 or show.local")
     p.add_argument("--key", required=True, help="the SSH private key TECHO5 was installed with")
+    p.add_argument("--device", choices=sorted(release.ASSETS), default="show",
+                   help="show: Echo Show 5 2nd gen, dot: Echo Dot 2nd gen (default: %(default)s)")
     p.add_argument("--version", help="release tag, e.g. v1.0.0 (default: the latest release)")
     p.add_argument("--file", help="a local reloaded-arm instead of a download (needs --sums)")
     p.add_argument("--sums", help="SHA256SUMS for --file")

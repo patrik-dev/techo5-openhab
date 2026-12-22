@@ -21,7 +21,8 @@ German; this documentation is in English and German.
 |---|---|---|
 | Echo Show 5, 2nd gen (2021, `cronos`, model C76N8S) | v1.6.84 | tested |
 | Echo Show 5, 2nd gen | any other version | not tested: the installer stops and names it (see [Update](#update)) |
-| every other device TECHO5 or TECHO5 Dot supports (Show 5 1st gen, Show 8, Spot, Dots, ...) | any | not supported |
+| Echo Dot, 2nd gen (2016, `biscuit`, model RS03QR) | TECHO5 Dot v1.0.113 | preview, see [Echo Dot](docs/en/installation.md#echo-dot) |
+| every other device TECHO5 or TECHO5 Dot supports (Show 5 1st gen, Show 8, Spot, other Dots, ...) | any | not supported |
 
 Each release lists the TECHO5 versions it was tested with (`compat.json` in the release, and the
 release notes).

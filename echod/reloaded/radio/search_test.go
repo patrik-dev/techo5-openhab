@@ -69,6 +69,7 @@ func TestFindFavoriteWins(t *testing.T) {
 }
 
 func TestFindDropsOggFlacAndDupes(t *testing.T) {
+	allFormats(t)
 	var d fakeDirectory
 	d.start(t, []rbHit{
 		{"One", "http://a.example/one", "MP3", 9, 0},
@@ -178,6 +179,7 @@ func TestSearchFields(t *testing.T) {
 // Search leaves out what Find leaves out (OGG, FLAC, repeated addresses, addresses in the LAN) and
 // returns at most 8 hits.
 func TestSearchFiltersLikeVoice(t *testing.T) {
+	allFormats(t)
 	hits := []rbFull{
 		{Name: "Ogg", URL: "https://a.invalid/ogg", Codec: "OGG"},
 		{Name: "Flac", URL: "https://a.invalid/flac", Codec: "flac"},
@@ -252,4 +254,11 @@ func TestFindFavoriteCarriesLogo(t *testing.T) {
 	if FromConfig(favs[0]) != want {
 		t.Fatalf("FromConfig = %+v", FromConfig(favs[0]))
 	}
+}
+
+// allFormats searches as a device with ffmpeg does.
+func allFormats(t *testing.T) {
+	old := mp3Only
+	mp3Only = false
+	t.Cleanup(func() { mp3Only = old })
 }

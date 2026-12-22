@@ -336,6 +336,9 @@
         case 'dur':
           f.value = String(parseDur(v));
           break;
+        case 'list':
+          f.value = (v || []).join(', ');
+          break;
         case 'coord':
           f.value = v === undefined || v === null ? '' : String(v).replace('.', ',');
           break;
@@ -381,6 +384,9 @@
           else setPath(cfg, path, n + 's');
           break;
         }
+        case 'list':
+          setPath(cfg, path, raw.split(/[\s,;]+/).filter(function (p) { return p !== ''; }));
+          break;
         case 'coord': {
           if (raw === '') { setPath(cfg, path, null); break; }
           const n = Number(raw.replace(',', '.'));

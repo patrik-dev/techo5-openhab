@@ -20,8 +20,10 @@ import (
 	"github.com/patrik-dev/techo5-openhab/echod/internal/layout"
 	"github.com/patrik-dev/techo5-openhab/echod/internal/lib/audio"
 	"github.com/patrik-dev/techo5-openhab/echod/internal/lib/wake"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/display"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/nearest"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/safego"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/timer"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/turn"
@@ -171,6 +173,12 @@ func (s *speakerStream) Close() {
 	slog.Info("speaker: reply queued", "chunks", s.chunks, "ms", s.ms, "took_ms", time.Since(s.start).Milliseconds())
 }
 
+// decision is a wake word waiting to learn whether this device answers it.
+type decision struct {
+	score float64
+	c     <-chan nearest.Decision
+}
+
 type turnResult struct {
 	id       int
 	followUp bool
@@ -194,7 +202,13 @@ type assistant struct {
 	wakeAllowed func(time.Time) bool
 	gate        wakeGate // the wake word model rests at night without Wake (P5-R27)
 
-	pre [][]int16 // last preRoll of frames
+	// group is the other devices that hear the wake word too; nil: none. decide is the contest with them
+	// about the last one: until it ends nothing is heard, but what is said is kept in pre.
+	group  *nearest.Group
+	decide *decision
+
+	pre     [][]int16 // last preRoll of frames
+	boosted []int16   // the frame at the capture's level (boost), reused
 
 	capture   *Capture
 	capEnd    *turnEnd      // the capture's end detector, for the log
@@ -218,6 +232,8 @@ type assistant struct {
 	// ring scene's "Stopp" to the loop).
 	ringReq chan timer.Timer
 	ringer  *ringer
+	// pressReq hands a tap of the action button to the loop.
+	pressReq chan struct{}
 
 	room roomMeter // the room's level while no capture runs (the room rule, room.go)
 	near nearMiss  // wake score episodes that stayed below the cutoff
@@ -237,6 +253,7 @@ func newAssistant(v config.Voice, r *turn.Runner, sp *speaker.Player, src *mic.S
 		soundFloor: soundFloor,
 		turnDone:   make(chan turnResult, 4),
 		ringReq:    make(chan timer.Timer, 4),
+		pressReq:   make(chan struct{}, 1),
 	}
 	a.near.cutoff = w.cutoff
 	a.ringer = newRinger(show, soundFloor, a.ringSound, ringFor)
@@ -302,6 +319,10 @@ func (a *assistant) run(ctx context.Context) error {
 			if a.ringer.current(gen) {
 				a.endRing("touch", a.floor.decideWake(true).drain)
 			}
+		case d := <-a.decided():
+			a.onDecided(ctx, d)
+		case <-a.pressReq:
+			a.onPress(ctx)
 		case <-a.ringer.doneC():
 			a.ringer.ended()
 		case <-inject.C:
@@ -318,10 +339,12 @@ func (a *assistant) run(ctx context.Context) error {
 // view keeps every voice scene down (voiceView.setRinging, P4-R14).
 func (a *assistant) syncRound() {
 	listening := a.capture != nil
-	inRound := listening || a.turnBusy || a.followPending
+	inRound := listening || a.turnBusy || a.followPending || a.decide != nil
 	a.floor.setVoice(inRound)
 	a.floor.setRing(a.ringer.ringing())
 	switch {
+	case a.decide != nil: // nothing to see yet: maybe another device answers
+		a.scene.set(voiceOff)
 	case listening:
 		a.scene.set(display.VoiceListening)
 	case inRound:
@@ -356,6 +379,9 @@ func (a *assistant) onFrame(ctx context.Context, f []int16) {
 		}
 	}
 	a.bestScore = max(a.bestScore, score)
+	// From here on the frame is at the level the capture's rules and Gemini expect.
+	a.boosted = boost(a.boosted, f, board.MicBoost)
+	f = a.boosted
 	if a.capture == nil {
 		a.room.feed(f, a.busy() || (a.musicOn != nil && a.musicOn()))
 	}
@@ -364,6 +390,9 @@ func (a *assistant) onFrame(ctx context.Context, f []int16) {
 	}
 
 	a.pre = append(a.pre, append([]int16(nil), f...))
+	if a.decide != nil {
+		return // onDecided goes on within nearest.Window
+	}
 	if n := int(preRoll / (20 * time.Millisecond)); len(a.pre) > n {
 		a.pre = a.pre[len(a.pre)-n:]
 	}
@@ -371,6 +400,10 @@ func (a *assistant) onFrame(ctx context.Context, f []int16) {
 	if hit && (a.capture == nil || a.capFollow) {
 		a.onWake(ctx, score)
 		return
+	}
+	if hit && a.group != nil {
+		// Said again while this device already listens: the others leave it to this one.
+		a.group.Take(a.wake.id, nearest.RankTalking)
 	}
 
 	if a.capture != nil {
@@ -421,6 +454,9 @@ func (a *assistant) onWake(ctx context.Context, score float64) {
 	}
 	if do.stopRing {
 		slog.Info("wake word stops the timer ring", "score", score, "drain", do.drain)
+		if a.group != nil {
+			a.group.Take(a.wake.id, nearest.RankRinging)
+		}
 		a.endRing("wake word", do.drain)
 		return
 	}
@@ -429,6 +465,10 @@ func (a *assistant) onWake(ctx context.Context, score float64) {
 		return
 	}
 	slog.Info("wake word", "model", a.wake.id, "score", score)
+	rank := nearest.RankIdle
+	if a.turnBusy || a.followPending || a.capture != nil || a.busy() {
+		rank = nearest.RankTalking
+	}
 	if a.turnBusy && a.turnCancel != nil {
 		slog.Info("wake word interrupts the running turn")
 		a.turnCancel()
@@ -436,8 +476,83 @@ func (a *assistant) onWake(ctx context.Context, score float64) {
 	}
 	a.followPending = false
 	a.sp.Drain()
+	if a.group == nil {
+		a.listenAfterWake(ctx, score)
+		return
+	}
+	if a.capture != nil { // a follow-up window: the wake word opens a new round, here or elsewhere
+		a.capture, a.injectQ = nil, nil
+		a.dropPending()
+	}
+	a.decide = &decision{score: score, c: a.group.Claim(a.wake.id, rank, a.src.Standout(nearest.Heard), a.src.StandoutMean(nearest.Heard))}
+}
+
+func (a *assistant) listenAfterWake(ctx context.Context, score float64) {
 	a.chime()
 	a.startCapture(ctx, score, false, a.pre)
+}
+
+// decided is the contest's end; never while there is none.
+func (a *assistant) decided() <-chan nearest.Decision {
+	if a.decide == nil {
+		return nil
+	}
+	return a.decide.c
+}
+
+// onDecided listens if this device heard the wake word best, and else leaves it to the other one.
+func (a *assistant) onDecided(ctx context.Context, d nearest.Decision) {
+	score := a.decide.score
+	a.decide = nil
+	args := []any{"answers_here", d.Won, "why", d.Why, "ms", d.Took.Milliseconds(), "rank", d.Mine.Rank,
+		"score_db", math.Round(d.Mine.Score*10) / 10, "mean_db", math.Round(d.Mine.Mean*10) / 10}
+	if d.Best != nil {
+		args = append(args, "other_rank", d.Best.Rank, "other_score_db", math.Round(d.Best.Score*10)/10, "other_mean_db", math.Round(d.Best.Mean*10)/10)
+	}
+	slog.Info("nearest: wake word decided", args...)
+	switch {
+	case !d.Won:
+	case a.ringer.ringing(): // it began meanwhile
+		a.endRing("wake word", a.floor.decideWake(true).drain)
+	case !a.floor.startVoice():
+		slog.Info("wake word ignored, an announcement is speaking")
+	default:
+		a.listenAfterWake(ctx, score)
+	}
+}
+
+// press is a tap of the action button; safe from any goroutine.
+func (a *assistant) press() {
+	select {
+	case a.pressReq <- struct{}{}:
+	default:
+	}
+}
+
+// onPress stops what runs (a ringing timer, a question being heard, an answer) or, with nothing
+// running, listens as after the wake word. The night does not matter: someone stands at the device.
+func (a *assistant) onPress(ctx context.Context) {
+	a.decide = nil // the button is pressed here: no question who answers
+	switch {
+	case a.ringer.ringing():
+		a.endRing("button", a.floor.decideWake(true).drain)
+	case a.capture != nil || a.turnBusy || a.followPending:
+		slog.Info("button ends the voice round")
+		a.capture, a.injectQ = nil, nil
+		a.dropPending()
+		if a.turnBusy && a.turnCancel != nil {
+			a.turnCancel()
+		}
+		a.turnBusy, a.turnCancel, a.followPending = false, nil, false
+		a.sp.Drain()
+	case !a.floor.startVoice():
+		slog.Info("button ignored, an announcement is speaking")
+	default:
+		slog.Info("button starts listening")
+		a.sp.Drain()
+		a.chime()
+		a.startCapture(ctx, 0, false, nil)
+	}
 }
 
 // chime plays the wake chime at the sound floor at least (P3-R14); the floor is let go once the chime
@@ -569,7 +684,7 @@ func (a *assistant) checkInject(ctx context.Context) {
 		return
 	}
 	intoFollowUp := a.capture != nil && a.capFollow && len(a.injectQ) == 0
-	if a.injectStuck || (a.capture != nil && !intoFollowUp) || a.turnBusy || a.followPending {
+	if a.injectStuck || (a.capture != nil && !intoFollowUp) || a.turnBusy || a.followPending || a.decide != nil {
 		return // stuck, or busy: try again on the next poll
 	}
 	if !intoFollowUp && !a.floor.startVoice() {

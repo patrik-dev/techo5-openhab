@@ -15,14 +15,17 @@ type Player struct {
 	QueueID  string
 	// Available is false for stale entries (an answer without the field counts as available).
 	Available bool
+	// Members are the ids of a group's players.
+	Members []string
 }
 
 type rawPlayer struct {
-	ID        string `json:"player_id"`
-	Name      string `json:"name"`
-	Provider  string `json:"provider"`
-	State     string `json:"playback_state"`
-	Available *bool  `json:"available"`
+	ID        string   `json:"player_id"`
+	Name      string   `json:"name"`
+	Provider  string   `json:"provider"`
+	State     string   `json:"playback_state"`
+	Available *bool    `json:"available"`
+	Members   []string `json:"group_members"`
 }
 
 // Players lists the available players.
@@ -41,7 +44,7 @@ func (c *Client) Players(ctx context.Context) ([]Player, error) {
 			continue
 		}
 		avail := r.Available == nil || *r.Available
-		out = append(out, Player{ID: r.ID, Name: r.Name, Provider: r.Provider, State: r.State, QueueID: r.ID, Available: avail})
+		out = append(out, Player{ID: r.ID, Name: r.Name, Provider: r.Provider, State: r.State, QueueID: r.ID, Available: avail, Members: r.Members})
 	}
 	return out, nil
 }

@@ -181,6 +181,11 @@ Wie sich der Show nachts verhält, steht unter [Nacht](bedienung.md#nacht).
 - **Weckwort:** das Wort, auf das der Show hört.
 - **Empfindlichkeit:** „Normal“ passt meistens. Empfindlicher hört auch leise Rufe, reagiert aber öfter
   versehentlich; strenger reagiert nur auf deutlich Gesprochenes.
+- **Mehrere Geräte im Haus:** Hören mehrere Geräte das Weckwort, antwortet nur das, das dich am besten hört.
+  Trage dazu auf **jedem** Gerät die Adressen der anderen ein. Ist ein Gerät aus oder nicht erreichbar,
+  antwortet das andere allein. Ein klingelnder Timer wird immer an dem Gerät beendet, das klingelt.
+- **Vorrang dieses Geräts:** Antwortet öfter das falsche Gerät, stellst du hier das bevorzugte etwas höher oder
+  das andere niedriger.
 - **Freigaben für die Sprachsteuerung:** Leer heißt: alles, was openHAB freigibt. Wählst du hier Items aus,
   darf die Stimme nur noch diese schalten. Das Bedienfeld hält sich an dieselben Freigaben (Schloss auf der
   Kachel).

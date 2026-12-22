@@ -48,6 +48,7 @@ Optionen für `install` und `update`:
 
 | Option | Bedeutung |
 |---|---|
+| `--device dot` | Für einen Echo Dot (2. Generation), siehe [Echo Dot](#echo-dot). Standard ist `show`. |
 | `--version v1.2.3` | Dieses Release statt des neuesten. |
 | `--file reloaded-arm --sums SHA256SUMS` | Eine eigene Datei statt eines Downloads, zum Beispiel selbst gebaut (unten). Beide zusammen; nicht mit `--version`. |
 | `--force` | Auch auf einer TECHO5-Version installieren, mit der dieses Release nicht getestet ist (oder deren Version unbekannt ist). Auf eigenes Risiko. |
@@ -55,6 +56,32 @@ Optionen für `install` und `update`:
 
 Rückgabewerte: 0 geklappt, 1 fehlgeschlagen, 2 falscher Aufruf (auch: Schlüsseldatei oder `ssh`/`scp`
 fehlt), 3 TECHO5-Version nicht getestet oder unbekannt (ohne `--force`).
+
+## Echo Dot
+
+reloaded läuft auch auf einem Echo Dot der 2. Generation (`biscuit`) mit TECHO5 Dot. Alle Befehle bekommen
+dort `--device dot`. Das ist eine Vorschau; anders als auf dem Show gilt:
+
+- Es gibt keinen Bildschirm: Der **Ring** zeigt Zuhören, Nachdenken, Timer und Lautstärke. Atmet er orange,
+  fehlt der Gemini-Schlüssel.
+- Die **Aktionstaste** (Punkt) startet das Zuhören ohne Weckwort, beendet einen laufenden Timer-Alarm oder
+  bricht ab. Lange gedrückt erzeugt sie einen neuen Anmeldecode für die Einstellungsseite (5 Minuten gültig,
+  der Ring leuchtet kurz auf). Den Code liest man über SSH:
+  `ssh -i KEY root@HOST cat /run/techo-reloaded/login-code`
+- **Internetradio** spielt nur MP3-Sender; Sender mit AAC oder HLS erscheinen nicht in der Suche.
+- Bedienfeld, Türbild und alles andere, was einen Bildschirm braucht, entfällt.
+
+Selbst bauen: wie unten, mit `go build -tags dot … -o ../dist/reloaded-dot-arm ./cmd/reloaded`.
+
+## Mehrere Geräte
+
+Hören mehrere Geräte „Alexa“, antwortet nur das, das dich am besten gehört hat. Dafür muss jedes die anderen
+kennen: auf jeder Einstellungsseite unter **Sprache** die Adressen der anderen Geräte eintragen (bis zu 8, durch
+Komma getrennt). Antwortet ein Gerät zu oft oder zu selten, verschiebt **Vorrang dieses Geräts** das um einige dB.
+
+- Gib den Geräten im Router feste Adressen. Ändert sich eine, antworten wieder beide, bis sie nachgetragen ist.
+- Der Gong kommt bis zu 0,3 s später als bei einem einzelnen Gerät.
+- Musik auf einem bestimmten Gerät oder in einer Gruppe: siehe [Musik](musik.md).
 
 ## Was `install` macht
 

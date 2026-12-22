@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/boot"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/compat"
 )
@@ -14,7 +15,13 @@ import (
 func release(t *testing.T, version string) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "techo5-release")
+	if version == "" { // the tested one
+		version = board.TestedTECHO5[0]
+	}
 	line := "techo5 rootfs " + version + " built 2026-12-19T13:55Z, daemon echod version " + version + " (ef8ee67, 2026-12-19T13:48:44Z)\n"
+	if board.Name == "biscuit" {
+		line = "techo5-dot " + version + " (ff8bd2f)\n"
+	}
 	if err := os.WriteFile(p, []byte(line), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -23,12 +30,12 @@ func release(t *testing.T, version string) string {
 
 func TestCompatCheckFlagExitCode(t *testing.T) {
 	var out bytes.Buffer
-	if code := checkCompat(release(t, "v1.6.84"), &out); code != 0 || out.Len() != 0 {
+	if code := checkCompat(release(t, ""), &out); code != 0 || out.Len() != 0 {
 		t.Errorf("supported: exit %d, printed %q; want 0 and nothing", code, out.String())
 	}
 	out.Reset()
-	want := "TECHO5 v1.6.85 is not tested with this reloaded (tested: v1.6.84)"
-	if code := checkCompat(release(t, "v1.6.85"), &out); code != 3 || strings.TrimSpace(out.String()) != want {
+	want := "TECHO5 v9.9.8 is not tested with this reloaded (tested: " + board.TestedTECHO5[0] + ")"
+	if code := checkCompat(release(t, "v9.9.8"), &out); code != 3 || strings.TrimSpace(out.String()) != want {
 		t.Errorf("unsupported: exit %d, printed %q; want 3 and %q", code, out.String(), want)
 	}
 	out.Reset()

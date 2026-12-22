@@ -21,6 +21,8 @@ type fakeMA struct {
 
 	mu        sync.Mutex
 	player    mass.Player
+	others    []mass.Player // beside player, for Players
+	group     string        // the group the players play in; "": none
 	findErr   error
 	finds     int
 	results   mass.Results
@@ -110,7 +112,13 @@ func (m *fakeMA) Stop(ctx context.Context, q string) error {
 	return m.cmd("stop", q)
 }
 
-func (m *fakeMA) Queue(_ context.Context, q string) (mass.Queue, error) {
+func (m *fakeMA) Players(context.Context) ([]mass.Player, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]mass.Player{m.player}, m.others...), m.findErr
+}
+
+func (m *fakeMA) ActiveQueue(_ context.Context, q string) (mass.Queue, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.queues++
@@ -125,7 +133,10 @@ func (m *fakeMA) Queue(_ context.Context, q string) (mass.Queue, error) {
 	if m.state != nil {
 		st = m.state()
 	}
-	return mass.Queue{State: st, Current: m.current}, nil
+	if m.group != "" {
+		q = m.group
+	}
+	return mass.Queue{ID: q, State: st, Current: m.current}, nil
 }
 
 func (m *fakeMA) setState(st string) {

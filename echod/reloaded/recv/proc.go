@@ -28,6 +28,10 @@ const (
 // ErrExited is how a program that stopped without an error is reported.
 var ErrExited = errors.New("beendet")
 
+// ReceiverUser is who the receivers run as (TECHO5 proc.go receiverUser): a user that owns nothing and
+// can only reach the network (group inet).
+const ReceiverUser = "streaming"
+
 // Spec is a program to start.
 type Spec struct {
 	Name, Path     string

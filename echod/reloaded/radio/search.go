@@ -18,6 +18,7 @@ import (
 	"unicode"
 
 	"github.com/patrik-dev/techo5-openhab/echod/internal/lib/radiobrowser"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
 )
 
@@ -185,10 +186,21 @@ func directoryGet(ctx context.Context, u string) ([]Station, error) {
 		if name == "" || !radiobrowser.Public(u) {
 			continue
 		}
+		if !playable(r.Codec, r.HLS == 1 || isHLSURL(u), mp3Only) {
+			continue
+		}
 		out = append(out, Station{Name: name, URL: u, Codec: r.Codec, HLS: r.HLS == 1 || isHLSURL(u),
 			Logo: logoURL(r.Favicon), Country: oneLine(r.Country), Tags: firstTags(r.Tags), Bitrate: max(r.Bitrate, 0)})
 	}
 	return out, nil
+}
+
+// mp3Only is board.MP3Only; a variable for the tests.
+var mp3Only = board.MP3Only
+
+// playable is whether this device can decode a station: all of them with ffmpeg, else only plain MP3.
+func playable(codec string, hls, mp3Only bool) bool {
+	return !mp3Only || (!hls && strings.EqualFold(strings.TrimSpace(codec), "MP3"))
 }
 
 // logoURL is a logo address if it is an internet one of at most maxLogoURL bytes, otherwise "".

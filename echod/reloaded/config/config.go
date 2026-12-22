@@ -14,6 +14,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 )
 
 // DefaultPath is where the daemon reads its configuration on the device.
@@ -45,10 +47,22 @@ type Config struct {
 	TimeTree TimeTree `json:"timetree"`
 	// Panel is the control panel: tiles, power pills and the weather line.
 	Panel Panel `json:"panel"`
+	// Nearest names the other devices that listen for the same wake word: only the best one answers.
+	Nearest Nearest `json:"nearest"`
 	// Night is the night mode: dark screen, wake word and announcement quiet time.
 	Night Night `json:"night"`
 	// Web is the configuration page on the device.
 	Web Web `json:"web"`
+}
+
+// peerName is a host name or IPv4 address, maybe with a port.
+var peerName = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?(:[0-9]{1,5})?$`)
+
+// Nearest lists the other devices (host names or addresses, maybe with a port) that also run reloaded.
+// Each must list the others. Offset (dB, -20 to 20) makes this device win more or less often.
+type Nearest struct {
+	Peers  []string `json:"peers"`
+	Offset int      `json:"offset"`
 }
 
 // Night screens: a dark clock, the panel dimmed, or the backlight off.
@@ -482,7 +496,7 @@ func defaultConfig() Config {
 	c.Display.IdleBrightness = 40
 	c.Music.Volume = 4
 	c.Music.DuckVolume = 1
-	c.AirPlay = AirPlay{Enabled: true, Name: "Echo Show", Mode: AirPlayModeAirPlay2}
+	c.AirPlay = AirPlay{Enabled: true, Name: board.PlayerName, Mode: AirPlayModeAirPlay2}
 	c.Night = Night{Enabled: true, From: "23:00", To: "07:00", Screen: NightClock, Brightness: 8}
 	c.Web.Enabled = true
 	return c
@@ -508,7 +522,7 @@ func (c *Config) applyDefaults() {
 		c.Cameras[name] = cam
 	}
 	if c.AirPlay.Name == "" {
-		c.AirPlay.Name = "Echo Show"
+		c.AirPlay.Name = board.PlayerName
 	}
 	// The address is stored without the blanks around it (SameServer and the client compare it so).
 	c.MusicAssistant.URL = strings.TrimSpace(c.MusicAssistant.URL)
@@ -567,6 +581,17 @@ func (c Config) Validate() error {
 		if c.OpenHAB.Token == "" {
 			return fieldErr("openhab.token", "Der openHAB-Token fehlt.", "config: openhab.token is required")
 		}
+	}
+	if len(c.Nearest.Peers) > 8 {
+		return fieldErr("nearest.peers", "Höchstens 8 Geräte sind möglich.", "config: nearest.peers: at most 8")
+	}
+	for _, p := range c.Nearest.Peers {
+		if !peerName.MatchString(p) {
+			return fieldErr("nearest.peers", "Bitte nur Namen oder Adressen der Geräte eingeben, durch Komma getrennt, z. B. 192.0.2.20.", "config: nearest.peers: not a host name or address")
+		}
+	}
+	if o := c.Nearest.Offset; o < -20 || o > 20 {
+		return fieldErr("nearest.offset", "Der Vorrang muss zwischen -20 und 20 liegen.", "config: nearest.offset must be between -20 and 20, got %d", o)
 	}
 	if c.Voice.Mode != ModeLive && c.Voice.Mode != ModeTTS {
 		return fieldErr("voice.mode", "Bitte „live“ oder „tts“ wählen.", "config: voice.mode must be %q or %q, got %q", ModeLive, ModeTTS, c.Voice.Mode)
@@ -687,6 +712,7 @@ func (n Night) validate() error {
 // Clone returns a deep copy of c: its lists, the cameras and the weather coordinates are its own.
 func (c Config) Clone() Config {
 	c.OpenHAB.VoiceItems = cloneSlice(c.OpenHAB.VoiceItems)
+	c.Nearest.Peers = cloneSlice(c.Nearest.Peers)
 	c.Announce.Phrases = cloneSlice(c.Announce.Phrases)
 	c.Radio.Favorites = cloneSlice(c.Radio.Favorites)
 	c.Panel.Tiles = cloneSlice(c.Panel.Tiles)

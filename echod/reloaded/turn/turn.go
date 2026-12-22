@@ -86,7 +86,7 @@ type Record struct {
 	Heard                      string
 	Calls                      []string
 	Answer                     string
-	Outcome                    string // "ok" | "asked_back" | "quota" | "offline" | "openhab_down" | "silence" | "interrupted" | "not_configured" | "error"
+	Outcome                    string // "ok" | "asked_back" | "quota" | "offline" | "openhab_down" | "silence" | "interrupted" | "dismissed" | "not_configured" | "error"
 	ListenMs, ThinkMs, SpeakMs int
 	// Round is Meta.Round, for the observer only (not logged).
 	Round uint64 `json:"-"`
@@ -171,7 +171,13 @@ type turnState struct {
 	calls       []string
 	acted       bool // a command was sent, a timer started/cancelled or music changed
 	openhabDown bool // openHAB was unreachable or refused us
+	followUp    bool // the turn answers a question of the device
+	dismissals  int  // calls that need no answer: end_conversation, or music_stop that worked or had nothing to stop
 }
+
+// dismissed reports that the user only wanted the conversation or the music to end: it does, without
+// an answer.
+func (st *turnState) dismissed() bool { return st.dismissals > 0 && st.dismissals == len(st.calls) }
 
 // failure kinds of a turn; "" means an answer is ready.
 const (
@@ -202,7 +208,7 @@ func (r *Runner) HandlePrepared(ctx context.Context, wav []byte, m Meta, p *Pend
 		r.writeRecord(rec)
 		return false
 	}
-	var st turnState
+	st := turnState{followUp: m.FollowUp}
 	prior := r.takeExchange(m.FollowUp)
 
 	liveOn := r.live != nil && !r.quotaOff(pathLive)
@@ -243,7 +249,7 @@ func (r *Runner) HandlePrepared(ctx context.Context, wav []byte, m Meta, p *Pend
 	case !spoken:
 		answer, fail = r.think(ctx, tctx, wav, &st, prior)
 		rec.ThinkMs = int(time.Since(start).Milliseconds())
-		if fail == "" {
+		if fail == "" && !st.dismissed() {
 			sctx, scancel := context.WithTimeout(ctx, r.timeout)
 			t0 := time.Now()
 			first, err := r.speakAnswer(ctx, sctx, answer, t0)
@@ -258,7 +264,7 @@ func (r *Runner) HandlePrepared(ctx context.Context, wav []byte, m Meta, p *Pend
 			}
 		}
 	}
-	if fail == "" {
+	if fail == "" && !st.dismissed() {
 		rec.Answer = answer
 		followUp = strings.HasSuffix(strings.TrimSpace(answer), "?")
 	}
@@ -273,6 +279,8 @@ func (r *Runner) HandlePrepared(ctx context.Context, wav []byte, m Meta, p *Pend
 		switch {
 		case st.openhabDown:
 			rec.Outcome = "openhab_down"
+		case st.dismissed():
+			rec.Outcome = "dismissed"
 		case followUp && !st.acted:
 			rec.Outcome = "asked_back"
 		default:
@@ -460,6 +468,9 @@ func (r *Runner) think(ctx, tctx context.Context, wav []byte, st *turnState, pri
 		parts := make([]gemini.Part, 0, len(reply.Calls))
 		for _, c := range reply.Calls {
 			parts = append(parts, gemini.Part{Result: &gemini.Result{ID: c.ID, Name: c.Name, Response: r.exec(tctx, c, st)}})
+		}
+		if st.dismissed() {
+			return "", ""
 		}
 		req.Contents = append(req.Contents, gemini.Content{Role: "user", Parts: parts})
 	}

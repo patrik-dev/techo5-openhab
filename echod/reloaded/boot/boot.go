@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/safego"
 )
 
@@ -86,7 +87,7 @@ func DefaultOptions() Options {
 		StateDir:    "/data/techo-reloaded",
 		Hold:        "/run/techo5/hold",
 		SlotFile:    "/run/techo5/slot",
-		SlotsDir:    "/store/slots",
+		SlotsDir:    board.SlotsDir,
 		KernelState: "/data/techo5-linux/kernel/state",
 		Proc:        "/proc",
 		Now:         time.Now,

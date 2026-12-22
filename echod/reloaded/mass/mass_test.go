@@ -315,18 +315,18 @@ func TestControlArgs(t *testing.T) {
 func TestQueueCurrentItem(t *testing.T) {
 	var g got
 	c := serve(t, 200, fixture(t, "queue.json"), &g)
-	q, err := c.Queue(context.Background(), "abc123")
+	q, err := c.ActiveQueue(context.Background(), "abc123")
 	if err != nil || q.State != "idle" || q.Current == nil || q.Current.Name != "Testplayer" || !strings.HasPrefix(q.Current.URI, "builtin://") {
 		t.Errorf("q = %+v err = %v", q, err)
 	}
-	if g.Command != "player_queues/get" || g.Args["queue_id"] != "abc123" {
+	if g.Command != "player_queues/get_active_queue" || g.Args["player_id"] != "abc123" {
 		t.Errorf("got %+v", g)
 	}
-	if _, err := serve(t, 200, []byte("null"), nil).Queue(context.Background(), "x"); !errors.Is(err, ErrPlayerMissing) {
+	if _, err := serve(t, 200, []byte("null"), nil).ActiveQueue(context.Background(), "x"); !errors.Is(err, ErrPlayerMissing) {
 		t.Errorf("null: %v", err)
 	}
-	q, err = serve(t, 200, []byte(`{"state":"playing","current_item":null}`), nil).Queue(context.Background(), "x")
-	if err != nil || q.State != "playing" || q.Current != nil {
+	q, err = serve(t, 200, []byte(`{"queue_id":"group1","state":"playing","current_item":null}`), nil).ActiveQueue(context.Background(), "x")
+	if err != nil || q.ID != "group1" || q.State != "playing" || q.Current != nil {
 		t.Errorf("empty = %+v %v", q, err)
 	}
 }

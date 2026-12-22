@@ -416,7 +416,7 @@ func TestSwitchesAllowedItem(t *testing.T) {
 	if p := reqs[0].Contents[0].Parts; len(p) != 1 || !bytes.Equal(p[0].Audio, wav) {
 		t.Errorf("first request parts = %+v", p)
 	}
-	if len(reqs[0].Tools) != 15 {
+	if len(reqs[0].Tools) != 16 {
 		t.Errorf("%d tools", len(reqs[0].Tools))
 	}
 	// Second request: the model turn appended unchanged, then results with matching IDs.

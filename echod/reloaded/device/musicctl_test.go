@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/airplay"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/mass"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/music"
@@ -603,7 +604,7 @@ func TestSongPlayPlayerMissing(t *testing.T) {
 		if len(ma.got()) != 0 {
 			t.Errorf("MA got %v", ma.got())
 		}
-		if st := c.w.Status(); st.PlayerFound || st.Error != "Music Assistant findet den Show nicht als Lautsprecher." {
+		if st := c.w.Status(); st.PlayerFound || st.Error != "Music Assistant findet den "+board.Short+" nicht als Lautsprecher." {
 			t.Errorf("status %+v", st)
 		}
 	}

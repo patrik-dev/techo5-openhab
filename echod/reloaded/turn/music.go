@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/airplay"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/mass"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/music"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/radio"
@@ -32,6 +33,11 @@ type Music interface {
 	Resume(ctx context.Context) error
 	Next(ctx context.Context) error
 	Stop(ctx context.Context) error
+	// SongPlayOn, RadioPlayOn and StopOn do it on another speaker or group of Music Assistant, by name;
+	// on is its full name. An unknown name is a *mass.TargetError.
+	SongPlayOn(ctx context.Context, target, track, artist string) (played, on string, candidates []string, err error)
+	RadioPlayOn(ctx context.Context, target, name string) (played, on string, candidates []string, err error)
+	StopOn(ctx context.Context, target string) (on string, err error)
 	// Volume sets the level (0-10) or changes it by delta, clamped, and returns the new level.
 	Volume(level *int, delta *int) int
 	// Now is what is playing and whether it sounds (false: nothing, or paused).
@@ -82,6 +88,11 @@ func (r *Runner) musicNow() string {
 
 // musicFailed is an error result: the sentence for err (with the source that plays) and what plays now.
 func (r *Runner) musicFailed(err error) map[string]any {
+	var te *mass.TargetError
+	if errors.As(err, &te) {
+		// The model may have misheard a short name ("Nord" for "Dot"); it still has the sound.
+		return errResult("%s Klang das Gesagte wie einer dieser Namen, rufe das Werkzeug mit genau diesem Namen noch einmal auf. Sonst sage, dass es den Lautsprecher nicht gibt, und nenne die vorhandenen.", musicSentence(err))
+	}
 	t, _ := r.music.Now()
 	return errResult("%s %s", musicSentenceFor(err, t.Source), r.musicNow())
 }
@@ -98,6 +109,10 @@ func musicSentence(err error) string { return musicSentenceFor(err, "") }
 // musicSentenceFor is musicSentence for a command to source (music.Track.Source): only the sender of
 // AirPlay skips to the next song.
 func musicSentenceFor(err error, source string) string {
+	var te *mass.TargetError
+	if errors.As(err, &te) {
+		return "Diesen Lautsprecher kenne ich nicht. Es gibt: " + strings.Join(te.Names, ", ") + "."
+	}
 	switch {
 	case errors.Is(err, music.ErrUnsupported) && source == airplay.Kind:
 		return "Nächstes Lied geht hier nur am Handy."
@@ -108,11 +123,11 @@ func musicSentenceFor(err error, source string) string {
 	case errors.Is(err, mass.ErrAuth):
 		return "Music Assistant lehnt den Zugang ab – trag den Token auf der Webseite neu ein."
 	case errors.Is(err, mass.ErrPlayerMissing), errors.Is(err, mass.ErrPlayerAmbiguous):
-		return "Music Assistant findet den Show nicht als Lautsprecher."
+		return "Music Assistant findet den " + board.Short + " nicht als Lautsprecher."
 	case errors.Is(err, mass.ErrServer), errors.Is(err, mass.ErrBadAnswer):
 		return "Music Assistant hat einen Fehler gemeldet."
 	case errors.Is(err, airplay.ErrOff):
-		return "AirPlay ist auf dem Show ausgeschaltet."
+		return "AirPlay ist auf dem " + board.Short + " ausgeschaltet."
 	case errors.Is(err, radio.ErrSearchUnavailable):
 		return "Die Sendersuche ist gerade nicht erreichbar."
 	case errors.Is(err, radio.ErrUnreachable):
@@ -146,7 +161,7 @@ func (r *Runner) noMusic() map[string]any {
 	return errResult("Musik ist auf diesem Gerät nicht verfügbar; %s.", nothingPlays)
 }
 
-func (r *Runner) radioPlay(ctx context.Context, name string, st *turnState) map[string]any {
+func (r *Runner) radioPlay(ctx context.Context, name, target string, st *turnState) map[string]any {
 	if r.music == nil {
 		return r.noMusic()
 	}
@@ -154,25 +169,58 @@ func (r *Runner) radioPlay(ctx context.Context, name string, st *turnState) map[
 	if name == "" {
 		return errResult("Welcher Sender? Es fehlt der Name. %s", r.musicNow())
 	}
-	played, cands, err := r.music.RadioPlay(ctx, name)
+	target = strings.TrimSpace(target)
+	var played, on string
+	var cands []string
+	var err error
+	if target == "" {
+		played, cands, err = r.music.RadioPlay(ctx, name)
+	} else {
+		played, on, cands, err = r.music.RadioPlayOn(ctx, target, name)
+	}
 	switch {
 	case errors.Is(err, music.ErrStarting) && played != "":
 		// Started, but no sound yet: it may still fail (P3-R13).
 		st.acted = true
-		return okResult("played", played, "result", "startet: "+played+" (noch kein Ton; kann einen Moment dauern)")
+		return okResult("played", played, "result", "startet"+onText(on)+": "+played+" (noch kein Ton; kann einen Moment dauern)")
 	case err != nil:
 		return r.musicFailed(err)
 	case played != "":
 		st.acted = true
-		return okResult("played", played, "result", "spielt jetzt: "+played)
+		return okResult("played", played, "result", "spielt jetzt"+onText(on)+": "+played)
 	case len(cands) > 0:
 		return r.candidatesResult("Sender", cands)
 	}
 	return errResult("Keinen Sender namens %q gefunden. %s", name, r.musicNow())
 }
 
+// onText is " auf <speaker>" for music that plays elsewhere.
+func onText(on string) string {
+	if on == "" {
+		return ""
+	}
+	return " auf " + on
+}
+
+// musicStopOn ends the music on another speaker or group.
+func (r *Runner) musicStopOn(ctx context.Context, target string, st *turnState) map[string]any {
+	if r.music == nil {
+		return r.noMusic()
+	}
+	on, err := r.music.StopOn(ctx, target)
+	switch {
+	case errors.Is(err, music.ErrNothingPlaying):
+		return errResult("Auf %s läuft gerade nichts über Music Assistant.", on)
+	case err != nil:
+		return r.musicFailed(err)
+	}
+	st.acted = true
+	st.dismissals++ // the silence says it
+	return okResult("result", "Auf "+on+" beendet.")
+}
+
 // songPlay searches Music Assistant for track and/or artist and plays the hit on the device (P6-R6).
-func (r *Runner) songPlay(ctx context.Context, track, artist string, st *turnState) map[string]any {
+func (r *Runner) songPlay(ctx context.Context, track, artist, target string, st *turnState) map[string]any {
 	if r.music == nil {
 		return r.noMusic()
 	}
@@ -180,17 +228,25 @@ func (r *Runner) songPlay(ctx context.Context, track, artist string, st *turnSta
 	if track == "" && artist == "" {
 		return errResult("Es fehlt ein Titel oder ein Künstler. %s", r.musicNow())
 	}
-	played, cands, err := r.music.SongPlay(ctx, track, artist)
+	target = strings.TrimSpace(target)
+	var played, on string
+	var cands []string
+	var err error
+	if target == "" {
+		played, cands, err = r.music.SongPlay(ctx, track, artist)
+	} else {
+		played, on, cands, err = r.music.SongPlayOn(ctx, target, track, artist)
+	}
 	switch {
 	case errors.Is(err, music.ErrStarting) && played != "":
 		// Asked for, its audio not there yet: the radio may still play meanwhile (P6-R6).
 		st.acted = true
-		return okResult("played", played, "result", "startet: "+played+" (noch kein Ton; kann einen Moment dauern)")
+		return okResult("played", played, "result", "startet"+onText(on)+": "+played+" (noch kein Ton; kann einen Moment dauern)")
 	case err != nil:
 		return r.musicFailed(err)
 	case played != "":
 		st.acted = true
-		return okResult("played", played, "result", "spielt jetzt: "+played)
+		return okResult("played", played, "result", "spielt jetzt"+onText(on)+": "+played)
 	case len(cands) > 0:
 		return r.candidatesResult("Treffer", cands)
 	}
@@ -218,7 +274,12 @@ func (r *Runner) musicControl(ctx context.Context, name string, st *turnState) m
 	default:
 		f = r.music.Stop
 	}
-	err := f(ctx)
+	_, playing := r.music.Now()
+	err := f(ctx) // also with nothing playing: a station may be about to start
+	if name == "music_stop" && !playing {
+		st.dismissals++ // a "Stopp" that meant the conversation
+		return okResult("result", r.musicNow())
+	}
 	switch {
 	case errors.Is(err, music.ErrPending):
 		// Sent, its report not back yet: the command is the answer (I3).
@@ -228,6 +289,9 @@ func (r *Runner) musicControl(ctx context.Context, name string, st *turnState) m
 		return r.musicFailed(err)
 	}
 	st.acted = true
+	if name == "music_stop" {
+		st.dismissals++ // the silence says it
+	}
 	return okResult("result", r.musicNow())
 }
 

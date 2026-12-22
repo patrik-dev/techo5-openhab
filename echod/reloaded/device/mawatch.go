@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/api"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/mass"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/safego"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/turn"
@@ -23,7 +24,8 @@ type maClient interface {
 	Resume(ctx context.Context, queueID string) error
 	Next(ctx context.Context, queueID string) error
 	Stop(ctx context.Context, queueID string) error
-	Queue(ctx context.Context, queueID string) (mass.Queue, error)
+	ActiveQueue(ctx context.Context, playerID string) (mass.Queue, error)
+	Players(ctx context.Context) ([]mass.Player, error)
 }
 
 const (
@@ -76,6 +78,7 @@ type maWatch struct {
 	mu         sync.Mutex
 	player     *mass.Player
 	active     bool
+	activeQ    string // the queue MA plays from while active: the player's or its group's
 	activeAt   time.Time
 	activeSeen bool
 	idle       bool      // MA last said it does not send (MAIdle)
@@ -99,7 +102,7 @@ func newMAWatch(c maClient, rcv airplayRecv, name, id string, now func() time.Ti
 		now = time.Now
 	}
 	if strings.TrimSpace(name) == "" {
-		name = "Echo Show" // the receiver's own name for an empty one
+		name = board.PlayerName // the receiver's own name for an empty one
 	}
 	return &maWatch{c: c, rcv: rcv, name: name, id: strings.TrimSpace(id), now: now, tick: maWatchTick, configured: true, startedAt: now()}
 }
@@ -161,7 +164,7 @@ func (w *maWatch) find(ctx context.Context) (mass.Player, error) {
 // forgetPlayer makes the next Player look the player up again.
 func (w *maWatch) forgetPlayer() {
 	w.mu.Lock()
-	w.player = nil
+	w.player, w.activeQ = nil, ""
 	w.mu.Unlock()
 }
 
@@ -184,11 +187,34 @@ func (w *maWatch) do(ctx context.Context, f func(queueID string) error) error {
 	return err
 }
 
-// queue reads the player's queue.
+// doActive is do on the queue MA plays from here: that of the group while the device plays in one, so
+// "Stopp" ends the group's music and not only this device's part of it.
+func (w *maWatch) doActive(ctx context.Context, f func(queueID string) error) error {
+	return w.do(ctx, func(id string) error {
+		w.mu.Lock()
+		if w.activeQ != "" {
+			id = w.activeQ
+		}
+		w.mu.Unlock()
+		return f(id)
+	})
+}
+
+// playsFrom is the queue MA plays from here now; "" for none. grouped: it is a group's.
+func (w *maWatch) playsFrom(ctx context.Context) (queueID string, grouped bool) {
+	if !w.MAActive(ctx) {
+		return "", false
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.activeQ, w.activeQ != "" && w.player != nil && w.activeQ != w.player.QueueID
+}
+
+// queue reads the queue the player plays from.
 func (w *maWatch) queue(ctx context.Context) (mass.Queue, error) {
 	var q mass.Queue
 	err := w.do(ctx, func(id string) (err error) {
-		q, err = w.c.Queue(ctx, id)
+		q, err = w.c.ActiveQueue(ctx, id)
 		return err
 	})
 	return q, err
@@ -208,12 +234,16 @@ func (w *maWatch) MAActive(ctx context.Context) bool {
 	q, err := w.queue(qctx)
 	cancel()
 	a := err == nil && maPlays(q.State)
-	w.setActive(a)
+	w.setActive(a, q.ID)
 	return a
 }
 
-func (w *maWatch) setActive(a bool) {
+func (w *maWatch) setActive(a bool, queueID string) {
+	if !a {
+		queueID = ""
+	}
 	w.mu.Lock()
+	w.activeQ = queueID
 	w.active, w.activeAt, w.activeSeen = a, w.now(), true
 	w.mu.Unlock()
 }
@@ -321,7 +351,7 @@ func (w *maWatch) check(ctx context.Context, s sessionInfo) {
 		return
 	}
 	plays := maPlays(q.State)
-	w.setActive(plays)
+	w.setActive(plays, q.ID)
 	if !s.active || w.rcv == nil {
 		return // no session to label: SongPlay's mark for the next one stays
 	}

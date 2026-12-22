@@ -10,16 +10,22 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 )
 
-// isTECHO5 matches TECHO5's daemon as techo5-run starts it: /usr/local/bin/techo5 run.
+// isTECHO5 matches TECHO5's daemon as techo5-run starts it: /usr/local/bin/techo5 run on
+// the Show, /usr/local/bin/echod run on the Dot.
 func isTECHO5(args [][]byte) bool {
-	return len(args) >= 2 && string(args[0]) == "/usr/local/bin/techo5" && string(args[1]) == "run"
+	return len(args) >= 2 && string(args[0]) == board.TECHO5Daemon && string(args[1]) == "run"
 }
 
-// isTECHO5Run matches init's techo5-run (a shell script: /bin/sh /usr/local/sbin/techo5-run) before
-// it becomes TECHO5's daemon.
+// isTECHO5Run matches init's techo5-run (a shell script: /bin/sh /usr/local/sbin/techo5-run,
+// on the Dot /bin/busybox.static sh /usr/local/sbin/techo5-run) before it becomes TECHO5's daemon.
 func isTECHO5Run(args [][]byte) bool {
+	if len(args) > 2 && string(args[1]) == "sh" {
+		args = args[1:]
+	}
 	for i := 0; i < len(args) && i < 2; i++ {
 		if string(args[i]) == "/usr/local/sbin/techo5-run" {
 			return true

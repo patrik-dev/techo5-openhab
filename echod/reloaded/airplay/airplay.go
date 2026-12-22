@@ -2,7 +2,8 @@
 // 2's clock, shairport-sync receives, and what it sends plays as the music source "airplay". AirPlay 2
 // is the default; TECHO5's firewall door is opened for it only while it runs (door.go). The classic
 // receiver is optional: it takes over after three failed starts, or by setting, where its program
-// exists. No program runs as root but avahi (which drops root itself) and iptables for the door.
+// exists. No program runs as root but avahi (which drops root itself) and iptables for the door,
+// and on the Dot nqptp until it has its ports (nqptpSpec).
 //
 // Herkunft: TECHO5 internal/feature/streaming/airplay.go (runAirPlayReceiver, runAirPlay2,
 // airplaySession; Stand fefb1019). Removed: Home
@@ -21,6 +22,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/music"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/recv"
@@ -32,7 +34,7 @@ var ErrOff = errors.New("airplay: off")
 
 // The status sentences when AirPlay cannot run (P6-R1).
 var (
-	ErrNoClassic = errors.New("Klassisches AirPlay gibt es auf diesem Show nicht.")
+	ErrNoClassic = errors.New("Klassisches AirPlay gibt es auf diesem " + board.Short + " nicht.")
 	ErrWontStart = errors.New("AirPlay startet nicht.")
 )
 
@@ -123,7 +125,11 @@ type Receiver struct {
 	clock    string // where nqptp keeps the clock the receiver reads
 
 	pendingOut atomic.Pointer[os.File]
-	fellBack   atomic.Bool // AirPlay 2 would not start: classic until the receiver starts again
+	// inFlight is the audio read from the pipe and not yet queued for the speaker, in bytes; tellMu keeps
+	// what the receiver is told in order (tellPending).
+	inFlight atomic.Int64
+	tellMu   sync.Mutex
+	fellBack atomic.Bool // AirPlay 2 would not start: classic until the receiver starts again
 
 	mu         sync.Mutex
 	state      State
@@ -385,8 +391,16 @@ func (r *Receiver) runAirPlay2(ctx context.Context, pl *plumbing) (failed bool) 
 	return failed || clockFailed.Load()
 }
 
-// nqptpSpec is nqptp as the receiver user with only the right to bind low ports (P6-R2).
-func (r *Receiver) nqptpSpec() recv.Spec {
+// nqptpSpec is nqptp as the receiver user with only the right to bind low ports (P6-R2). Where the
+// kernel cannot do that (board.AmbientCaps) it starts as root and, as under TECHO5, becomes the
+// receiver user itself (-u) once it has its ports, before it reads anything from the network.
+func (r *Receiver) nqptpSpec() recv.Spec { return r.nqptpSpecFor(board.AmbientCaps) }
+
+func (r *Receiver) nqptpSpecFor(ambient bool) recv.Spec {
+	if !ambient {
+		return recv.Spec{Name: "nqptp", Path: r.o.NqptpPath, Args: []string{"-u", recv.ReceiverUser},
+			Stderr: recv.LogLines("airplay nqptp", worthLogging)}
+	}
 	return recv.Spec{Name: "nqptp", Path: r.o.NqptpPath, Stderr: recv.LogLines("airplay nqptp", worthLogging),
 		Receiver: true, AmbientCaps: []uintptr{capNetBindService}}
 }

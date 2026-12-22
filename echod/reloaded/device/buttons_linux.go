@@ -17,12 +17,22 @@ const (
 	buttonsRetryMax = 30 * time.Second
 )
 
-// volumeButtons reads the Show's buttons with TECHO5's reader (internal/hardware/buttons) and hands
-// the volume buttons' taps and repeats to v. The mute button is not claimed: its latch cuts the
+// deviceButtons reads the device's buttons with TECHO5's reader (internal/hardware/buttons) and hands
+// the volume buttons' taps and repeats to v and the action button (the Dot's; the Show has none): a
+// tap to action, a hold to hold. The mute button is not claimed: its latch cuts the
 // microphones in hardware on this board. It returns the part that reads the buttons.
-func volumeButtons(v *volumeKeys) part {
+func deviceButtons(v *volumeKeys, action, hold func()) part {
 	c := buttons.Get()
 	c.Events.Listen(func(e buttons.Event) {
+		if e.Name == buttons.Action {
+			switch e.Kind {
+			case buttons.Tap:
+				safego.Run("action button", action)
+			case buttons.Hold:
+				safego.Run("action button held", hold)
+			}
+			return
+		}
 		p, ok := volPressOf(c, e)
 		if !ok {
 			return

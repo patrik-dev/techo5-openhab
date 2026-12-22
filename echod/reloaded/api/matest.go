@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/safego"
 )
@@ -33,9 +34,9 @@ type MATestResult struct {
 
 // MAConnected is the result of a test that reached Music Assistant (of the given version).
 func MAConnected(version string, playerFound bool) MATestResult {
-	s := "Verbunden mit Music Assistant " + version + ". Der Show ist dort als Lautsprecher bekannt."
+	s := "Verbunden mit Music Assistant " + version + ". Der " + board.Short + " ist dort als Lautsprecher bekannt."
 	if !playerFound {
-		s = "Verbunden mit Music Assistant " + version + ". Der Show ist dort noch nicht bekannt – läuft AirPlay auf dem Show und ist in Music Assistant der AirPlay-Anbieter an?"
+		s = "Verbunden mit Music Assistant " + version + ". Der " + board.Short + " ist dort noch nicht bekannt – läuft AirPlay auf dem " + board.Short + " und ist in Music Assistant der AirPlay-Anbieter an?"
 	}
 	return MATestResult{OK: true, Sentence: s, Version: version, PlayerFound: playerFound}
 }

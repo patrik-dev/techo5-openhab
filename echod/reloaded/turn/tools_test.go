@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/airplay"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/gemini"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/mass"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/music"
@@ -234,6 +235,21 @@ func (m *fakeMusic) SongPlay(_ context.Context, track, artist string) (string, [
 	return m.songPlayed, m.songCands, m.songErr
 }
 
+func (m *fakeMusic) SongPlayOn(_ context.Context, target, track, artist string) (string, string, []string, error) {
+	m.calls = append(m.calls, "song "+track+"/"+artist+" on "+target)
+	return m.songPlayed, "Echo " + target, m.songCands, m.songErr
+}
+
+func (m *fakeMusic) RadioPlayOn(_ context.Context, target, name string) (string, string, []string, error) {
+	m.calls = append(m.calls, "radio "+name+" on "+target)
+	return m.radioPlayed, "Echo " + target, m.radioCands, m.radioErr
+}
+
+func (m *fakeMusic) StopOn(_ context.Context, target string) (string, error) {
+	m.calls = append(m.calls, "stop on "+target)
+	return "Echo " + target, m.ctlErr
+}
+
 func (m *fakeMusic) Pause(context.Context) error { m.calls = append(m.calls, "pause"); return m.ctlErr }
 func (m *fakeMusic) Resume(context.Context) error {
 	m.calls = append(m.calls, "resume")
@@ -424,7 +440,7 @@ func TestSongPlayToolSchema(t *testing.T) {
 		t.Errorf("description %q", tl.Description)
 	}
 	props, _ := tl.Parameters["properties"].(map[string]any)
-	if props["track"] == nil || props["artist"] == nil || len(props) != 2 {
+	if props["track"] == nil || props["artist"] == nil || props["target"] == nil || len(props) != 3 {
 		t.Errorf("properties %v", tl.Parameters)
 	}
 	if req, ok := tl.Parameters["required"]; ok && len(req.([]string)) != 0 {
@@ -480,15 +496,15 @@ func TestSongPlayResults(t *testing.T) {
 // The sentences for Music Assistant and AirPlay: fixed German, without details of the error.
 func TestMASentences(t *testing.T) {
 	for err, want := range map[error]string{
-		mass.ErrNotConfigured:                   "Music Assistant ist noch nicht eingerichtet.",
-		mass.ErrNetwork:                         "Music Assistant ist gerade nicht erreichbar.",
-		mass.ErrAuth:                            "Music Assistant lehnt den Zugang ab – trag den Token auf der Webseite neu ein.",
-		mass.ErrPlayerMissing:                   "Music Assistant findet den Show nicht als Lautsprecher.",
-		mass.ErrPlayerAmbiguous:                 "Music Assistant findet den Show nicht als Lautsprecher.",
-		mass.ErrServer:                          "Music Assistant hat einen Fehler gemeldet.",
+		mass.ErrNotConfigured:                     "Music Assistant ist noch nicht eingerichtet.",
+		mass.ErrNetwork:                           "Music Assistant ist gerade nicht erreichbar.",
+		mass.ErrAuth:                              "Music Assistant lehnt den Zugang ab – trag den Token auf der Webseite neu ein.",
+		mass.ErrPlayerMissing:                     "Music Assistant findet den " + board.Short + " nicht als Lautsprecher.",
+		mass.ErrPlayerAmbiguous:                   "Music Assistant findet den " + board.Short + " nicht als Lautsprecher.",
+		mass.ErrServer:                            "Music Assistant hat einen Fehler gemeldet.",
 		&mass.ServerError{Status: 500, Code: "x"}: "Music Assistant hat einen Fehler gemeldet.",
-		mass.ErrBadAnswer:                       "Music Assistant hat einen Fehler gemeldet.",
-		airplay.ErrOff:                          "AirPlay ist auf dem Show ausgeschaltet.",
+		mass.ErrBadAnswer:                         "Music Assistant hat einen Fehler gemeldet.",
+		airplay.ErrOff:                            "AirPlay ist auf dem " + board.Short + " ausgeschaltet.",
 	} {
 		if got := musicSentence(err); got != want {
 			t.Errorf("%v: %q", err, got)

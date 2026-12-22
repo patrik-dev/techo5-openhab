@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
@@ -16,6 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/patrik-dev/techo5-openhab/echod/internal/hardware/led"
 	"github.com/patrik-dev/techo5-openhab/echod/internal/hardware/mic"
 	"github.com/patrik-dev/techo5-openhab/echod/internal/hardware/privacy"
 	"github.com/patrik-dev/techo5-openhab/echod/internal/hardware/speaker"
@@ -25,6 +27,7 @@ import (
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/airplay"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/announce"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/api"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/boot"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/camera"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/compat"
@@ -34,6 +37,7 @@ import (
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/live"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/mass"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/music"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/nearest"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/night"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/openhab"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/panel"
@@ -181,8 +185,8 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 		}
 	}()
 
-	if layout.Board != "cronos" {
-		return errors.New("nur cronos wird unterstützt, dieses Gerät ist " + layout.Board)
+	if layout.Board != board.Name {
+		return errors.New("dieses reloaded ist für " + board.Name + ", dieses Gerät ist " + layout.Board)
 	}
 	_ = os.MkdirAll("/run/techo5", 0o755)
 	_ = os.WriteFile("/run/techo5/board", []byte(layout.Board+"\n"), 0o644)
@@ -247,13 +251,13 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 	// Gemini call is made (gemini.ErrNotConfigured); without an openHAB address nothing asks openHAB
 	// (openhab.ErrNotConfigured) and nothing follows it. Saving them on the page restarts the daemon.
 	if !cfg.Gemini.Configured() {
-		slog.Warn("gemini: not set up (no key), the Show asks for setup on its page")
+		slog.Warn("gemini: not set up (no key); set it up on the page (port 8181)")
 		runner.SetNotConfigured()
 	} else if cfg.Voice.Mode == config.ModeLive {
 		runner.SetLive(live.New(cfg.Gemini.APIKey, cfg.Gemini.LiveModel, cfg.Gemini.TTSVoice))
 	}
 	if !cfg.OpenHAB.Configured() {
-		slog.Warn("openhab: not set up (no address), the Show asks for setup on its page")
+		slog.Warn("openhab: not set up (no address); set it up on the page (port 8181)")
 	}
 	// TimeTree (read only): its section is live. The service reads it from ttSec, which follows the
 	// store, so that Available (asked on every draw of the panel) never waits for the store's lock.
@@ -285,7 +289,9 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 		disp *display.Display
 		scr  *display.Screen
 	)
-	if scr, err = display.Open(ctx); err != nil {
+	if board.HasRing {
+		slog.Info("display: no screen on this device, its ring shows the state")
+	} else if scr, err = display.Open(ctx); err != nil {
 		slog.Warn("display: cannot open the screen, running without it", "err", err)
 		scr, err = nil, nil
 	} else {
@@ -296,6 +302,13 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 		disp.SetPolicy(display.NightPolicy(sched, func() config.Display { return *levels.Load() }))
 	}
 	show := showOn(disp)
+	if board.HasRing {
+		li := newLights(led.Get(), sched.Active)
+		if !cfg.Gemini.Configured() {
+			li.setup() // no screen to say it on: orange until the page has been filled in
+		}
+		show = li.Show
+	}
 
 	// Music: radio and AirPlay through the one player. The receiver plays as the source "airplay"; a
 	// sender's slider sets the player's volume (P6-R4); its covers go to the player's store, decoded
@@ -347,6 +360,11 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 	fl := newFloor(runner, voiceBusy(sp), player.Duck)
 	a = newAssistant(cfg.Voice, runner, sp, src, w, fl, show, mout.raiseFloor)
 	a.wakeAllowed = sched.WakeAllowed
+	group := nearest.New(cfg.Nearest.Peers, cfg.API.Listen, float64(cfg.Nearest.Offset))
+	if a.group = group; group != nil {
+		src.SetStandout(true) // how well a word was heard, over this room's noise
+		slog.Info("nearest: only the best of the devices answers", "others", len(cfg.Nearest.Peers), "offset_db", cfg.Nearest.Offset)
+	}
 	a.musicOn = func() bool { _, on := player.Now(); return on }
 	// After each turn what was heard and the answer stay on the screen for 8 s.
 	runner.SetObserver(a.scene.exchange)
@@ -396,8 +414,13 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 	if logos != nil {
 		radioLogo = logos.PNG
 	}
+	var claims http.Handler // a nil *Group is not a nil Handler
+	if group != nil {
+		claims = group
+	}
 	handler := api.NewServer(api.Options{
-		API: cfg.API, Announcer: ann, Viewer: viewer,
+		Nearest: claims,
+		API:     cfg.API, Announcer: ann, Viewer: viewer,
 		Status:        withTECHO5(statusFunc(Version, started, fl, viewer, player, rcv, maW), techo5), // a nil maW: MA not set up
 		TECHO5:        techo5,
 		TECHO5Tested:  compat.SupportedTECHO5,
@@ -505,6 +528,13 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 		soft("announce", ann.Run),
 		soft("api", func(ctx context.Context) error { return api.Serve(ctx, cfg.API, handler) }),
 		soft("airplay", rcv.Run),
+		soft("nearest", func(ctx context.Context) error {
+			if group == nil {
+				<-ctx.Done()
+				return nil
+			}
+			return group.Run(ctx)
+		}),
 		// Its own part: a TimeTree failure never touches the rest of the Show.
 		soft("timetree", tt.Run),
 	}
@@ -529,14 +559,30 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 		}
 		parts = append(parts, startPanel(ctx, cfg.Panel, disp, house, runner, timers, stage, &sm, &rm, calendarModel(tt), cfg.Cameras, triggers)...)
 	}
+	if disp == nil {
+		// No panel fetches the weather then, but the voice tool still answers from it.
+		parts = append(parts, startWeather(cfg.Panel.Weather, house, runner)...)
+	}
+	if board.HasRing {
+		parts = append(parts, soft("ring", runRing(led.Get())))
+	}
 	// The volume buttons: a step of the music volume (the same as "lauter"/"leiser" and the player's
 	// - and +) with the level on the screen; over a ringing timer they stop the ring (as TECHO5).
-	parts = append(parts, volumeButtons(&volumeKeys{
+	// The Dot's action button is a wake word by hand, and stops what runs (assistant.press).
+	parts = append(parts, deviceButtons(&volumeKeys{
 		step:     func(d int) int { return mctl.Volume(nil, &d) },
 		level:    func() int { return mctl.Volume(nil, nil) },
 		stopRing: a.ringer.requestStopCurrent,
 		show:     show,
 		now:      time.Now,
+	}, a.press, func() {
+		// Without a screen a login code lasts 5 minutes from the start; this makes a new one.
+		if !cfg.Web.Enabled || disp != nil {
+			return
+		}
+		_, until := codes.Issue()
+		slog.Info("web: login code issued by the action button", "until", until.Format("15:04"))
+		show(display.NewBanner("", time.Now().Add(2*time.Second)))
 	}))
 	err = supervise(ctx, parts...)
 	switch {
@@ -668,6 +714,25 @@ func startPanel(ctx context.Context, pc config.Panel, disp *display.Display, hou
 	}
 	if len(names) > 0 || triggers.Len() > 0 { // nothing to follow otherwise
 		parts = append(parts, soft("panel-events", func(ctx context.Context) error { return panel.Watch(ctx, events, store) }))
+	}
+	return parts
+}
+
+// startWeather keeps the voice tool's weather on a device without a panel: the forecast and, from
+// openHAB, the items configured for it.
+func startWeather(wc config.WeatherCfg, house *openhab.Client, runner *turn.Runner) []part {
+	var names []string
+	for _, n := range []string{wc.TempItem, wc.HighItem, wc.LowItem} {
+		if n != "" {
+			names = append(names, n)
+		}
+	}
+	store := panel.NewStore(names)
+	ws := panel.NewWeather(wc, store, panel.OpenMeteoForecast)
+	runner.SetWeather(ws)
+	parts := []part{soft("weather", ws.Run)}
+	if len(names) > 0 && house.Configured() {
+		parts = append(parts, soft("weather-events", func(ctx context.Context) error { return panel.Watch(ctx, house, store) }))
 	}
 	return parts
 }

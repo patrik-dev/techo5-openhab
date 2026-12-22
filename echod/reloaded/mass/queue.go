@@ -4,6 +4,7 @@ import "context"
 
 // Queue is the state of a player queue.
 type Queue struct {
+	ID      string
 	State   string
 	Current *Item
 }
@@ -40,26 +41,28 @@ func (c *Client) Stop(ctx context.Context, queueID string) error {
 	return c.control(ctx, "stop", queueID)
 }
 
-// Queue reads the queue's state and current item; an unknown queue is ErrPlayerMissing.
-func (c *Client) Queue(ctx context.Context, queueID string) (Queue, error) {
-	if queueID == "" {
+// ActiveQueue reads the queue the player plays from: its own, or that of the group it plays in; an
+// unknown player is ErrPlayerMissing.
+func (c *Client) ActiveQueue(ctx context.Context, playerID string) (Queue, error) {
+	if playerID == "" {
 		return Queue{}, ErrPlayerMissing
 	}
 	var raw struct {
+		ID      string `json:"queue_id"`
 		State   string `json:"state"`
 		Current *struct {
 			Name      string   `json:"name"`
 			MediaItem *rawItem `json:"media_item"`
 		} `json:"current_item"`
 	}
-	null, err := c.call(ctx, "player_queues/get", map[string]any{"queue_id": queueID}, &raw)
+	null, err := c.call(ctx, "player_queues/get_active_queue", map[string]any{"player_id": playerID}, &raw)
 	if err != nil {
 		return Queue{}, queueErr(err)
 	}
 	if null {
 		return Queue{}, ErrPlayerMissing
 	}
-	q := Queue{State: raw.State}
+	q := Queue{ID: raw.ID, State: raw.State}
 	if raw.Current != nil {
 		it := Item{Name: raw.Current.Name}
 		if m := raw.Current.MediaItem; m != nil {

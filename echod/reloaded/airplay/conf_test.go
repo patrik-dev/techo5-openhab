@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/patrik-dev/techo5-openhab/echod/internal/layout"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
 )
 
@@ -83,7 +84,7 @@ func TestConfNameQuotedAndCut40(t *testing.T) {
 	if len(n) > layout.LabelMax-len("AABBCCDDEEFF@") || !utf8.ValidString(n) || !strings.HasPrefix(wide, n) || n == "" {
 		t.Errorf("wide name cut to %q (%d bytes)", n, len(n))
 	}
-	if confName("") != "Echo Show" || confName("  ") != "Echo Show" {
+	if confName("") != board.PlayerName || confName("  ") != board.PlayerName {
 		t.Errorf("empty name is %q", confName(""))
 	}
 }

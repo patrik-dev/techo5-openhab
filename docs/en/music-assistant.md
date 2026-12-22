@@ -135,6 +135,13 @@ longer answers. Delete it in MA under Settings > Players (open the player > gear
 current one reappears by itself while the Show runs. If the name is not unique, enter the player ID on the
 Show's settings page under Music Assistant > Erweitert (advanced).
 
+**Several devices and groups:** every device with reloaded (Show, Dot) appears as its own player; enter address
+and token (section 5) on each. Create a group in MA under Settings > Players with the provider "Sync Group
+Player" and add the AirPlay players. Its name is the one you say.
+
+**In the Spotify app:** in the plugin "Spotify Connect", under "Connected players", choose every player and
+group that is to appear there. In the app they are called, for example, "Echo Dot | Music Assistant".
+
 ## 5. Address and token for the Show
 
 1. In MA: Settings > Profile > Security > create a long-lived access token. The token is shown only once.

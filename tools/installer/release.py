@@ -9,7 +9,11 @@ import urllib.request
 # The repository slug lives here and only here (plan 7); --repo overrides it.
 REPO = "patrik-dev/techo5-openhab"
 
-ASSETS = ("reloaded-arm", "compat.json", "SHA256SUMS")
+# The binary, the list of tested TECHO5 versions and the board it must name, per device (--device).
+ASSETS = {
+    "show": ("reloaded-arm", "compat.json", "cronos"),
+    "dot": ("reloaded-dot-arm", "compat-dot.json", "biscuit"),
+}
 
 
 class ReleaseError(Exception):
@@ -79,40 +83,44 @@ def check(name, data, sums):
                            "Prüfsumme stimmt nicht: es wurde nichts hochgeladen.".format(name, want, got))
 
 
-def download(repo, tag, dest, fetch=fetch_url):
+def download(repo, tag, dest, fetch=fetch_url, device="show"):
     """Downloads the release's files into dest and checks them. Returns (binary path, compat list)."""
     sums = parse_sums(fetch(asset_url(repo, tag, "SHA256SUMS")).decode("utf-8", errors="replace"))
+    binary_name, compat_name, board = ASSETS[device]
     files = {}
-    for name in ("reloaded-arm", "compat.json"):
+    for name in (binary_name, compat_name):
         data = fetch(asset_url(repo, tag, name))
         check(name, data, sums)
         files[name] = data
-    binary = os.path.join(dest, "reloaded-arm")
+    binary = os.path.join(dest, binary_name)
     with open(binary, "wb") as f:
-        f.write(files["reloaded-arm"])
-    return binary, parse_compat(files["compat.json"])
+        f.write(files[binary_name])
+    return binary, parse_compat(files[compat_name], board)
 
 
-def check_local(path, sums_path):
+def check_local(path, sums_path, device="show"):
     """--file/--sums: the file must match its line in the sums file (by its own name, else the
-    line for reloaded-arm)."""
+    line for the release's binary)."""
     with open(path, "rb") as f:
         data = f.read()
     with open(sums_path, "rb") as f:
         sums = parse_sums(f.read().decode("utf-8", errors="replace"))
     name = os.path.basename(path)
-    if name not in sums and "reloaded-arm" in sums:
-        name = "reloaded-arm"
+    if name not in sums and ASSETS[device][0] in sums:
+        name = ASSETS[device][0]
     check(name, data, sums)
 
 
-def parse_compat(data):
-    """compat.json ({"techo5": [...], "board": "cronos"}) as the list of tested TECHO5 versions."""
+def parse_compat(data, board=None):
+    """compat.json ({"techo5": [...], "board": "cronos"}) as the list of tested TECHO5 versions.
+    With board, a file for another board is refused."""
     try:
         v = json.loads(data.decode("utf-8") if isinstance(data, bytes) else data)
         versions = v["techo5"]
         if not isinstance(versions, list) or not all(isinstance(x, str) for x in versions):
             raise ValueError("techo5 is not a list of strings")
+        if board is not None and v["board"] != board:
+            raise ValueError("it is for board {}, not {}".format(v["board"], board))
         return versions
     except (ValueError, KeyError, TypeError) as e:
         raise ReleaseError("compat.json unreadable: {}".format(e))
@@ -120,12 +128,17 @@ def parse_compat(data):
 
 # The same match as compat.ReadTECHO5 in Go (echod/reloaded/compat/compat.go): Go's \d and \s are
 # ASCII, and its $ without (?m) is the end of the text only.
-_DAEMON_VERSION = re.compile(rb"daemon echod version (v[0-9]+\.[0-9]+\.[0-9]+)(?:[\t\n\f\r ]|\Z|\()")
+# The patterns are board.ReleaseVersion (echod/reloaded/board).
+_RELEASE_VERSION = {
+    "show": re.compile(rb"daemon echod version (v[0-9]+\.[0-9]+\.[0-9]+)(?:[\t\n\f\r ]|\Z|\()"),
+    "dot": re.compile(rb"\Atecho5-dot (v[0-9]+\.[0-9]+\.[0-9]+)(?:[\t\n\f\r ]|\Z|\()"),
+}
 
 
-def parse_techo5_release(data):
-    """The TECHO5 daemon version in /etc/techo5-release ("daemon echod version vX.Y.Z"), or None."""
+def parse_techo5_release(data, device="show"):
+    """The TECHO5 daemon version in /etc/techo5-release ("daemon echod version vX.Y.Z", on a
+    Dot "techo5-dot vX.Y.Z"), or None."""
     if isinstance(data, str):
         data = data.encode("utf-8")
-    m = _DAEMON_VERSION.search(data)
+    m = _RELEASE_VERSION[device].search(data)
     return m.group(1).decode("ascii") if m else None

@@ -96,9 +96,9 @@ class Ssh:
             self.check_tools()
         return [self._ssh] + ssh_args(self.key) + [self._target(), command]
 
-    def run_raw(self, command, stdin=None):
+    def run_raw(self, command, stdin=None, timeout=COMMAND_TIMEOUT):
         """Runs command on the Show; returns the Result whatever the exit code."""
-        return self.runner.run(self.argv(command), stdin, timeout=COMMAND_TIMEOUT)
+        return self.runner.run(self.argv(command), stdin, timeout=timeout)
 
     def run(self, command, stdin=None):
         """Runs command; its output as text. A non-zero exit raises SshError."""
@@ -124,6 +124,14 @@ class Ssh:
             r = self.runner.run([self._scp] + tail, timeout=COPY_TIMEOUT)
         if r.rc != 0:
             raise SshError("scp failed with exit code {}{}".format(r.rc, _detail(r.err)))
+
+    def copy_stdin(self, local_path, remote_path):
+        """The file through ssh's stdin, for a device without scp (the Dot)."""
+        with open(local_path, "rb") as f:
+            data = f.read()
+        r = self.run_raw("cat > " + remote_path, data, timeout=COPY_TIMEOUT)
+        if r.rc != 0:
+            raise SshError("upload failed with exit code {}{}".format(r.rc, _detail(r.err)))
 
 
 def bracket(host):

@@ -35,7 +35,8 @@ const (
 // before its track is over, unless the sender said it paused.
 var setAside = 2 * time.Second
 
-// pendingEvery is how often the source tells the AirPlay 2 receiver how much is still to be heard.
+// pendingEvery is how often the source tells the AirPlay 2 receiver how much is still to be heard while
+// no audio moves; every chunk read or queued tells it at once (tookIn, passed).
 const pendingEvery = 100 * time.Millisecond
 
 var errOutput = errors.New("airplay: sound output failed")
@@ -64,14 +65,17 @@ func (r *Receiver) pace(ctx context.Context, p *pacer, n int) {
 // pump reads shairport-sync's audio until r ends, handing it to the AirPlay source (deliver).
 func (r *Receiver) pump(ctx context.Context, rd io.Reader) {
 	buf := make([]byte, 16384)
+	r.inFlight.Store(0)
 	var drain pacer
 	for {
 		n, err := rd.Read(buf)
 		if n > 0 {
+			r.tookIn(n)
 			if r.deliver(ctx, buf[:n]) {
 				drain = pacer{}
 			} else {
 				r.pace(ctx, &drain, n)
+				r.passed(n)
 			}
 		}
 		if err != nil {
@@ -82,7 +86,8 @@ func (r *Receiver) pump(ctx context.Context, rd io.Reader) {
 
 // deliver hands chunk to the AirPlay source, starting one (which ends the radio) when the audio is
 // asked for: not silenced, and not set aside after something else took the speaker. It says whether the
-// chunk was taken; one that was not is thrown away at real time by the caller.
+// chunk was taken (the source then counts it out of flight); one that was not is thrown away at real
+// time by the caller.
 func (r *Receiver) deliver(ctx context.Context, chunk []byte) bool {
 	r.mu.Lock()
 	now := r.now()
@@ -197,8 +202,8 @@ func (s *source) metaFunc() func(music.Track) {
 }
 
 // Run plays what shairport-sync sends, resampled to 48 kHz, until ctx ends, the receiver ends the
-// track (session over, silenced), or the sender is quiet for setAside without having paused. Every
-// pendingEvery it tells the AirPlay 2 receiver how much is still to be heard.
+// track (session over, silenced), or the sender is quiet for setAside without having paused. With every
+// chunk, and every pendingEvery, it tells the AirPlay 2 receiver how much is still to be heard.
 func (s *source) Run(ctx context.Context, out music.Sink, meta func(music.Track)) error {
 	defer close(s.done)
 	defer func() { s.r.detach(s, ctx.Err() != nil && !s.ended()) }()
@@ -235,12 +240,14 @@ func (s *source) Run(ctx context.Context, out music.Sink, meta func(music.Track)
 			quiet.Reset(setAside)
 		case c := <-s.in:
 			quiet.Reset(setAside)
+			n := len(*c)
 			s.mu.Lock()
 			muted := s.localPaused
 			s.mu.Unlock()
 			if muted {
-				s.r.pace(ctx, &drop, len(*c))
+				s.r.pace(ctx, &drop, n)
 				putChunk(c)
+				s.r.passed(n)
 				continue
 			}
 			drop = pacer{}
@@ -254,9 +261,12 @@ func (s *source) Run(ctx context.Context, out music.Sink, meta func(music.Track)
 			rest = append(rest[:0], work[whole:]...)
 			o = conv.Run(pcm, o[:0])
 			if len(o) == 0 {
+				s.r.passed(n)
 				continue
 			}
-			if err := out.WritePCM(o); err != nil {
+			err := out.WritePCM(o)
+			s.r.passed(n)
+			if err != nil {
 				if ctx.Err() != nil {
 					return nil
 				}
@@ -273,14 +283,32 @@ func (s *source) Run(ctx context.Context, out music.Sink, meta func(music.Track)
 	}
 }
 
-// tellPending writes how much of the audio queued so far is still to be heard, for the AirPlay 2
-// receiver (SPS_STDOUT_DELAY_FILE), while it runs.
+// tookIn counts n bytes read from the receiver's pipe and tells the receiver at once: it sees they have
+// left the pipe, and what it is not told of it takes for played. Told only every 100 ms it saw itself up
+// to 300 ms off, kept correcting what was right, and skipped: heard as soon as a second speaker plays
+// along.
+func (r *Receiver) tookIn(n int) {
+	r.inFlight.Add(int64(n))
+	r.tellPending()
+}
+
+// passed counts n bytes out of flight, queued for the speaker or thrown away, and tells the receiver.
+func (r *Receiver) passed(n int) {
+	r.inFlight.Add(-int64(n))
+	r.tellPending()
+}
+
+// tellPending writes how much of the audio taken so far is still to be heard, queued or on its way to
+// the queue, for the AirPlay 2 receiver (SPS_STDOUT_DELAY_FILE), while it runs.
 func (r *Receiver) tellPending() {
+	r.tellMu.Lock()
+	defer r.tellMu.Unlock()
 	f := r.pendingOut.Load()
 	if f == nil || r.o.Pending == nil {
 		return
 	}
-	writePending(f, r.o.Pending(), r.now())
+	flying := time.Duration(max(r.inFlight.Load(), 0)) * time.Second / bytesPerSecond
+	writePending(f, r.o.Pending()+flying, r.now())
 }
 
 // writePending writes the delay file as TECHO5 does (airplayPending): nanoseconds pending and the

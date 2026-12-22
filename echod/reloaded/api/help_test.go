@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 )
 
 // helpPages are the help texts the page shows under "Hilfe".
@@ -183,7 +185,7 @@ func TestHelpMentionsRadioView(t *testing.T) {
 			t.Errorf("musik: no %q", want)
 		}
 	}
-	if !strings.Contains(files["einstellungen"], "Die ersten 6 liegen auf den Radio-Tasten des Show.") {
+	if !strings.Contains(files["einstellungen"], "Die ersten 6 liegen auf den Radio-Tasten des "+board.Short+".") {
 		t.Error("einstellungen: no sentence on the first six favorites")
 	}
 }

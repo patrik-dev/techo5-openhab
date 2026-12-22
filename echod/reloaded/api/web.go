@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/patrik-dev/techo5-openhab/echod/internal/lib/mdi"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/camera"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/openhab"
@@ -106,7 +107,7 @@ func (s *server) serveWeb(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		h.Set("Content-Type", f[1])
-		_, _ = w.Write(b)
+		_, _ = w.Write(forDevice(r.URL.Path, b, board.Short, board.HasRing))
 		return
 	}
 	if r.URL.Path == fontPath { // the icon font, for the tile icons the page offers
