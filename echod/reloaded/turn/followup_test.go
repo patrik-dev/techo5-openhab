@@ -168,9 +168,11 @@ func TestLiveFollowUpReopensWithoutExchange(t *testing.T) {
 	e.r.Handle(context.Background(), question, Meta{})
 	recvSetup(t, setups)
 	e.r.HandlePrepared(context.Background(), question, Meta{FollowUp: true}, e.r.Prepare(context.Background()))
-	recvSetup(t, setups)
-	if second := recvSetup(t, setups); !strings.Contains(second, "Gehört: „Mach das Licht an.“") {
-		t.Errorf("reopened session instruction %q", second)
+	// The dropped session and the reopened one are served at the same time: either may report first.
+	const heard = "Gehört: „Mach das Licht an.“"
+	one, two := recvSetup(t, setups), recvSetup(t, setups)
+	if strings.Contains(one, heard) == strings.Contains(two, heard) {
+		t.Errorf("want one of the two sessions to carry the exchange, got %q and %q", one, two)
 	}
 	if srv.Sessions() != 3 {
 		t.Errorf("%d sessions", srv.Sessions())

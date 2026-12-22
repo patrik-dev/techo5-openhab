@@ -31,13 +31,13 @@ type Server struct {
 	closed   int // sessions the client closed
 }
 
-// New starts a server; it is closed when the test ends. It allows ws:// for
-// the realtime client while the test runs and restores the setting after.
+// The servers here are ws://, which the realtime client refuses otherwise. Set once, before any test, and
+// never back: a session a test gave up on may still be opening, and read it, when the test ends.
+func init() { realtime.Insecure = true }
+
+// New starts a server; it is closed when the test ends.
 func New(t testing.TB, script Script) *Server {
 	t.Helper()
-	was := realtime.Insecure
-	realtime.Insecure = true
-	t.Cleanup(func() { realtime.Insecure = was })
 	s := &Server{}
 	up := websocket.Upgrader{}
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
