@@ -157,3 +157,30 @@ func TestBetter(t *testing.T) {
 		t.Error("a group without peers")
 	}
 }
+
+// A device that speaks and did not hear the word itself was most likely what the other one heard.
+func TestAnotherOnesVoiceIsNoWakeWord(t *testing.T) {
+	a, b := pair(t)
+	speaking := true
+	b.speaks = func() bool { return speaking }
+	if d := get(t, a.Claim("alexa", RankIdle, 23, 13)); d.Won || d.Why != "another one is speaking" {
+		t.Errorf("idle: %+v", d)
+	}
+	if d := get(t, a.Claim("alexa", RankTalking, 23, 13)); !d.Won {
+		t.Errorf("it speaks itself, the word interrupts it: %+v", d)
+	}
+	speaking = false
+	if d := get(t, a.Claim("alexa", RankIdle, 23, 13)); !d.Won {
+		t.Errorf("the other one is quiet: %+v", d)
+	}
+}
+
+// Someone interrupts the device that speaks: it hears the word itself and keeps it.
+func TestSpeakingDeviceIsInterrupted(t *testing.T) {
+	a, b := pair(t)
+	b.speaks = func() bool { return true }
+	ca, cb := a.Claim("alexa", RankIdle, 30, 20), b.Claim("alexa", RankTalking, 5, 2)
+	if da, db := get(t, ca), get(t, cb); da.Won || !db.Won {
+		t.Errorf("a %+v, b %+v", da, db)
+	}
+}

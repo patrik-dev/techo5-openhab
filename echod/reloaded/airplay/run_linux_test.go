@@ -14,6 +14,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/recv"
 )
 
@@ -40,6 +41,9 @@ func TestCapNetBindServiceIsTheKernels(t *testing.T) {
 // CAP_NET_BIND_SERVICE as its ambient capability. Needs root and a user streaming (the device, or a
 // container: useradd -r streaming); skipped otherwise.
 func TestNqptpRunsAsStreamingWithBindCap(t *testing.T) {
+	if !board.AmbientCaps {
+		t.Skip("this board's nqptp starts as root and drops it itself")
+	}
 	if os.Geteuid() != 0 {
 		t.Skip("needs root")
 	}

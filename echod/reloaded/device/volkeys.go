@@ -105,6 +105,7 @@ func (v *volumeKeys) handle(p volPress) {
 	v.stepped[p.key] = now
 	v.mu.Unlock()
 	level := v.step(delta)
+	slog.Info("volume button", "delta", delta, "repeat", p.repeat, "level", level)
 	v.indicate(level)
 }
 

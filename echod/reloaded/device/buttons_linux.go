@@ -23,6 +23,7 @@ const (
 // microphones in hardware on this board. It returns the part that reads the buttons.
 func deviceButtons(v *volumeKeys, action, hold func()) part {
 	c := buttons.Get()
+	keepFrom(&c.Events, func(e buttons.Event) bool { return e.Name == buttons.VolumeUp || e.Name == buttons.VolumeDown })
 	c.Events.Listen(func(e buttons.Event) {
 		if e.Name == buttons.Action {
 			switch e.Kind {

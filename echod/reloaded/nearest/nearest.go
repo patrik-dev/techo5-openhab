@@ -62,9 +62,12 @@ type Claim struct {
 }
 
 // reply answers a claim: Taken if this device already answers the word, else its own claim, if any.
+// Speaking says that this device speaks and did not hear the word itself: what the other one heard was
+// most likely this device's voice.
 type reply struct {
-	Taken bool   `json:"taken,omitempty"`
-	Claim *Claim `json:"claim,omitempty"`
+	Taken    bool   `json:"taken,omitempty"`
+	Claim    *Claim `json:"claim,omitempty"`
+	Speaking bool   `json:"speaking,omitempty"`
 }
 
 // Better reports whether a heard the word better than b. It is a total order for different senders, so
@@ -117,6 +120,7 @@ type Group struct {
 	auto   bool
 	port   string
 	offset float64
+	speaks func() bool // this device speaks now; nil: never
 	client *http.Client
 
 	net   mdns
@@ -142,6 +146,8 @@ type Options struct {
 	Listen string
 	// Offset is added to this device's score.
 	Offset float64
+	// Speaking reports that this device speaks, or did a moment ago. Called from any goroutine.
+	Speaking func() bool
 }
 
 // New makes the group; nil with neither peers nor discovery.
@@ -159,7 +165,7 @@ func New(o Options) *Group {
 	id := make([]byte, 8)
 	_, _ = rand.Read(id)
 	return &Group{
-		id: hex.EncodeToString(id), name: o.Name, peers: o.Peers, auto: o.Discover, port: port, offset: o.Offset,
+		id: hex.EncodeToString(id), name: o.Name, peers: o.Peers, auto: o.Discover, port: port, offset: o.Offset, speaks: o.Speaking,
 		net: realMDNS{}, after: time.After, poke: make(chan struct{}, 1),
 		fixed: map[netip.Addr]string{}, found: map[netip.Addr]found{},
 		client: &http.Client{Timeout: Window, Transport: &http.Transport{MaxIdleConnsPerHost: 2, IdleConnTimeout: 10 * time.Minute}},
@@ -296,6 +302,8 @@ func (g *Group) tell(c *contest) {
 				g.settle(c, false, "already answered")
 			case r.Claim != nil && r.Claim.Word == c.mine.Word:
 				g.weigh(c, ip, *r.Claim)
+			case r.Speaking && c.mine.Rank == RankIdle: // while both speak the word still interrupts this one
+				g.settle(c, false, "another one is speaking")
 			}
 		})
 	}
@@ -381,7 +389,7 @@ func (g *Group) took(ip netip.Addr, c Claim) reply {
 	g.heard[ip] = arrived{c, now}
 	m := g.last
 	if m == nil || m.mine.Word != c.Word || now.Sub(m.at) >= same {
-		return reply{}
+		return reply{Speaking: g.speaks != nil && g.speaks()}
 	}
 	g.weigh(m, ip, c)
 	if !m.open && m.won {

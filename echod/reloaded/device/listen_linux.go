@@ -228,6 +228,8 @@ type assistant struct {
 	// group is the other devices that hear the wake word too; nil: none. decide is the contest with them
 	// about the last one: until it ends nothing is heard, but what is said is kept in pre.
 	group *nearest.Group
+	// spoke is when this device last spoke, for the others (nearest.Options.Speaking).
+	spoke lastSpoke
 	// readNotice reads the house's message out if there is one; nil: none is followed.
 	readNotice func() bool
 	decide     *decision
@@ -381,6 +383,10 @@ func (a *assistant) syncRound() {
 
 func (a *assistant) onFrame(ctx context.Context, f []int16) {
 	a.frames++
+	// A timer's ring is no speech: nobody hears a wake word in it, and it may go on for a minute.
+	if !a.ringer.ringing() && a.busy() {
+		a.spoke.mark(time.Now())
+	}
 	for _, s := range f {
 		a.peak = max(a.peak, math.Abs(float64(s)))
 	}

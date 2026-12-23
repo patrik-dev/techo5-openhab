@@ -381,7 +381,8 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 	a = newAssistant(cfg.Voice, runner, sp, src, w, fl, show, mout.raiseFloor)
 	a.wakeAllowed = sched.WakeAllowed
 	group := nearest.New(nearest.Options{Peers: cfg.Nearest.Peers, Discover: cfg.Nearest.Discover, Name: cfg.AirPlay.Name,
-		Listen: cfg.API.Listen, Offset: float64(cfg.Nearest.Offset)})
+		Listen: cfg.API.Listen, Offset: float64(cfg.Nearest.Offset),
+		Speaking: func() bool { return a.spoke.within(time.Now(), spokeFor) }})
 	if a.group = group; group != nil {
 		src.SetStandout(true) // how well a word was heard, over this room's noise
 		slog.Info("nearest: only the best of the devices answers", "discover", cfg.Nearest.Discover, "entered", len(cfg.Nearest.Peers), "offset_db", cfg.Nearest.Offset)
