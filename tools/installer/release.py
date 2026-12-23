@@ -13,6 +13,7 @@ REPO = "patrik-dev/techo5-openhab"
 ASSETS = {
     "show": ("reloaded-arm", "compat.json", "cronos"),
     "dot": ("reloaded-dot-arm", "compat-dot.json", "biscuit"),
+    "dot5": ("reloaded-dot5-arm", "compat-dot5.json", "cannoli"),
 }
 
 
@@ -132,12 +133,13 @@ def parse_compat(data, board=None):
 _RELEASE_VERSION = {
     "show": re.compile(rb"daemon echod version (v[0-9]+\.[0-9]+\.[0-9]+)(?:[\t\n\f\r ]|\Z|\()"),
     "dot": re.compile(rb"\Atecho5-dot (v[0-9]+\.[0-9]+\.[0-9]+)(?:[\t\n\f\r ]|\Z|\()"),
+    "dot5": re.compile(rb"\Atecho5-cannoli (v[0-9]+\.[0-9]+\.[0-9]+)(?:[\t\n\f\r ]|\Z|\()"),
 }
 
 
 def parse_techo5_release(data, device="show"):
     """The TECHO5 daemon version in /etc/techo5-release ("daemon echod version vX.Y.Z", on a
-    Dot "techo5-dot vX.Y.Z"), or None."""
+    Dot "techo5-dot vX.Y.Z", on a Dot 5 "techo5-cannoli vX.Y.Z"), or None."""
     if isinstance(data, str):
         data = data.encode("utf-8")
     m = _RELEASE_VERSION[device].search(data)

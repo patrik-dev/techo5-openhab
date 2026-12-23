@@ -48,7 +48,7 @@ Unter **Musik** legst du **Radio-Favoriten** an: Du suchst den Sender dort einfa
 Adresse des Streams und das Logo kommen vom freien Senderverzeichnis Radio-Browser. Einen Favoriten nimmt
 der Show immer zuerst. Beim Vergleich zählen Groß- und Kleinschreibung, Umlaute, Leerzeichen und ein
 vorangestelltes „Radio“ nicht: „Radio SWR 3“ findet den Favoriten „SWR3“. Was du anlegen und sortieren
-kannst, steht unter [Radio-Favoriten](einstellungen.md#musik).
+kannst, steht unter [Radio-Favoriten](einstellungen.md#radio-favoriten).
 
 Ohne passenden Favoriten sucht der Show im freien Senderverzeichnis im Internet. Bricht ein Sender ab,
 verbindet der Show bis zu dreimal neu; danach sagt er, dass der Sender nicht erreichbar ist.

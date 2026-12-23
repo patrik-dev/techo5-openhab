@@ -48,7 +48,7 @@ Options for `install` and `update`:
 
 | Option | Meaning |
 |---|---|
-| `--device dot` | For an Echo Dot (2nd gen), see [Echo Dot](#echo-dot). The default is `show`. |
+| `--device dot`, `--device dot5` | For an Echo Dot, 2nd gen (`dot`) or 5th gen (`dot5`), see [Echo Dot](#echo-dot). The default is `show`. |
 | `--version v1.2.3` | This release instead of the latest. |
 | `--file reloaded-arm --sums SHA256SUMS` | A file of your own instead of a download, for example one you built (below). Both together; not with `--version`. |
 | `--force` | Install even on a TECHO5 version this release was not tested with (or whose version is unknown). At your own risk. |
@@ -59,8 +59,8 @@ tested or unknown (without `--force`).
 
 ## Echo Dot
 
-reloaded also runs on a 2nd gen Echo Dot (`biscuit`) with TECHO5 Dot. Every command takes `--device dot`
-there. This is a preview; it differs from the Show:
+reloaded also runs on a 2nd gen (`biscuit`) and a 5th gen Echo Dot (`cannoli`) with TECHO5 Dot. Every command
+takes `--device dot` or `--device dot5` there. This is a preview; it differs from the Show:
 
 - There is no screen: the **ring** shows listening, thinking, timers and the volume. Breathing orange means
   the Gemini key is missing.
@@ -70,16 +70,26 @@ there. This is a preview; it differs from the Show:
 - **Internet radio** plays MP3 stations only; stations with AAC or HLS do not show up in the search.
 - The panel, the door picture and everything else that needs a screen are left out.
 
-To build it yourself: as below, with `go build -tags dot … -o ../dist/reloaded-dot-arm ./cmd/reloaded`.
+**Amazon's wake word engine (optional):** the settings page offers "Alexa – zusammen mit Amazons Erkennung" (together
+with Amazon's) under **Weckwort**. Then the engine from Amazon's Fire OS, which is still on the Dot, listens too. The
+device copies it to `/data/techo-reloaded/amazon` the first time (24 to 33 MB; 45 MB have to be free). reloaded does not
+ship it and downloads nothing; if Fire OS has been overwritten, the choice is missing. It takes about 40 % of one
+processor core all the time. Whenever it does not run, the usual engine listens alone.
+
+To build it yourself: as below, with `go build -tags dot … -o ../dist/reloaded-dot-arm ./cmd/reloaded`,
+for the 5th gen with `-tags dot,cannoli … -o ../dist/reloaded-dot5-arm`.
 
 ## Several devices
 
-When several devices hear "Alexa", only the one that heard you best answers. Each has to know the others for
-that: on every settings page, under **Sprache** (voice), enter the addresses of the other devices (up to 8,
-separated by commas). If a device answers too often or too rarely, **Vorrang dieses Geräts** (this device's
-priority) shifts that by a few dB.
+When several devices hear "Alexa", only the one that heard you best answers. There is nothing to set up:
+devices with reloaded in the same home network find each other, usually within half a minute. The settings page
+shows under **Mehrere Geräte im Haus** (several devices) which ones were found. If a device answers too often or too rarely, **Vorrang
+dieses Geräts** (this device's priority) shifts that by a few dB.
 
-- Give the devices fixed addresses in your router. If one changes, both answer again until you enter the new one.
+- If a device is not found (another network, some guest Wi-Fis), enter the address there and here, each on the
+  other's page (up to 8, separated by commas).
+- Anyone on the Wi-Fi could pose as a device and keep the others from answering, nothing more. To rule that out,
+  switch off **Andere Geräte automatisch finden** (find other devices automatically) and enter the addresses.
 - The chime comes up to 0.3 s later than with a single device.
 - Music on a certain device or in a group: see [Music](music.md).
 

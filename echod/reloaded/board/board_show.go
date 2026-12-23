@@ -1,4 +1,4 @@
-//go:build !dot
+//go:build !dot && !cannoli
 
 package board
 
@@ -14,6 +14,12 @@ const (
 	TECHO5Daemon = "/usr/local/bin/techo5"
 	// SlotsDir holds the state of TECHO5's system slots.
 	SlotsDir = "/store/slots"
+
+	// TriesPath, TriesBlock, TriesHealthy: the Show has no count of unhealthy boots of a good slot, only
+	// the tries of a slot on trial, which reloaded leaves to TECHO5 (boot.Preflight).
+	TriesPath    = ""
+	TriesBlock   = 0
+	TriesHealthy = ""
 
 	// HasRing: the device shows its state on a ring of lights instead of a screen.
 	HasRing = false

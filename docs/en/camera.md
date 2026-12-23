@@ -25,7 +25,7 @@ picture after logging in, it fits.
 
 1. On the door station, create a user of its own for viewing only (recommended), and give the station a
    fixed address in your router.
-2. On the Show's settings page under **Zugänge → Kameras** (access → cameras), choose "+ Kamera" and enter:
+2. On the Show's settings page under **Kameras** (cameras), choose "+ Kamera" and enter:
    - **Name**, such as `haustuer`; openHAB names it later in `POST /api/camera`;
    - **Adresse** (address): host name or IP only (`192.0.2.30` or `door.local`), without `http://`, user or
      password; snapshot and live picture use the standard ports (80 and 554);

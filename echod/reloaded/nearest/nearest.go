@@ -2,8 +2,9 @@
 // tells the others how well it heard it, and the best one answers. A device stands down only if another
 // one says so in time; with the others off, unreachable or silent it answers after Window at the latest.
 //
-// The devices talk to each other over their HTTP server (POST Path) and take claims only from the
-// addresses in the configuration (nearest.peers). Nothing but the numbers of a Claim is sent.
+// The devices find each other in the home network (discover.go); more can be entered by address
+// (nearest.peers). They talk over their HTTP server (POST Path) and take claims only from devices that
+// were found or entered. Nothing but the numbers of a Claim is sent.
 //
 // Herkunft: the idea and the comparison (Better) are TECHO5's internal/feature/nearest, which itself
 // depends on Home Assistant and features reloaded does not have.
@@ -111,32 +112,56 @@ type arrived struct {
 // Group is this device among the others.
 type Group struct {
 	id     string
+	name   string
 	peers  []string
+	auto   bool
 	port   string
 	offset float64
 	client *http.Client
 
+	net   mdns
+	after func(time.Duration) <-chan time.Time
+	poke  chan struct{} // an unknown device sent a claim: look for it
+
 	mu    sync.Mutex
-	addrs map[netip.Addr]string // the peers' addresses, with the port to reach them on
+	fixed map[netip.Addr]string // the configured peers' addresses, with the port to reach them on
+	found map[netip.Addr]found  // the devices that were found (discover.go)
+	addrs map[netip.Addr]string // both, made by merge
 	last  *contest
 	heard map[netip.Addr]arrived
 }
 
-// New makes the group with the peers' host names or addresses (each with or without a port); nil
-// without peers. listen is this device's own listen address: the others are taken to use the same port.
-// offset is added to this device's score.
-func New(peers []string, listen string, offset float64) *Group {
-	if len(peers) == 0 {
+// Options says who the others are.
+type Options struct {
+	// Peers are host names or addresses of other devices, each with or without a port.
+	Peers []string
+	// Discover finds the others in the home network and lets them find this one, by Name.
+	Discover bool
+	Name     string
+	// Listen is this device's own listen address: the devices in Peers are taken to use the same port.
+	Listen string
+	// Offset is added to this device's score.
+	Offset float64
+}
+
+// New makes the group; nil with neither peers nor discovery.
+func New(o Options) *Group {
+	host, port := "", "8181"
+	if h, p, err := net.SplitHostPort(o.Listen); err == nil && p != "" {
+		host, port = h, p
+	}
+	if ip, err := netip.ParseAddr(host); err == nil && ip.IsLoopback() || host == "localhost" {
+		o.Discover = false // nobody could reach it
+	}
+	if len(o.Peers) == 0 && !o.Discover {
 		return nil
 	}
 	id := make([]byte, 8)
 	_, _ = rand.Read(id)
-	port := "8181"
-	if _, p, err := net.SplitHostPort(listen); err == nil && p != "" {
-		port = p
-	}
 	return &Group{
-		id: hex.EncodeToString(id), peers: peers, port: port, offset: offset,
+		id: hex.EncodeToString(id), name: o.Name, peers: o.Peers, auto: o.Discover, port: port, offset: o.Offset,
+		net: realMDNS{}, after: time.After, poke: make(chan struct{}, 1),
+		fixed: map[netip.Addr]string{}, found: map[netip.Addr]found{},
 		client: &http.Client{Timeout: Window, Transport: &http.Transport{MaxIdleConnsPerHost: 2, IdleConnTimeout: 10 * time.Minute}},
 		addrs:  map[netip.Addr]string{}, heard: map[netip.Addr]arrived{},
 	}
@@ -144,6 +169,14 @@ func New(peers []string, listen string, offset float64) *Group {
 
 // Run keeps the peers' addresses up to date until ctx ends.
 func (g *Group) Run(ctx context.Context) error {
+	if g.auto {
+		done := make(chan struct{})
+		safego.Go("nearest discover", func() {
+			defer close(done)
+			g.discover(ctx)
+		})
+		defer func() { <-done }() // it takes this device's announcement back
+	}
 	for {
 		wait := resolveEvery
 		if !g.resolve(ctx) {
@@ -181,13 +214,14 @@ func (g *Group) resolve(ctx context.Context) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if failed { // keep what was known: a router that restarts must not split the group
-		for ip, port := range g.addrs {
+		for ip, port := range g.fixed {
 			if _, ok := addrs[ip]; !ok {
 				addrs[ip] = port
 			}
 		}
 	}
-	g.addrs = addrs
+	g.fixed = addrs
+	g.merge()
 	return !failed
 }
 
@@ -323,6 +357,7 @@ func (g *Group) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, known := g.addrs[ip]
 	g.mu.Unlock()
 	if err != nil || !known {
+		g.lookSoon()
 		http.Error(w, "unknown device", http.StatusForbidden)
 		return
 	}

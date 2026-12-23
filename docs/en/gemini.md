@@ -9,7 +9,7 @@ says how to get one, what it costs, what goes to Google, and which models are us
 
 1. Open [Google AI Studio](https://aistudio.google.com/apikey) with a Google account and create an API key
    ("Create API key").
-2. Enter it on the Show's settings page under **Zugänge** (access), or answer the installer's question for
+2. Enter it on the Show's settings page under **Gemini**, or answer the installer's question for
    it. The page never shows it again; the Show sends it only in the header `x-goog-api-key`, never in a URL.
 
 ## Costs and limits

@@ -47,7 +47,7 @@ type Config struct {
 	TimeTree TimeTree `json:"timetree"`
 	// Panel is the control panel: tiles, power pills and the weather line.
 	Panel Panel `json:"panel"`
-	// Nearest names the other devices that listen for the same wake word: only the best one answers.
+	// Nearest is about the other devices that listen for the same wake word: only the best one answers.
 	Nearest Nearest `json:"nearest"`
 	// Night is the night mode: dark screen, wake word and announcement quiet time.
 	Night Night `json:"night"`
@@ -58,11 +58,13 @@ type Config struct {
 // peerName is a host name or IPv4 address, maybe with a port.
 var peerName = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?(:[0-9]{1,5})?$`)
 
-// Nearest lists the other devices (host names or addresses, maybe with a port) that also run reloaded.
-// Each must list the others. Offset (dB, -20 to 20) makes this device win more or less often.
+// Nearest is about the other devices that also run reloaded. With Discover (the default) those in the home
+// network find each other; Peers lists others by host name or address, maybe with a port, and each must
+// list the others. Offset (dB, -20 to 20) makes this device win more or less often.
 type Nearest struct {
-	Peers  []string `json:"peers"`
-	Offset int      `json:"offset"`
+	Discover bool     `json:"discover"`
+	Peers    []string `json:"peers"`
+	Offset   int      `json:"offset"`
 }
 
 // Night screens: a dark clock, the panel dimmed, or the backlight off.
@@ -492,6 +494,7 @@ func defaultConfig() Config {
 	var c Config
 	c.Announce.Volume = 6
 	c.Announce.RingInQuiet = true
+	c.Nearest.Discover = true
 	c.Display.Brightness = 160
 	c.Display.IdleBrightness = 40
 	c.Music.Volume = 4

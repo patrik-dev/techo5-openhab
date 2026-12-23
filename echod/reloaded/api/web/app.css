@@ -55,6 +55,8 @@ body:not(.logged-in) .nav-setting { display: none; }
 .nav-brand strong { font-size: 20px; letter-spacing: -.01em; }
 .nav-brand span { color: var(--sub); font-size: 14px; }
 .nav-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.nav-group { padding: 14px 12px 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--sub); }
+.nav-group:first-child { padding-top: 0; }
 .nav-help { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--glass-line); }
 body:not(.logged-in) .nav-help { margin-top: 0; padding-top: 0; border-top: 0; }
 .nav-link {
@@ -70,6 +72,8 @@ h1 { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em
 h2 { font-size: 22px; margin: 0 0 8px; }
 h3 { font-size: 15px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--sub); margin: 26px 0 10px; }
 h3:first-child { margin-top: 4px; }
+h2.group { margin: 30px 4px 12px; font-size: 22px; }
+h2.group:first-child { margin-top: 0; }
 .sub { margin: 4px 0 0; color: var(--sub); font-size: 15px; }
 .hint { color: var(--sub); font-size: 14px; margin: 4px 0 10px; display: block; }
 .error { color: var(--error); font-size: 14px; margin: 6px 0 0; }
@@ -259,6 +263,8 @@ details.advanced[open] > summary::before { content: "\25BE"; }
 details.advanced[open] > summary { margin-bottom: 8px; }
 details.advanced.has-error > summary::after { content: " – bitte prüfen"; color: var(--error); margin-left: 6px; }
 .test-result { margin: 12px 0 0; padding: 12px 14px; border-radius: var(--radius-s); background: var(--glass-2); border: 1px solid var(--glass-line); font-size: 15px; }
+#ma-groups-note { margin: 0 0 12px; }
+.switch-row.off { opacity: .5; cursor: default; }
 .test-result.good { background: rgba(76, 217, 100, .14); border-color: rgba(76, 217, 100, .45); }
 .test-result.warn { background: rgba(255, 204, 0, .14); border-color: rgba(255, 204, 0, .45); }
 .test-result.bad { background: var(--error-bg); border-color: rgba(255, 90, 90, .5); }
@@ -388,7 +394,7 @@ h3.with-help .help-btn { width: 26px; height: 26px; font-size: 13px; letter-spac
   }
   .nav-toggle[aria-expanded="true"] { background: #fff; color: var(--on-text); }
   .nav-list { display: none; width: 100%; padding: 6px 0 4px; }
-  .nav-list.open { display: flex; }
+  .nav-list.open { display: flex; max-height: calc(100vh - 76px); max-height: calc(100dvh - 76px); overflow-y: auto; overscroll-behavior: contain; }
   .nav-help { margin-top: 6px; padding-top: 6px; }
   body.logged-in #help-open { display: none; } /* Hilfe is in the menu */
   .top { flex-wrap: wrap; }

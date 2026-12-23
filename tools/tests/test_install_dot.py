@@ -43,5 +43,31 @@ class DotTest(unittest.TestCase):
         self.assertNotIn("swap", dot.labels)
 
 
+class Dot5Test(unittest.TestCase):
+    """--device dot5: the 5th gen Dot's own files; neither Dot takes the other's."""
+
+    def setUp(self):
+        self.env = Env()
+        self.addCleanup(self.env.close)
+        files = {"reloaded-dot5-arm": BINARY, "compat-dot5.json": b'{"techo5":["v1.0.113"],"board":"cannoli"}'}
+        self.env.assets.update(files)
+        self.env.assets["SHA256SUMS"] = sums_for(files)
+
+    def test_install(self):
+        dot = FakeShow(release=b"techo5-cannoli v1.0.113 (ff8bd2f)\n", has_config=True)
+        code, out, err = run(self.env, dot, "install", "--device", "dot5")
+        self.assertEqual(code, 0, err)
+        self.assertEqual([u.rsplit("/", 1)[1] for u in self.env.fetched],
+                         ["SHA256SUMS", "reloaded-dot5-arm", "compat-dot5.json"])
+        self.assertEqual(dot.uploads, [])  # no scp
+        self.assertIn(device.LOGIN_CODE, out)
+
+    def test_other_dot(self):
+        dot = FakeShow(release=DOT_RELEASE, has_config=True)
+        code, _, _ = run(self.env, dot, "install", "--device", "dot5")
+        self.assertEqual(code, 3)
+        self.assertNotIn("swap", dot.labels)
+
+
 if __name__ == "__main__":
     unittest.main()

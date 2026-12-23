@@ -19,6 +19,7 @@ import (
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/camera"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/nearest"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/openhab"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/settings"
 )
@@ -71,6 +72,8 @@ var webRoutes = map[string]webRoute{
 	"/web/restart":        {http.MethodPost, (*server).restart},
 	"/web/fallback/clear": {http.MethodPost, (*server).clearFallback},
 	"/web/ma/test":        {http.MethodPost, (*server).maTest},
+	"/web/ma/groups":      {http.MethodGet, (*server).maGroups},
+	"/web/ma/group":       {http.MethodPost, (*server).maGroup},
 	"/web/radio/search":   {http.MethodGet, (*server).radioSearch},
 	"/web/radio/logo":     {http.MethodGet, (*server).radioLogo},
 }
@@ -297,8 +300,12 @@ type configAnswer struct {
 	Tested []string `json:"techo5_tested"`
 	// AirPlay is the receiver's state (left out where the daemon has none).
 	AirPlay *AirPlay `json:"airplay,omitempty"`
+	// WakeEngine is the state of Amazon's wake word engine (left out while it is not chosen).
+	WakeEngine string `json:"wake_engine,omitempty"`
 	// TimeTree is the TimeTree link's state (left out where the daemon has none).
 	TimeTree *TimeTree `json:"timetree_status,omitempty"`
+	// NearestFound is the other devices found in the home network.
+	NearestFound []nearest.Peer `json:"nearest_found,omitempty"`
 }
 
 // getConfig answers the configuration without its secrets (which are only reported as set or not)
@@ -313,8 +320,14 @@ func (s *server) getConfig(w http.ResponseWriter, _ *http.Request, _, _ string) 
 	if s.o.Fallback != nil {
 		a.Fallback = s.o.Fallback()
 	}
+	if s.o.WakeEngine != nil {
+		a.WakeEngine = s.o.WakeEngine()
+	}
 	if s.o.AirPlay != nil {
 		a.AirPlay = s.o.AirPlay()
+	}
+	if s.o.NearestFound != nil {
+		a.NearestFound = s.o.NearestFound()
 	}
 	if s.o.TimeTree != nil {
 		a.TimeTree = s.o.TimeTree()
@@ -529,7 +542,7 @@ func (s *server) items(w http.ResponseWriter, r *http.Request, _, _ string) {
 	defer cancel()
 	list, err := s.o.Items(ctx)
 	if errors.Is(err, openhab.ErrNotConfigured) {
-		fail(w, http.StatusServiceUnavailable, "openHAB ist noch nicht eingerichtet – bitte unter „Zugänge“ Adresse und Token eintragen")
+		fail(w, http.StatusServiceUnavailable, "openHAB ist noch nicht eingerichtet – bitte unter „openHAB“ Adresse und Token eintragen")
 		return
 	}
 	if err != nil {

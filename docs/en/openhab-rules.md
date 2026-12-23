@@ -12,7 +12,7 @@ German, so the announcement texts are German.
 
 ## Storing the token (never in the rule text)
 
-Create the token on the Show's settings page under **Zugänge** (access), "API-Token neu erzeugen" (create
+Create the token on the Show's settings page under **API-Token**, "API-Token neu erzeugen" (create
 a new API token); it is shown exactly once. In openHAB it does **not** belong in a rule, but in one of two
 places:
 
@@ -166,7 +166,7 @@ rules.JSRule({
   quota is used up, there is only the chime and the banner. In quiet time only the banner. Fixed texts
   (like the ones above) therefore pay off: from the second time on they come from the cache. Frequent
   texts can be made in advance under `announce.phrases` in the device configuration (settings page,
-  **Anzeige & Ansagen**).
+  **Ansagen**).
 - While an announcement speaks, the device does not react to "Alexa" (the wake word is ignored and noted in
   the log); afterwards as usual.
 

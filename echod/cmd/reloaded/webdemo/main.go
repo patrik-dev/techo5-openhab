@@ -20,12 +20,16 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/api"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/mass"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/nearest"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/openhab"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/safego"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/settings"
@@ -110,6 +114,54 @@ func demoLogo() []byte {
 	return b.Bytes()
 }
 
+// demoGroups is a made-up Music Assistant whose groups can be changed; nothing leaves the PC.
+type demoGroups struct {
+	mu     sync.Mutex
+	n      int
+	groups []mass.Group
+}
+
+var demoMA = &demoGroups{groups: []mass.Group{{ID: "g0", Name: "Überall", Members: []string{"show", "dot"}}}}
+
+func (d *demoGroups) Groups(context.Context) ([]mass.Speaker, []mass.Group, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return []mass.Speaker{
+		{ID: "dot", Name: "Echo Dot", Available: true, Fits: []string{"show", "dot5"}},
+		{ID: "dot5", Name: "Echo Dot 5", Available: true, Fits: []string{"show", "dot"}},
+		{ID: "show", Name: "Echo Show", Available: true, Fits: []string{"dot", "dot5"}},
+		{ID: "cast", Name: "Fernseher", Available: true, Fits: []string{"cast2"}},
+		{ID: "cast2", Name: "Küchenradio", Available: true, Fits: []string{"cast"}},
+	}, slices.Clone(d.groups), nil
+}
+
+func (d *demoGroups) CreateGroup(_ context.Context, name string, members []string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.n++
+	d.groups = append(d.groups, mass.Group{ID: fmt.Sprintf("g%d", d.n), Name: name, Members: members})
+	return nil
+}
+
+func (d *demoGroups) ChangeGroup(_ context.Context, id, name string, members []string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for i := range d.groups {
+		if d.groups[i].ID == id {
+			d.groups[i].Name, d.groups[i].Members = name, members
+			return nil
+		}
+	}
+	return mass.ErrGroup
+}
+
+func (d *demoGroups) RemoveGroup(_ context.Context, id string) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.groups = slices.DeleteFunc(d.groups, func(g mass.Group) bool { return g.ID == id })
+	return nil
+}
+
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8187", "address of the page")
 	side := flag.String("side", "127.0.0.1:8188", "address of the login codes")
@@ -147,7 +199,7 @@ func main() {
 			Items: func(context.Context) ([]openhab.Item, error) {
 				return demoItems, nil
 			},
-			Models:   func() []string { return []string{"alexa", "hey_jarvis"} },
+			Models:   func() []string { return []string{"alexa", "hey_jarvis", "vendor_alexa"} },
 			Codes:    codes,
 			Sessions: sessions,
 			Restart:  store.RequestRestart,
@@ -159,8 +211,13 @@ func main() {
 				}
 				return api.MAConnected("2.0-demo", true)
 			},
+			MAGroups:   demoMA,
+			WakeEngine: func() string { return map[bool]string{true: "running"}[c.Wake.Model == "vendor_alexa"] },
 			AirPlay: func() *api.AirPlay {
 				return &api.AirPlay{Enabled: c.AirPlay.Enabled, Running: c.AirPlay.Enabled, Mode: c.AirPlay.Mode}
+			},
+			NearestFound: func() []nearest.Peer {
+				return []nearest.Peer{{Name: "Echo Dot Küche", Address: "192.0.2.20"}, {Name: "Echo Show", Address: "192.0.2.21"}}
 			},
 			// Made-up stations and one made-up logo; no network.
 			RadioSearch: demoHits,

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/nearest"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/openhab"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/settings"
 )
@@ -1192,6 +1193,20 @@ const secTimeTree = "TIMETREE-SECRET-XYZ5"
 func timeTreeConfig() string {
 	return strings.Replace(webConfig(true), ` "web":`, ` "timetree": {"enabled": true, "email": "kalender@example.invalid", "password": "`+secTimeTree+`"},
  "web":`, 1)
+}
+
+// The page shows the other devices found; without any, or without the part, the answer has none.
+func TestConfigAnswerNearest(t *testing.T) {
+	found := []nearest.Peer{{Name: "Küche", Address: "192.0.2.7"}}
+	e := newWebEnvWith(t, webConfig(true), func(o *Options) { o.NearestFound = func() []nearest.Peer { return found } })
+	c := e.login()
+	if _, raw := e.getConfig(c); !strings.Contains(raw, `"nearest_found":[{"name":"Küche","address":"192.0.2.7"}]`) || !strings.Contains(raw, `"discover":true`) {
+		t.Errorf("answer: %s", raw)
+	}
+	found = nil
+	if _, raw := e.getConfig(c); strings.Contains(raw, "nearest_found") {
+		t.Errorf("answer: %s", raw)
+	}
 }
 
 func TestConfigAnswerTimeTree(t *testing.T) {

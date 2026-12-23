@@ -34,6 +34,8 @@ import sys
 from pathlib import Path
 
 AUTHOR_NAME = "patrik-dev"
+# Every public commit says so in its message.
+AI_NOTE = "Created with AI assistance (Claude).\n\nCo-Authored-By: Claude <noreply@anthropic.com>"
 FIRST_MESSAGE = "Initial public release"
 TAG_RE = re.compile(r"^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?$")
 SECRET_KEY_RE = re.compile(r"token|secret|key|password|api_key", re.IGNORECASE)
@@ -472,7 +474,7 @@ def write_tree(out, files, first, message, email):
     env = dict(os.environ)
     env.update({"GIT_AUTHOR_NAME": AUTHOR_NAME, "GIT_AUTHOR_EMAIL": email,
                 "GIT_COMMITTER_NAME": AUTHOR_NAME, "GIT_COMMITTER_EMAIL": email})
-    git(out, "commit", "-q", "-m", message, env=env)
+    git(out, "commit", "-q", "-m", message, "-m", AI_NOTE, env=env)
     return True
 
 
@@ -513,7 +515,7 @@ def main(argv=None):
         message = FIRST_MESSAGE if first or first is None and not args.tag else "Release %s" % args.tag
         file_literals = literals
         meta_literals = [l for l in literals if l.kind != "email"]
-        metadata = [("(commit message)", message, True), ("(author name)", AUTHOR_NAME, True)]
+        metadata = [("(commit message)", message + "\n\n" + AI_NOTE, True), ("(author name)", AUTHOR_NAME, True)]
         if args.tag:
             metadata.append(("(tag)", args.tag, True))
         if args.email:

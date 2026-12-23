@@ -10,7 +10,7 @@ So bedienst du den Echo Show im Alltag: mit der Stimme, am Bildschirm und über 
 3. Endet die Antwort mit einer Frage, antwortest du einfach, ohne noch einmal „Alexa“ zu sagen.
 4. Klingelt ein Timer, sagst du „Alexa, stopp“ oder tippst auf „Stopp“.
 
-Was die Stimme schalten darf, legt openHAB fest (und auf dieser Seite unter **Sprache** die Freigaben).
+Was die Stimme schalten darf, legt openHAB fest (und auf dieser Seite der Abschnitt **Was die Sprache schalten darf**).
 Die Befehle für Musik stehen unter [Musik](musik.md#musik-per-sprache). Mit TimeTree beantwortet der Show
 auch Fragen zu euren Terminen, etwa „Was steht morgen an?“ oder „Wann ist der Zahnarzt?“.
 
@@ -53,8 +53,8 @@ unverändert. Siehe [Kacheln](einstellungen.md#kacheln).
 ### Das Schloss auf einer Kachel
 
 Ein **Schloss** heißt: Dieses Gerät darf die Sprachsteuerung nicht schalten, also schaltet es auch das
-Bedienfeld nicht. Das legt die Freigabe in openHAB fest (und, falls gesetzt, die Freigaben unter
-**Sprache**). Änderungen in openHAB wirken nach spätestens 10 Minuten.
+Bedienfeld nicht. Das legt die Freigabe in openHAB fest (und, falls gesetzt, die Auswahl unter
+**Was die Sprache schalten darf**). Änderungen in openHAB wirken nach spätestens 10 Minuten.
 
 ## Kalender-Seite
 
@@ -109,7 +109,7 @@ Zahnrad ein.
 
 Meldet openHAB eine Ansage, etwa „Es hat an der Haustür geklingelt“, spricht der Show sie (nachts nur als
 Banner). Ist eine Kamera eingerichtet, zeigt er dazu das Bild der Türkamera, so lange wie bei der Kamera unter
-**Zugänge** eingestellt.
+**Kameras** eingestellt.
 
 Eine Kamera kann auch ein **Auslöse-Item** haben, einen Schalter (Switch) aus openHAB, zum Beispiel die
 Klingel oder einen Bewegungsmelder. Schaltet das Item auf AN, zeigt der Show das Bild dieser Kamera. Eine Regel

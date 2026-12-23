@@ -25,7 +25,7 @@ Schnappschuss-Adresse nach der Anmeldung als Bild, passt es.
 
 1. Auf der Türstation einen eigenen Benutzer nur zum Ansehen anlegen (empfohlen) und ihr im Router eine
    feste Adresse geben.
-2. Auf der Einstellungsseite des Show unter **Zugänge → Kameras** „+ Kamera“ wählen und eintragen:
+2. Auf der Einstellungsseite des Show unter **Kameras** „+ Kamera“ wählen und eintragen:
    - **Name**, etwa `haustuer`; den nennt openHAB später in `POST /api/camera`;
    - **Adresse**: nur Rechnername oder IP (`192.0.2.30` oder `tuer.local`), ohne `http://`, Benutzer oder
      Passwort; Schnappschuss und Live-Bild nutzen die Standard-Ports (80 und 554);

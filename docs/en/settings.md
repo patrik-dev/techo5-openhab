@@ -29,13 +29,13 @@ Einstellungsseite." (I am not set up yet. Open the settings page.) on the screen
 it says "Dieser Show ist noch nicht eingerichtet" (this Show is not set up yet).
 
 1. Log in as described above.
-2. Open **Zugänge** (access): enter the openHAB address (such as `http://openhab.local:8080`) and an
-   openHAB API token, and the Gemini key.
+2. Under **openHAB**, enter the address (such as `http://openhab.local:8080`) and an
+   openHAB API token; under **Gemini**, the key.
 3. **Speichern** (save). The Show restarts and connects.
 
 Each works on its own as well: without Gemini, the panel already switches openHAB; without openHAB, the
 voice already answers questions. Afterwards, create the Show's own API token (for announcements and the
-camera from openHAB) under **Zugänge**.
+camera from openHAB) under **API-Token**.
 
 ## What the page has
 
@@ -44,19 +44,32 @@ jumps there. From about 1000 points wide the page uses the width: tiles, station
 cameras stand side by side, short fields in two columns. On a phone (up to 700 points) everything stays in
 one column, and the sections are listed at the top under "Bereiche" (sections).
 
+The cards come in groups: **Bedienfeld** (panel: tiles to cameras), **Wetter & Kalender** (weather and
+calendar), **Sprache** (voice), **Musik** (music), **Ton & Ruhe** (sound and quiet: volume, announcements,
+night) and **Verbindungen** (connections: openHAB, Gemini, several devices, API token). A device without a
+screen has no Bedienfeld group.
+
 | Card | Contents |
 |---|---|
 | **Kacheln** (tiles) | Search for an item and add it; choose name, icon and kind for each tile. Change the order by dragging a tile by its handle ☰ or by tapping ↑ and ↓ (on a phone). Also the grid: columns (3–5), rows (2–3). If a name from openHAB is too long for the tile, enter a shorter one here; it applies to the panel only. |
 | **Strom-Anzeigen** (power readings) | up to three power items with name and icon |
+| **Bildschirm** (screen) | brightness, idle brightness |
+| **Kameras** (cameras) | address, access, stream and display time for each camera, optionally a trigger item |
 | **Wetter** (weather) | latitude/longitude (Open-Meteo) or items of your own |
-| **Musik** (music) | radio favourites: search for a station (from 2 characters, at most 8 hits, Radio-Browser) and add it, change the order (↑ ↓ always, dragging only with a mouse; the first 6 are on the buttons of the radio view), entry by hand folded away; start volume, music while listening ("Musik beim Zuhören", 0 to 10) (Spotify and AirPlay: the Music Assistant and AirPlay cards) |
-| **Nacht** (night) | night mode on/off, from/to, screen (dark clock, dimmed, off), night brightness, voice control at night, door chime in quiet time |
-| **Anzeige & Ansagen** (display and announcements) | brightness, idle brightness, announcement volume, banner duration, fixed announcement sentences |
-| **Sprache** (voice) | wake word, sensitivity, permissions: which items the voice may switch (empty = all that openHAB allows) |
-| **Music Assistant** | server address (for example `http://192.0.2.20:8095`), token (write only), under "Erweitert" (advanced) the player ID, and the button **Verbindung testen** (test connection) |
 | **TimeTree (inoffiziell)** (unofficial) | on/off, e-mail and password (write only) of the TimeTree account the calendar is read from, and a line with how the sync is going; see [TimeTree](timetree.md) |
+| **Weckwort** (wake word) | wake word and sensitivity: fixed steps, or "Eigener Wert …" (own value) with a slider from 0.4 to 0.99 (smaller = hears more, but triggers by mistake more often; "Normal" is 0.85). On the Dots also "Alexa – zusammen mit Amazons Erkennung" (together with Amazon's): the engine from the device's own Fire OS listens too, either one is enough |
+| **Was die Sprache schalten darf** (what the voice may switch) | permissions: which items the voice may switch (empty = all that openHAB allows) |
+| **Radio-Favoriten** (radio favourites) | search for a station (from 2 characters, at most 8 hits, Radio-Browser) and add it, change the order (↑ ↓ always, dragging only with a mouse; the first 6 are on the buttons of the radio view), entry by hand folded away |
+| **Music Assistant** | server address (for example `http://192.0.2.20:8095`), token (write only), under "Erweitert" (advanced) the player ID, and the button **Verbindung testen** (test connection) |
+| **Lautsprecher-Gruppen** (speaker groups) | create, rename and delete groups in Music Assistant and choose their speakers. Applies at once, without saving; the token has to be an administrator's |
 | **AirPlay** | AirPlay on/off, name, mode (AirPlay 2, recommended, or classic) and a line with its state |
-| **Zugänge** (access) | openHAB address and token, Gemini key, cameras (each optionally with a trigger item), new API token |
+| **Lautstärke** (volume) | start volume, music while listening, announcement volume (0 to 10 each) |
+| **Ansagen** (announcements) | banner duration, fixed announcement sentences |
+| **Nacht** (night) | night mode on/off, from/to, screen (dark clock, dimmed, off), night brightness, voice control at night, door chime in quiet time |
+| **openHAB** | address and token |
+| **Gemini** | API key |
+| **Mehrere Geräte im Haus** (several devices at home) | automatic discovery with the devices found, addresses by hand, priority of this device |
+| **API-Token** | create a new token for openHAB |
 
 **Music Assistant:** enter the address the way Music Assistant opens in the browser (with `http` and the
 port, in your own network only), and the long-lived token from MA (setup: [Music Assistant](music-assistant.md)).
@@ -71,7 +84,7 @@ program for it is on the Show. The state is shown on the card ("läuft als AirPl
 or an error). The name appears on the iPhone and in MA (at most 40 characters). Changes on both cards
 restart the Show.
 
-**Cameras** (under Zugänge): name, address, user and password of a Dahua door station, stream (main or
+**Cameras** (Kameras): name, address, user and password of a Dahua door station, stream (main or
 sub) and how long the picture stays; setup in [Camera](camera.md). **A camera's trigger item**
 (optional): a switch (Switch) from openHAB, chosen by searching its name or label (the list shows Switch
 items only), or "keins" (none). When the item turns ON, the Show shows this camera's picture, as if
@@ -116,7 +129,7 @@ These settings apply **at once**, without a restart:
 - Radio favourites (search, add, sort, remove)
 - TimeTree (on/off, e-mail, password)
 
-All other changes (tiles, announcements, voice, access, cameras, Music Assistant, AirPlay) need a
+All other changes (tiles, announcements, voice, openHAB, Gemini, cameras, Music Assistant, AirPlay) need a
 **restart**. The page then shows:
 
 > Wird übernommen – der Show startet neu (ca. 15 s), Musik stoppt.

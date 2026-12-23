@@ -138,6 +138,9 @@ func wakeModels() []string {
 			}
 		}
 	}
+	if amazonOffered() {
+		ids = append(ids, amazonModel)
+	}
 	sort.Strings(ids)
 	return ids
 }
@@ -210,6 +213,10 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 	w, err := loadWake(cfg.Wake)
 	if err != nil {
 		return err
+	}
+	if cfg.Wake.Model == amazonModel {
+		w.amazon = startAmazonWake(ctx)
+		cleanup = append(cleanup, func() { w.amazon.close(amazonStop) })
 	}
 
 	sp := speaker.Get()
@@ -339,9 +346,12 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 	var (
 		maC maClient
 		maW *maWatch
+		// maGroups is for the page's groups; no client leaves it a nil interface.
+		maGroups api.MAGroups
 	)
 	if cfg.MusicAssistant.Configured() {
 		cl := mass.New(cfg.MusicAssistant.URL, cfg.MusicAssistant.Token, nil)
+		maGroups = cl
 		maC = cl
 		maW = newMAWatch(cl, rcv, cfg.AirPlay.Name, cfg.MusicAssistant.Player, time.Now)
 	}
@@ -360,10 +370,11 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 	fl := newFloor(runner, voiceBusy(sp), player.Duck)
 	a = newAssistant(cfg.Voice, runner, sp, src, w, fl, show, mout.raiseFloor)
 	a.wakeAllowed = sched.WakeAllowed
-	group := nearest.New(cfg.Nearest.Peers, cfg.API.Listen, float64(cfg.Nearest.Offset))
+	group := nearest.New(nearest.Options{Peers: cfg.Nearest.Peers, Discover: cfg.Nearest.Discover, Name: cfg.AirPlay.Name,
+		Listen: cfg.API.Listen, Offset: float64(cfg.Nearest.Offset)})
 	if a.group = group; group != nil {
 		src.SetStandout(true) // how well a word was heard, over this room's noise
-		slog.Info("nearest: only the best of the devices answers", "others", len(cfg.Nearest.Peers), "offset_db", cfg.Nearest.Offset)
+		slog.Info("nearest: only the best of the devices answers", "discover", cfg.Nearest.Discover, "entered", len(cfg.Nearest.Peers), "offset_db", cfg.Nearest.Offset)
 	}
 	a.musicOn = func() bool { _, on := player.Now(); return on }
 	// After each turn what was heard and the answer stay on the screen for 8 s.
@@ -419,14 +430,15 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 		claims = group
 	}
 	handler := api.NewServer(api.Options{
-		Nearest: claims,
-		API:     cfg.API, Announcer: ann, Viewer: viewer,
+		Nearest: claims, NearestFound: group.Found,
+		API: cfg.API, Announcer: ann, Viewer: viewer,
 		Status:        withTECHO5(statusFunc(Version, started, fl, viewer, player, rcv, maW), techo5), // a nil maW: MA not set up
 		TECHO5:        techo5,
 		TECHO5Tested:  compat.SupportedTECHO5,
 		Settings:      store,
 		Items:         house.Items,
 		Models:        wakeModels,
+		WakeEngine:    w.amazon.State,
 		Codes:         codes,
 		Sessions:      api.OpenSessions(webSessionsPath, time.Now),
 		Hostnames:     hostnames(),
@@ -434,6 +446,7 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 		Now:           time.Now,
 		Fallback:      fallbackText,
 		ClearFallback: clearFallback,
+		MAGroups:      maGroups,
 		MATest:        newMATest(func() string { return store.Get().AirPlay.Name }),
 		AirPlay:       airplayPart(rcv),
 		RadioSearch:   radioSearch,

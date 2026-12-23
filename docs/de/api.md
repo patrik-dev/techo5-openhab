@@ -9,7 +9,7 @@ Beispielregeln für openHAB stehen unter [openHAB-Regeln](openhab-regeln.md).
 ## Anmeldung
 
 Jede Anfrage braucht den Header `Authorization: Bearer <TOKEN>`. Den Token erzeugt die Einstellungsseite
-(**Zugänge**, „API-Token neu erzeugen“); er hat mindestens 32 Zeichen und steht auf dem Show nur in
+(**API-Token**, „API-Token neu erzeugen“); er hat mindestens 32 Zeichen und steht auf dem Show nur in
 `config.json` (Modus 0600). Ohne oder mit falschem Token
 antwortet das Gerät mit `401` und `WWW-Authenticate: Bearer`.
 
@@ -63,7 +63,7 @@ curl -X POST http://show.local:8181/api/camera/close -H "Authorization: Bearer <
 ### Alternative: Auslöse-Item (ohne Regel in openHAB)
 
 Statt einer Regel, die `POST /api/camera` aufruft, kann jede Kamera ein optionales **Auslöse-Item** haben
-(`cameras.<name>.trigger_item`, auf der Konfigurationsseite unter **Zugänge → Kameras** wählbar). Erlaubt sind
+(`cameras.<name>.trigger_item`, auf der Konfigurationsseite unter **Kameras** wählbar). Erlaubt sind
 nur Items vom Typ **Switch**. Wechselt das Item auf `ON` (von `OFF`, `NULL` oder `UNDEF`), zeigt der Show
 diese Kamera für ihre `view_seconds`, genau wie `POST /api/camera` ohne `seconds`: gleiche Priorität, gleiches
 Verhalten nachts und in der Ruhezeit, ein erneutes Auslösen während das Bild läuft verlängert es nur.
@@ -154,6 +154,8 @@ Menschen steht unter [Einstellungen](einstellungen.md); hier nur die Übersicht 
 | `POST /web/restart` | Neustart des Dienstes anfordern |
 | `POST /web/fallback/clear` | Den Hinweis „Zuletzt hat TECHO5 übernommen“ löschen („Gelesen“): entfernt nur die Fallback-Datei der Show (fehlt sie, gilt das als erledigt); Antwort `{"cleared":true}`, `500` bei einem Fehler, `503` ohne Daemon-Anbindung. Kein Body, kein Pfad aus der Anfrage |
 | `POST /web/ma/test` | Verbindung zu Music Assistant testen (siehe unten) |
+| `GET /web/ma/groups` | Lautsprecher und feste Gruppen des gespeicherten Music Assistant: `{"speakers":[{"id","name","available","fits"}],"groups":[{"id","name","members","playing"}]}`; `404` ohne Einrichtung |
+| `POST /web/ma/group` | Eine Gruppe ändern: `{"action":"create"\|"change"\|"remove","id","name","members"}`; Antwort wie `GET /web/ma/groups`. `400` bei ungültigem Namen oder unter zwei Lautsprechern, `409`, wenn Gruppe oder Lautsprecher nicht passen, `502`, wenn Music Assistant ablehnt oder nicht antwortet |
 
 **`POST /web/ma/test`** (Sitzung, Origin und CSRF-Kopfzeile wie jede Änderung, Body höchstens 4 KiB, ein Test je
 Sitzung alle 2 s, sonst `429`): Body `{"url":"…","token":"…","player":"…"}`, jedes Feld darf leer sein und

@@ -9,7 +9,7 @@ configuration has a token (`api.token`); without a token it is off. Example rule
 ## Authentication
 
 Every request needs the header `Authorization: Bearer <TOKEN>`. The settings page creates the token
-(**Zugänge**, "API-Token neu erzeugen"); it has at least 32 characters and is kept on the Show only in
+(**API-Token**, "API-Token neu erzeugen"); it has at least 32 characters and is kept on the Show only in
 `config.json` (mode 0600). Without a token or with a wrong one, the device answers `401` with
 `WWW-Authenticate: Bearer`.
 
@@ -66,7 +66,7 @@ curl -X POST http://show.local:8181/api/camera/close -H "Authorization: Bearer <
 ### Alternative: a trigger item (no rule in openHAB)
 
 Instead of a rule that calls `POST /api/camera`, each camera can have an optional **trigger item**
-(`cameras.<name>.trigger_item`, chosen on the settings page under **Zugänge → Kameras**). Only items of type
+(`cameras.<name>.trigger_item`, chosen on the settings page under **Kameras**). Only items of type
 **Switch** are allowed. When the item changes to `ON` (from `OFF`, `NULL` or `UNDEF`), the Show shows this
 camera for its `view_seconds`, just like `POST /api/camera` without `seconds`: same priority, same behaviour
 at night and in quiet time; triggering again while the picture is shown only extends it.
@@ -158,6 +158,8 @@ in [Settings](settings.md); here only the overview for developers.
 | `POST /web/restart` | ask for a restart of the service |
 | `POST /web/fallback/clear` | clear the note "Zuletzt hat TECHO5 übernommen" ("Gelesen"): removes only the Show's fallback file (if it is missing, that counts as done); answer `{"cleared":true}`, `500` on an error, `503` without a link to the daemon. No body, no path from the request |
 | `POST /web/ma/test` | test the connection to Music Assistant (see below) |
+| `GET /web/ma/groups` | speakers and permanent groups of the saved Music Assistant: `{"speakers":[{"id","name","available","fits"}],"groups":[{"id","name","members","playing"}]}`; `404` if it is not set up |
+| `POST /web/ma/group` | change a group: `{"action":"create"\|"change"\|"remove","id","name","members"}`; answer as `GET /web/ma/groups`. `400` for a bad name or fewer than two speakers, `409` if the group or speakers do not fit, `502` if Music Assistant refuses or does not answer |
 
 **`POST /web/ma/test`** (session, Origin and CSRF header like every change, body at most 4 KiB, one test per
 session every 2 s, otherwise `429`): body `{"url":"…","token":"…","player":"…"}`; every field may be empty

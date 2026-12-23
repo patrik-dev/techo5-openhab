@@ -13,6 +13,10 @@ Einstellungsseite, die auf dem Show selbst läuft (Port 8181, ohne Cloud). Auf d
 Programm **reloaded** anstelle des Assistenten von TECHO5, und geht etwas schief, gibt es den Show von
 selbst an TECHO5 zurück.
 
+Als Vorschau läuft es auch auf zwei **Echo Dots** (2. und 5. Generation), dort ohne Bedienfeld. Mehrere Geräte im
+selben Heimnetz finden sich von selbst, nur das antwortet, das dich am besten gehört hat, und als Gruppe spielen sie
+gemeinsam Musik.
+
 **Der Show spricht Deutsch**, und Bedienfeld, Einstellungsseite und Hilfe auf der Seite sind deutsch.
 Diese Dokumentation gibt es auf Deutsch und Englisch.
 
@@ -23,6 +27,7 @@ Diese Dokumentation gibt es auf Deutsch und Englisch.
 | Echo Show 5, 2. Generation (2021, `cronos`, Modell C76N8S) | v1.6.84 | getestet |
 | Echo Show 5, 2. Generation | jede andere Version | nicht getestet: der Installer hält an und nennt sie (siehe [Aktualisieren](#aktualisieren)) |
 | Echo Dot, 2. Generation (2016, `biscuit`, Modell RS03QR) | TECHO5 Dot v1.0.113 | Vorschau, siehe [Echo Dot](docs/de/installation.md#echo-dot) |
+| Echo Dot, 5. Generation (2022, `cannoli`, Modell C2N6L4) | TECHO5 Dot v1.0.113 | Vorschau, siehe [Echo Dot](docs/de/installation.md#echo-dot) |
 | alle anderen Geräte, die TECHO5 oder TECHO5 Dot unterstützt (Show 5 1. Gen., Show 8, Spot, andere Dots, …) | alle | nicht unterstützt |
 
 Jedes Release nennt die TECHO5-Versionen, mit denen es getestet ist (`compat.json` im Release und die
@@ -99,12 +104,12 @@ unter Programme), sonst scheitert der Download mit einem Zertifikatsfehler.
 1. Am Show oben in der Seitenleiste das **Zahnrad** antippen. Dort stehen die Adresse der Seite
    (`http://<show>:8181/`), ein QR-Code und ein Anmeldecode.
 2. Die Adresse in einem Browser im eigenen Netz öffnen und mit dem Code anmelden (gilt 5 Minuten, einmal).
-3. Unter **Zugänge** eintragen, was der Installer nicht bekommen hat: openHAB-Adresse und -Token,
+3. Unter **openHAB** und **Gemini** eintragen, was der Installer nicht bekommen hat: Adresse und Token,
    Gemini-Schlüssel. **Speichern**; der Show startet in etwa 15 Sekunden neu.
-4. Unter **Kacheln** Kacheln anlegen, unter **Sprache** wählen, welche Items die Stimme schalten darf,
+4. Unter **Kacheln** Kacheln anlegen, unter **Was die Sprache schalten darf** wählen, welche Items die Stimme schalten darf,
    unter **Nacht** die Nachtzeit einstellen. Der Knopf **Hilfe** und das **?** neben jedem Abschnitt
    erklären alles.
-5. Für Ansagen und das Klingelbild aus openHAB unter **Zugänge** einen API-Token erzeugen und in den
+5. Für Ansagen und das Klingelbild aus openHAB unter **API-Token** einen API-Token erzeugen und in den
    Regeln verwenden: [docs/de/openhab-regeln.md](docs/de/openhab-regeln.md).
 
 Mehr: [docs/de/anleitung.md](docs/de/anleitung.md) (Alltag), [docs/de/einstellungen.md](docs/de/einstellungen.md)

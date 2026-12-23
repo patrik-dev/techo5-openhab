@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -167,6 +168,7 @@ func newRig(t *testing.T) *rig {
 	r := &rig{o: layout(t), clk: newFakeClock(), starts: make(chan *fakeChild, 16), ended: make(chan struct{})}
 	r.o.Now, r.o.After = r.clk.Now, r.clk.After
 	r.o.hasIPv4 = func() bool { return true }
+	r.o.tries = &triesStore{} // never the test machine's own
 	r.o.signalPID = func(pid int, s os.Signal) error {
 		r.note("kill " + itoa(pid) + " " + s.String())
 		return nil
@@ -297,6 +299,38 @@ func eventually(t *testing.T, what string, f func() bool) {
 	}
 }
 
+// logged returns a wait until a log line with want was written. What the supervisor logs after it
+// wrote a file says when to read it: polling the file itself fails now and then on Windows, where a
+// file that is open cannot be replaced.
+func logged(t *testing.T, want string) func() {
+	t.Helper()
+	old := slog.Default()
+	w := &logWatch{want: want, seen: make(chan struct{})}
+	slog.SetDefault(slog.New(slog.NewTextHandler(w, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+	return func() {
+		t.Helper()
+		select {
+		case <-w.seen:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("never logged: %s", want)
+		}
+	}
+}
+
+type logWatch struct {
+	want string
+	once sync.Once
+	seen chan struct{}
+}
+
+func (w *logWatch) Write(p []byte) (int, error) {
+	if strings.Contains(string(p), w.want) {
+		w.once.Do(func() { close(w.seen) })
+	}
+	return len(p), nil
+}
+
 func TestPreflightNoReleasesHoldAndWritesFallback(t *testing.T) {
 	r := newRig(t)
 	put(t, filepath.Join(r.o.StateDir, "boots"), "3\n")
@@ -315,6 +349,7 @@ func TestPreflightNoReleasesHoldAndWritesFallback(t *testing.T) {
 func TestBootCounterResetAfter10Min(t *testing.T) {
 	r := newRig(t)
 	put(t, filepath.Join(r.o.StateDir, "boots"), "2\n")
+	wait := logged(t, "läuft seit 10 Minuten")
 	r.run(t)
 	r.child(t)
 	if b := r.file(t, "boots"); b != "3" {
@@ -327,10 +362,10 @@ func TestBootCounterResetAfter10Min(t *testing.T) {
 		t.Fatalf("boots = %q before 10 min, want 3", b)
 	}
 	r.clk.Advance(time.Second)
-	eventually(t, "boots = 0 after 10 min", func() bool {
-		b, _ := os.ReadFile(filepath.Join(r.o.StateDir, "boots"))
-		return strings.TrimSpace(string(b)) == "0"
-	})
+	wait()
+	if b := r.file(t, "boots"); b != "0" {
+		t.Fatalf("boots = %q after 10 min, want 0", b)
+	}
 }
 
 func TestCleanExitRestartsAtOnce(t *testing.T) {

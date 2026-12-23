@@ -76,7 +76,7 @@ itself as before; reloaded does not read it.
 The panel switches only what the voice could switch too. What counts is the item's openHAB metadata
 `voiceSystem`: READ_WRITE can be switched, READ_ONLY and NO_ACCESS cannot; without an entry of its own, its
 groups' entry or openHAB's default applies. On top of that, if set, the list of permissions on the settings
-page applies (**Sprache**, in the configuration `openhab.voice_items`). If a tile is not allowed, a tap shows
+page applies (**Was die Sprache schalten darf**, in the configuration `openhab.voice_items`). If a tile is not allowed, a tap shows
 "Nicht freigegeben" and from then on a lock at the tile's top right; nothing is sent. Changes to the
 permissions in openHAB apply within 10 minutes (when the Show reads them again) or at once after a restart.
 

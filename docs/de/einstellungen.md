@@ -29,13 +29,13 @@ eingerichtet. Öffne die Einstellungsseite.“ Oben auf der Seite steht „Diese
 eingerichtet“.
 
 1. Anmelden wie oben beschrieben.
-2. **Zugänge** öffnen: openHAB-Adresse (etwa `http://openhab.local:8080`) und openHAB-API-Token eintragen,
-   dazu den Gemini-Schlüssel.
+2. Unter **openHAB** die Adresse (etwa `http://openhab.local:8080`) und den Token eintragen,
+   unter **Gemini** den Schlüssel.
 3. **Speichern.** Der Show startet neu und verbindet sich.
 
 Beides geht auch einzeln: ohne Gemini schaltet das Bedienfeld schon openHAB, ohne openHAB antwortet die
 Stimme schon auf Fragen. Den API-Token des Show (für Ansagen und Kamera aus openHAB) erzeugst du danach
-unter **Zugänge**.
+unter **API-Token**.
 
 ## Was es auf der Seite gibt
 
@@ -44,19 +44,31 @@ springt hin. Ab etwa 1000 Punkten Breite nutzt die Seite die Breite: Kacheln, Se
 Kameras stehen nebeneinander, kurze Felder in zwei Spalten. Am Handy (bis 700 Punkte) bleibt alles in einer
 Spalte, und die Abschnitte stehen oben unter „Bereiche“.
 
+Die Karten stehen in Gruppen: **Bedienfeld** (Kacheln bis Kameras), **Wetter & Kalender**, **Sprache**,
+**Musik**, **Ton & Ruhe** (Lautstärke, Ansagen, Nacht) und **Verbindungen** (openHAB, Gemini, mehrere Geräte,
+API-Token). Auf einem Gerät ohne Bildschirm fehlt die Gruppe Bedienfeld.
+
 | Karte | Inhalt |
 |---|---|
 | **Kacheln** | Ein Item suchen und hinzufügen, für jede Kachel Name, Symbol und Art wählen. Die Reihenfolge änderst du, indem du eine Kachel am Griff ☰ ziehst oder ↑ und ↓ antippst (am Handy). Dazu das Raster: Spalten (3–5), Zeilen (2–3). Ist ein Name aus openHAB zu lang für die Kachel, trag hier einen kürzeren ein; er gilt nur auf dem Bedienfeld. |
 | **Strom-Anzeigen** | bis zu drei Strom-Items mit Name und Symbol |
+| **Bildschirm** | Helligkeit, Ruhe-Helligkeit |
+| **Kameras** | je Kamera Adresse, Zugang, Stream und Anzeigedauer, optional ein Auslöse-Item |
 | **Wetter** | Breite/Länge (Open-Meteo) oder eigene Items |
-| **Musik** | Radio-Favoriten: Sender suchen (ab 2 Zeichen, höchstens 8 Treffer, Radio-Browser) und hinzufügen, Reihenfolge ändern (↑ ↓ immer, Ziehen nur mit Maus; die ersten 6 liegen auf den Tasten der Radio-Ansicht), Eintrag von Hand eingeklappt; Startlautstärke, Musik beim Zuhören (0 bis 10) (Spotify und AirPlay: Karten Music Assistant und AirPlay) |
-| **Nacht** | Nachtmodus an/aus, von/bis, Bildschirm (dunkle Uhr, gedimmt, aus), Nacht-Helligkeit, Sprachsteuerung nachts, Türgong in der Ruhezeit |
-| **Anzeige & Ansagen** | Helligkeit, Ruhe-Helligkeit, Ansage-Lautstärke, Banner-Dauer, feste Ansagesätze |
-| **Sprache** | Weckwort, Empfindlichkeit, Freigaben: welche Items die Sprache schalten darf (leer = alle, die openHAB freigibt) |
-| **Music Assistant** | Serveradresse (zum Beispiel `http://192.0.2.20:8095`), Token (nur schreibbar), unter „Erweitert“ die Player-Kennung, und der Knopf **Verbindung testen** |
 | **TimeTree (inoffiziell)** | Ein/Aus, E-Mail und Passwort (nur schreibbar) des TimeTree-Kontos, aus dem der Kalender gelesen wird, und eine Zeile mit dem Stand des Abgleichs; siehe [TimeTree](timetree.md) |
+| **Weckwort** | Weckwort und Empfindlichkeit: feste Stufen oder „Eigener Wert …“ mit einem Regler von 0,4 bis 0,99 (kleiner = hört mehr, löst öfter versehentlich aus; „Normal“ entspricht 0,85). Auf den Dots zusätzlich „Alexa – zusammen mit Amazons Erkennung“: Die Erkennung aus dem eigenen Fire OS des Geräts hört mit, eine von beiden genügt |
+| **Was die Sprache schalten darf** | Freigaben: welche Items die Sprache schalten darf (leer = alle, die openHAB freigibt) |
+| **Radio-Favoriten** | Sender suchen (ab 2 Zeichen, höchstens 8 Treffer, Radio-Browser) und hinzufügen, Reihenfolge ändern (↑ ↓ immer, Ziehen nur mit Maus; die ersten 6 liegen auf den Tasten der Radio-Ansicht), Eintrag von Hand eingeklappt |
+| **Music Assistant** | Serveradresse (zum Beispiel `http://192.0.2.20:8095`), Token (nur schreibbar), unter „Erweitert“ die Player-Kennung, und der Knopf **Verbindung testen** |
+| **Lautsprecher-Gruppen** | Gruppen in Music Assistant anlegen, umbenennen, Lautsprecher zuordnen, löschen. Gilt sofort, ohne „Speichern“; der Token muss von einem Administrator stammen |
 | **AirPlay** | AirPlay ein/aus, Name, Modus (AirPlay 2 empfohlen oder klassisch) und eine Zeile mit dem Zustand |
-| **Zugänge** | openHAB-Adresse und -Token, Gemini-Schlüssel, Kameras (je Kamera optional ein Auslöse-Item), neuer API-Token |
+| **Lautstärke** | Startlautstärke, Musik beim Zuhören, Ansage-Lautstärke (je 0 bis 10) |
+| **Ansagen** | Banner-Dauer, feste Ansagesätze |
+| **Nacht** | Nachtmodus an/aus, von/bis, Bildschirm (dunkle Uhr, gedimmt, aus), Nacht-Helligkeit, Sprachsteuerung nachts, Türgong in der Ruhezeit |
+| **openHAB** | Adresse und Token |
+| **Gemini** | API-Schlüssel |
+| **Mehrere Geräte im Haus** | automatische Suche mit den gefundenen Geräten, Adressen von Hand, Vorrang dieses Geräts |
+| **API-Token** | neuen Token für openHAB erzeugen |
 
 **Music Assistant:** Trag die Adresse so ein, wie Music Assistant im Browser aufgeht (mit `http` und Port,
 nur im eigenen Netz), und den langlebigen Token aus MA (Einrichtung: [Music Assistant](music-assistant.md)).
@@ -72,7 +84,7 @@ dafür auf dem Show vorhanden ist. Der Zustand steht auf der Karte („läuft al
 oder ein Fehler). Der Name erscheint auf dem iPhone und in MA (höchstens 40 Zeichen). Änderungen an beiden
 Karten starten den Show neu.
 
-**Kameras** (unter Zugänge): Name, Adresse, Benutzer und Passwort einer Dahua-Türstation, Stream (main oder
+**Kameras:** Name, Adresse, Benutzer und Passwort einer Dahua-Türstation, Stream (main oder
 sub) und Anzeigedauer; Einrichtung unter [Kamera](kamera.md). **Auslöse-Item einer Kamera** (optional): ein
 Schalter (Switch) aus openHAB, über die Suche nach Name oder Bezeichnung gewählt (die Liste zeigt nur
 Switch-Items), oder „keins“. Schaltet das Item auf AN, zeigt der Show das Bild dieser Kamera – so, als hätte
@@ -120,7 +132,7 @@ Diese Einstellungen wirken **sofort**, ohne Neustart:
 - Radio-Favoriten (Suchen, Hinzufügen, Sortieren, Entfernen)
 - TimeTree (Ein/Aus, E-Mail, Passwort)
 
-Alle anderen Änderungen (Kacheln, Ansagen, Sprache, Zugänge, Kameras, Music Assistant, AirPlay)
+Alle anderen Änderungen (Kacheln, Ansagen, Sprache, openHAB, Gemini, Kameras, Music Assistant, AirPlay)
 brauchen einen **Neustart**. Die Seite zeigt dann:
 
 > Wird übernommen – der Show startet neu (ca. 15 s), Musik stoppt.

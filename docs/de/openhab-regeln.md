@@ -11,7 +11,7 @@ Ebenso `show.local`: das ist die Adresse des Echo Show im eigenen Netz (Name ode
 
 ## Token ablegen (nie in den Regeltext)
 
-Den Token erzeugst du auf der Einstellungsseite des Show unter **Zugänge** („API-Token neu erzeugen“); er
+Den Token erzeugst du auf der Einstellungsseite des Show unter **API-Token** („API-Token neu erzeugen“); er
 erscheint genau einmal. In openHAB gehört er **nicht** in eine Regel, sondern an eine von zwei Stellen:
 
 **A: Transformationsdatei (empfohlen).** Datei `$OPENHAB_CONF/transform/reloaded.map` anlegen

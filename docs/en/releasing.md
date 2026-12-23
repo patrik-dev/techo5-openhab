@@ -16,6 +16,6 @@
 1. Test on a Show. If a new TECHO5 version was tested, add it to `SupportedTECHO5` in
    `echod/reloaded/compat/compat.go` (the only list: `compat.json` and the release notes come from it).
 2. Tag and push the tag: `git tag v1.2.3` and `git push origin v1.2.3`.
-3. The release workflow runs the tests, builds `reloaded-arm` with Go 1.27.5 and creates a **draft**
+3. The release workflow runs the tests, builds `reloaded-arm`, `reloaded-dot-arm` and `reloaded-dot5-arm` with Go 1.27.5 and creates a **draft**
    release with `compat.json`, `SHA256SUMS` and notes that start with the tested TECHO5 versions.
 4. Read the draft and publish it.

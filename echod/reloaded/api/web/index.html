@@ -16,17 +16,31 @@
   <div class="nav-brand"><strong>Echo Show</strong><span>Einstellungen</span></div>
   <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="nav-list">Bereiche</button>
   <ul id="nav-list" class="nav-list">
+    <li class="nav-setting nav-group needs-screen">Bedienfeld</li>
     <li class="nav-setting needs-screen"><button type="button" class="nav-link" data-target="card-tiles">Kacheln</button></li>
     <li class="nav-setting needs-screen"><button type="button" class="nav-link" data-target="card-power">Strom</button></li>
+    <li class="nav-setting needs-screen"><button type="button" class="nav-link" data-target="card-screen">Bildschirm</button></li>
+    <li class="nav-setting needs-screen"><button type="button" class="nav-link" data-target="card-cameras">Kameras</button></li>
+    <li class="nav-setting nav-group">Wetter &amp; Kalender</li>
     <li class="nav-setting"><button type="button" class="nav-link" data-target="card-weather">Wetter</button></li>
-    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-music">Musik</button></li>
-    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-ma">Music Assistant</button></li>
     <li class="nav-setting"><button type="button" class="nav-link" data-target="card-timetree">TimeTree</button></li>
+    <li class="nav-setting nav-group">Sprache</li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-wake">Weckwort</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-allow">Freigaben</button></li>
+    <li class="nav-setting nav-group">Musik</li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-radio">Radio</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-ma">Music Assistant</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-ma-groups">Gruppen</button></li>
     <li class="nav-setting"><button type="button" class="nav-link" data-target="card-airplay">AirPlay</button></li>
+    <li class="nav-setting nav-group">Ton &amp; Ruhe</li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-volume">Lautstärke</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-announce">Ansagen</button></li>
     <li class="nav-setting"><button type="button" class="nav-link" data-target="card-night">Nacht</button></li>
-    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-display">Anzeige &amp; Ansagen</button></li>
-    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-voice">Sprache</button></li>
-    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-access">Zugänge</button></li>
+    <li class="nav-setting nav-group">Verbindungen</li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-openhab">openHAB</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-gemini">Gemini</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-nearest">Mehrere Geräte</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-token">API-Token</button></li>
     <li class="nav-help"><button type="button" class="nav-link" data-target="help">Hilfe</button></li>
   </ul>
 </nav>
@@ -56,7 +70,7 @@
     <strong>Dieser Show ist noch nicht eingerichtet.</strong>
     <span id="setup-text"></span>
     <span class="row">
-      <button type="button" id="setup-open" class="btn primary small">Zugänge öffnen</button>
+      <button type="button" id="setup-open" class="btn primary small">Jetzt eintragen</button>
       <button type="button" class="help-btn" data-help="einstellungen#erste-einrichtung" aria-label="Hilfe: Erste Einrichtung" title="Hilfe">?</button>
     </span>
   </div>
@@ -107,7 +121,8 @@
 
   <form id="settings" autocomplete="off" hidden>
 
-  <!-- Kacheln -->
+  <h2 class="group needs-screen">Bedienfeld</h2>
+
   <details class="card needs-screen" id="card-tiles" open>
     <summary><span class="title">Kacheln</span><button type="button" class="help-btn" data-help="einstellungen#kacheln" aria-label="Hilfe: Kacheln" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
     <div class="body">
@@ -137,22 +152,46 @@
           <select data-field="panel.rows" data-kind="int"><option value="2">2</option><option value="3">3</option></select>
         </label>
       </div>
-
     </div>
   </details>
 
-  <!-- Strom -->
   <details class="card needs-screen" id="card-power">
     <summary><span class="title">Strom-Anzeigen</span><button type="button" class="help-btn" data-help="einstellungen#strom-anzeigen" aria-label="Hilfe: Strom-Anzeigen" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
     <div class="body">
       <p class="hint">Bis zu drei Pillen links im Bedienfeld, unter dem Wetter, z. B. Solar, Hausverbrauch, Netz. Das Item liefert eine Leistung in W oder kW.</p>
       <ol id="power" class="list" data-field="panel.power"></ol>
       <button type="button" id="power-add" class="btn small">+ Strom-Anzeige</button>
-
     </div>
   </details>
 
-  <!-- Wetter -->
+  <details class="card needs-screen" id="card-screen">
+    <summary><span class="title">Bildschirm</span><button type="button" class="help-btn" data-help="einstellungen#bildschirm" aria-label="Hilfe: Bildschirm" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body form2">
+      <label class="field needs-screen"><span class="label">Helligkeit <output data-for="display.brightness"></output></span>
+        <input data-field="display.brightness" data-kind="int" type="range" min="0" max="255" step="1">
+      </label>
+      <label class="field needs-screen"><span class="label">Ruhe-Helligkeit <output data-for="display.idle_brightness"></output></span>
+        <input data-field="display.idle_brightness" data-kind="int" type="range" min="0" max="255" step="1">
+        <span class="hint">So hell bleibt der Bildschirm, wenn eine Weile niemand ihn berührt.</span>
+      </label>
+    </div>
+  </details>
+
+  <details class="card needs-screen" id="card-cameras">
+    <summary><span class="title">Kameras</span><button type="button" class="help-btn" data-help="einstellungen#kameras" aria-label="Hilfe: Kameras" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <p class="hint">Je Kamera optional ein Auslöse-Item: Schaltet das Item auf AN, zeigt der Show das Bild dieser Kamera – ohne Regel in openHAB. Ohne Auslöse-Item zeigt openHAB die Kamera über die Schnittstelle (API-Token).</p>
+      <ol id="cameras" class="list" data-field="cameras"></ol>
+      <div class="row">
+        <input id="camera-new-name" type="text" placeholder="Name, z. B. haustuer" spellcheck="false" maxlength="40">
+        <button type="button" id="camera-add" class="btn small">+ Kamera</button>
+      </div>
+      <p id="camera-add-error" class="error" hidden></p>
+    </div>
+  </details>
+
+  <h2 class="group">Wetter &amp; Kalender</h2>
+
   <details class="card" id="card-weather">
     <summary><span class="title">Wetter</span><button type="button" class="help-btn" data-help="einstellungen#wetter" aria-label="Hilfe: Wetter" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
     <div class="body">
@@ -179,11 +218,71 @@
     </div>
   </details>
 
-  <!-- Musik -->
-  <details class="card" id="card-music">
-    <summary><span class="title">Musik</span><button type="button" class="help-btn" data-help="einstellungen#musik" aria-label="Hilfe: Musik" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+  <details class="card" id="card-timetree">
+    <summary><span class="title">TimeTree (inoffiziell)</span><button type="button" class="help-btn" data-help="einstellungen#timetree-inoffiziell" aria-label="Hilfe: TimeTree (inoffiziell)" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
     <div class="body">
-      <h3>Radio-Favoriten</h3>
+      <p class="hint">Inoffizielle Anbindung über die Web-Schnittstelle von TimeTree – kann jederzeit brechen, nicht von TimeTree. Gemini sieht nur die Treffer einer Frage (Titel, Datum, Uhrzeit).</p>
+      <label class="field switch-field"><span class="label">Kalender von TimeTree lesen</span>
+        <input data-field="timetree.enabled" data-kind="bool" type="checkbox" class="switch">
+      </label>
+      <label class="field"><span class="label">E-Mail</span>
+        <input id="timetree-email" data-field="timetree.email" data-kind="text" type="email" autocomplete="off" spellcheck="false" maxlength="254">
+      </label>
+      <label class="field secret"><span class="label">Passwort <span class="state" data-secret-state="timetree.password"></span></span>
+        <input id="timetree-password" data-secret="timetree.password" data-field="timetree.password" type="password" autocomplete="new-password" spellcheck="false" placeholder="unverändert lassen">
+        <span class="hint">Das Passwort wird nie angezeigt.</span>
+        <span class="hint warn-text" id="timetree-password-again" hidden>Die E-Mail-Adresse ist jetzt eine andere – bitte das Passwort hier erneut eingeben.</span>
+      </label>
+      <p id="timetree-status" class="status-line" hidden></p>
+    </div>
+  </details>
+
+  <h2 class="group">Sprache</h2>
+
+  <details class="card" id="card-wake">
+    <summary><span class="title">Weckwort</span><button type="button" class="help-btn" data-help="einstellungen#weckwort" aria-label="Hilfe: Weckwort" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <label class="field"><span class="label">Weckwort</span>
+        <select id="wake-model" data-field="wake.model" data-kind="text"></select>
+        <span class="hint" id="wake-amazon-hint" hidden>Zusätzlich zur üblichen Erkennung hört die von Amazon mit, die das Gerät aus seinem eigenen Fire OS nimmt. So bleiben weniger Rufe ungehört; dafür kann ein ähnlicher Name wie „Alexander“ öfter auslösen. Die Empfindlichkeit gilt nur für die übliche Erkennung.</span>
+      </label>
+      <p id="wake-engine-state" class="status-line" role="status" hidden></p>
+      <label class="field"><span class="label">Empfindlichkeit</span>
+        <select id="wake-cutoff" data-field="wake.cutoff" data-kind="float">
+          <option value="0">Normal (empfohlen)</option>
+          <option value="0.6">Sehr empfindlich – hört auch leise Rufe, reagiert öfter versehentlich</option>
+          <option value="0.7">Empfindlich</option>
+          <option value="0.8">Etwas empfindlicher</option>
+          <option value="0.9">Etwas strenger</option>
+          <option value="0.95">Streng – nur deutlich gesprochen</option>
+          <option value="0.85" id="wake-cutoff-own">Eigener Wert …</option>
+        </select>
+      </label>
+      <label class="field" id="wake-cutoff-own-field" hidden><span class="label">Eigener Wert <output id="wake-cutoff-own-out"></output></span>
+        <input id="wake-cutoff-range" type="range" min="0.4" max="0.99" step="0.01">
+        <span class="hint">Weiter links hört das Gerät auch leise und ferne Rufe, reagiert aber öfter versehentlich. Weiter rechts muss das Wort deutlicher kommen. „Normal“ entspricht 0,85.</span>
+      </label>
+    </div>
+  </details>
+
+  <details class="card" id="card-allow">
+    <summary><span class="title">Was die Sprache schalten darf</span><button type="button" class="help-btn" data-help="einstellungen#sprach-freigaben" aria-label="Hilfe: Was die Sprache schalten darf" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <p class="hint">Leer = alle, die openHAB freigibt. Wer hier Items auswählt, erlaubt der Sprache nur noch diese.</p>
+      <div id="voice-chosen" class="chips" data-field="openhab.voice_items"></div>
+      <label class="field">
+        <span class="label">Items durchsuchen</span>
+        <input id="voice-search" type="search" placeholder="Name oder Bezeichnung" spellcheck="false">
+      </label>
+      <ul id="voice-results" class="list results"></ul>
+    </div>
+  </details>
+
+  <h2 class="group">Musik</h2>
+
+  <details class="card" id="card-radio">
+    <summary><span class="title">Radio-Favoriten</span><button type="button" class="help-btn" data-help="einstellungen#radio-favoriten" aria-label="Hilfe: Radio-Favoriten" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
       <p class="hint">Diese Sender bietet der Show zuerst an – per Sprache und im Musik-Blatt. Die ersten 6 liegen auf den Radio-Tasten des Show.</p>
       <div class="radio-find">
         <input id="radio-search" type="search" autocomplete="off" placeholder="Sender suchen, z. B. SWR3" spellcheck="false" aria-label="Sender suchen" maxlength="60">
@@ -204,19 +303,9 @@
         </div>
         <button type="button" id="radio-manual-add" class="btn small">Hinzufügen</button>
       </details>
-
-      <h3>Lautstärke</h3>
-      <label class="field"><span class="label">Startlautstärke <output data-for="music.volume"></output></span>
-        <input data-field="music.volume" data-kind="int" type="range" min="0" max="10" step="1">
-      </label>
-      <label class="field"><span class="label">Musik beim Zuhören <output data-for="music.duck_volume"></output></span>
-        <input data-field="music.duck_volume" data-kind="int" type="range" min="0" max="10" step="1">
-        <span class="hint">Auf diese Lautstärke geht die Musik, sobald du „Alexa“ sagst, bis die Antwort fertig ist, und auch bei Ansagen und klingelnden Timern. Ist sie schon leiser, bleibt sie so. 0 schaltet sie so lange stumm.</span>
-      </label>
     </div>
   </details>
 
-  <!-- Music Assistant -->
   <details class="card" id="card-ma">
     <summary><span class="title">Music Assistant</span><button type="button" class="help-btn" data-help="einstellungen#music-assistant" aria-label="Hilfe: Music Assistant" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
     <div class="body">
@@ -245,27 +334,19 @@
     </div>
   </details>
 
-  <!-- TimeTree -->
-  <details class="card" id="card-timetree">
-    <summary><span class="title">TimeTree (inoffiziell)</span><button type="button" class="help-btn" data-help="einstellungen#timetree-inoffiziell" aria-label="Hilfe: TimeTree" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+  <details class="card" id="card-ma-groups">
+    <summary><span class="title">Lautsprecher-Gruppen</span><button type="button" class="help-btn" data-help="einstellungen#lautsprecher-gruppen" aria-label="Hilfe: Lautsprecher-Gruppen" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
     <div class="body">
-      <p class="hint">Inoffizielle Anbindung über die Web-Schnittstelle von TimeTree – kann jederzeit brechen, nicht von TimeTree. Gemini sieht nur die Treffer einer Frage (Titel, Datum, Uhrzeit).</p>
-      <label class="field switch-field"><span class="label">Kalender von TimeTree lesen</span>
-        <input data-field="timetree.enabled" data-kind="bool" type="checkbox" class="switch">
-      </label>
-      <label class="field"><span class="label">E-Mail</span>
-        <input id="timetree-email" data-field="timetree.email" data-kind="text" type="email" autocomplete="off" spellcheck="false" maxlength="254">
-      </label>
-      <label class="field secret"><span class="label">Passwort <span class="state" data-secret-state="timetree.password"></span></span>
-        <input id="timetree-password" data-secret="timetree.password" data-field="timetree.password" type="password" autocomplete="new-password" spellcheck="false" placeholder="unverändert lassen">
-        <span class="hint">Das Passwort wird nie angezeigt.</span>
-        <span class="hint warn-text" id="timetree-password-again" hidden>Die E-Mail-Adresse ist jetzt eine andere – bitte das Passwort hier erneut eingeben.</span>
-      </label>
-      <p id="timetree-status" class="status-line" hidden></p>
+      <p class="hint">Eine Gruppe spielt auf mehreren Lautsprechern gleichzeitig dieselbe Musik. Änderungen gelten sofort, für alle Geräte und auch in Music Assistant selbst.</p>
+      <p id="ma-groups-note" class="test-result" role="status" hidden></p>
+      <ul id="ma-groups" class="list"></ul>
+      <div class="row">
+        <button type="button" id="ma-group-new" class="btn" hidden>Neue Gruppe</button>
+        <button type="button" id="ma-groups-reload" class="btn">Neu laden</button>
+      </div>
     </div>
   </details>
 
-  <!-- AirPlay -->
   <details class="card" id="card-airplay">
     <summary><span class="title">AirPlay</span><button type="button" class="help-btn" data-help="einstellungen#airplay" aria-label="Hilfe: AirPlay" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
     <div class="body">
@@ -288,7 +369,37 @@
     </div>
   </details>
 
-  <!-- Nacht -->
+  <h2 class="group">Ton &amp; Ruhe</h2>
+
+  <details class="card" id="card-volume">
+    <summary><span class="title">Lautstärke</span><button type="button" class="help-btn" data-help="einstellungen#lautstaerke" aria-label="Hilfe: Lautstärke" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <label class="field"><span class="label">Startlautstärke <output data-for="music.volume"></output></span>
+        <input data-field="music.volume" data-kind="int" type="range" min="0" max="10" step="1">
+      </label>
+      <label class="field"><span class="label">Musik beim Zuhören <output data-for="music.duck_volume"></output></span>
+        <input data-field="music.duck_volume" data-kind="int" type="range" min="0" max="10" step="1">
+        <span class="hint">Auf diese Lautstärke geht die Musik, sobald du „Alexa“ sagst, bis die Antwort fertig ist, und auch bei Ansagen und klingelnden Timern. Ist sie schon leiser, bleibt sie so. 0 schaltet sie so lange stumm.</span>
+      </label>
+      <label class="field"><span class="label">Ansage-Lautstärke <output data-for="announce.volume"></output></span>
+        <input data-field="announce.volume" data-kind="int" type="range" min="0" max="10" step="1">
+      </label>
+    </div>
+  </details>
+
+  <details class="card" id="card-announce">
+    <summary><span class="title">Ansagen</span><button type="button" class="help-btn" data-help="einstellungen#ansagen" aria-label="Hilfe: Ansagen" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body form2">
+      <label class="field"><span class="label">Banner-Dauer in Sekunden</span>
+        <input data-field="announce.banner_seconds" data-kind="dur" type="number" min="1" max="600" step="1" inputmode="numeric">
+      </label>
+      <h3>Feste Ansagesätze</h3>
+      <p class="hint">Diese Sätze legt der Show vorab als Ton ab, damit sie auch ohne Internet sofort klingen, z. B. „Es hat an der Haustür geklingelt.“</p>
+      <ol id="phrases" class="list" data-field="announce.phrases"></ol>
+      <button type="button" id="phrase-add" class="btn small">+ Satz</button>
+    </div>
+  </details>
+
   <details class="card" id="card-night">
     <summary><span class="title">Nacht</span><button type="button" class="help-btn" data-help="einstellungen#nacht" aria-label="Hilfe: Nacht" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
     <div class="body form2">
@@ -322,74 +433,12 @@
     </div>
   </details>
 
-  <!-- Anzeige & Ansagen -->
-  <details class="card" id="card-display">
-    <summary><span class="title">Anzeige &amp; Ansagen</span><button type="button" class="help-btn" data-help="einstellungen#anzeige-und-ansagen" aria-label="Hilfe: Anzeige und Ansagen" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
-    <div class="body form2">
-      <label class="field needs-screen"><span class="label">Helligkeit <output data-for="display.brightness"></output></span>
-        <input data-field="display.brightness" data-kind="int" type="range" min="0" max="255" step="1">
-      </label>
-      <label class="field needs-screen"><span class="label">Ruhe-Helligkeit <output data-for="display.idle_brightness"></output></span>
-        <input data-field="display.idle_brightness" data-kind="int" type="range" min="0" max="255" step="1">
-        <span class="hint">So hell bleibt der Bildschirm, wenn eine Weile niemand ihn berührt.</span>
-      </label>
-      <label class="field"><span class="label">Ansage-Lautstärke <output data-for="announce.volume"></output></span>
-        <input data-field="announce.volume" data-kind="int" type="range" min="0" max="10" step="1">
-      </label>
-      <label class="field"><span class="label">Banner-Dauer in Sekunden</span>
-        <input data-field="announce.banner_seconds" data-kind="dur" type="number" min="1" max="600" step="1" inputmode="numeric">
-      </label>
-      <h3>Feste Ansagesätze</h3>
-      <p class="hint">Diese Sätze legt der Show vorab als Ton ab, damit sie auch ohne Internet sofort klingen, z. B. „Es hat an der Haustür geklingelt.“</p>
-      <ol id="phrases" class="list" data-field="announce.phrases"></ol>
-      <button type="button" id="phrase-add" class="btn small">+ Satz</button>
-    </div>
-  </details>
+  <h2 class="group">Verbindungen</h2>
 
-  <!-- Sprache -->
-  <details class="card" id="card-voice">
-    <summary><span class="title">Sprache</span><button type="button" class="help-btn" data-help="einstellungen#sprache" aria-label="Hilfe: Sprache" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+  <details class="card" id="card-openhab">
+    <summary><span class="title">openHAB</span><button type="button" class="help-btn" data-help="einstellungen#openhab" aria-label="Hilfe: openHAB" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
     <div class="body">
-      <label class="field"><span class="label">Weckwort</span>
-        <select id="wake-model" data-field="wake.model" data-kind="text"></select>
-      </label>
-      <label class="field"><span class="label">Empfindlichkeit</span>
-        <select id="wake-cutoff" data-field="wake.cutoff" data-kind="float">
-          <option value="0">Normal (empfohlen)</option>
-          <option value="0.6">Sehr empfindlich – hört auch leise Rufe, reagiert öfter versehentlich</option>
-          <option value="0.7">Empfindlich</option>
-          <option value="0.8">Etwas empfindlicher</option>
-          <option value="0.9">Etwas strenger</option>
-          <option value="0.95">Streng – nur deutlich gesprochen</option>
-        </select>
-      </label>
-      <h3>Mehrere Geräte im Haus</h3>
-      <p class="hint">Hören mehrere Geräte das Weckwort, antwortet nur das, das dich am besten hört. Trage auf jedem Gerät die anderen ein. Leer = dieses Gerät antwortet immer.</p>
-      <label class="field"><span class="label">Adressen der anderen Geräte</span>
-        <input data-field="nearest.peers" data-kind="list" type="text" placeholder="z. B. 192.0.2.20" autocomplete="off" spellcheck="false">
-        <span class="hint">Mehrere durch Komma trennen.</span>
-      </label>
-      <label class="field"><span class="label">Vorrang dieses Geräts <output data-for="nearest.offset" data-unit=" dB"></output></span>
-        <input data-field="nearest.offset" data-kind="int" type="range" min="-20" max="20" step="1">
-        <span class="hint">0 ist normal. Höher: antwortet öfter selbst. Niedriger: überlässt es öfter den anderen.</span>
-      </label>
-      <h3>Freigaben für die Sprachsteuerung</h3>
-      <p class="hint">Leer = alle, die openHAB freigibt. Wer hier Items auswählt, erlaubt der Sprache nur noch diese.</p>
-      <div id="voice-chosen" class="chips" data-field="openhab.voice_items"></div>
-      <label class="field">
-        <span class="label">Items durchsuchen</span>
-        <input id="voice-search" type="search" placeholder="Name oder Bezeichnung" spellcheck="false">
-      </label>
-      <ul id="voice-results" class="list results"></ul>
-    </div>
-  </details>
-
-  <!-- Zugänge -->
-  <details class="card" id="card-access">
-    <summary><span class="title">Zugänge</span><button type="button" class="help-btn" data-help="einstellungen#zugaenge" aria-label="Hilfe: Zugänge" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
-    <div class="body">
-      <p class="hint">Gespeicherte Schlüssel und Passwörter werden nie angezeigt. Ein leeres Feld behält den gespeicherten Wert – nur wer etwas einträgt, ersetzt ihn.</p>
-      <h3>openHAB</h3>
+      <p class="hint">Gespeicherte Schlüssel und Passwörter werden nie angezeigt. Ein leeres Feld behält den gespeicherten Wert.</p>
       <label class="field"><span class="label">Adresse</span>
         <input id="openhab-url" data-field="openhab.url" data-kind="text" type="url" spellcheck="false">
         <span class="hint">So, wie openHAB im Browser aufgeht: mit http oder https am Anfang, meist mit Port 8080.</span>
@@ -398,21 +447,41 @@
         <input data-secret="openhab.token" data-field="openhab.token" type="password" autocomplete="new-password" spellcheck="false" placeholder="unverändert lassen">
         <span class="hint warn-text" id="openhab-token-again" hidden>Die Adresse zeigt jetzt auf einen anderen Server – bitte den Token hier erneut eingeben.</span>
       </label>
-      <h3>Gemini</h3>
+    </div>
+  </details>
+
+  <details class="card" id="card-gemini">
+    <summary><span class="title">Gemini</span><button type="button" class="help-btn" data-help="einstellungen#gemini" aria-label="Hilfe: Gemini" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <p class="hint">Gespeicherte Schlüssel und Passwörter werden nie angezeigt. Ein leeres Feld behält den gespeicherten Wert.</p>
       <label class="field secret"><span class="label">API-Schlüssel <span class="state" data-secret-state="gemini.api_key"></span></span>
         <input data-secret="gemini.api_key" data-field="gemini.api_key" type="password" autocomplete="new-password" spellcheck="false" placeholder="unverändert lassen">
       </label>
+    </div>
+  </details>
 
-      <h3>Kameras</h3>
-      <p class="hint">Je Kamera optional ein Auslöse-Item: Schaltet das Item auf AN, zeigt der Show das Bild dieser Kamera – ohne Regel in openHAB. Ohne Auslöse-Item zeigt openHAB die Kamera über die Schnittstelle (API-Token).</p>
-      <ol id="cameras" class="list" data-field="cameras"></ol>
-      <div class="row">
-        <input id="camera-new-name" type="text" placeholder="Name, z. B. haustuer" spellcheck="false" maxlength="40">
-        <button type="button" id="camera-add" class="btn small">+ Kamera</button>
-      </div>
-      <p id="camera-add-error" class="error" hidden></p>
+  <details class="card" id="card-nearest">
+    <summary><span class="title">Mehrere Geräte im Haus</span><button type="button" class="help-btn" data-help="einstellungen#mehrere-geraete" aria-label="Hilfe: Mehrere Geräte im Haus" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <p class="hint">Hören mehrere Geräte das Weckwort, antwortet nur das, das dich am besten hört. Geräte im selben Heimnetz finden sich von selbst.</p>
+      <label class="switch-row"><span class="label">Andere Geräte automatisch finden</span>
+        <input id="nearest-discover" data-field="nearest.discover" data-kind="bool" type="checkbox" class="switch">
+      </label>
+      <p id="nearest-found" class="status-line" hidden></p>
+      <label class="field"><span class="label">Weitere Geräte von Hand (meist leer)</span>
+        <input data-field="nearest.peers" data-kind="list" type="text" placeholder="z. B. 192.0.2.20" autocomplete="off" spellcheck="false">
+        <span class="hint">Nur für Geräte, die nicht gefunden werden, etwa in einem anderen Netz. Mehrere Adressen durch Komma trennen; trage dieses Gerät dann auch dort ein.</span>
+      </label>
+      <label class="field"><span class="label">Vorrang dieses Geräts <output data-for="nearest.offset" data-unit=" dB"></output></span>
+        <input data-field="nearest.offset" data-kind="int" type="range" min="-20" max="20" step="1">
+        <span class="hint">0 ist normal. Höher: antwortet öfter selbst. Niedriger: überlässt es öfter den anderen.</span>
+      </label>
+    </div>
+  </details>
 
-      <h3>API-Token</h3>
+  <details class="card" id="card-token">
+    <summary><span class="title">API-Token</span><button type="button" class="help-btn" data-help="einstellungen#api-token" aria-label="Hilfe: API-Token" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
       <p class="hint">Mit diesem Token meldet sich openHAB beim Show (Ansagen, Kamera). Ein neuer Token gilt sofort: openHAB braucht dann den neuen, und andere angemeldete Browser werden abgemeldet. <span class="state" data-secret-state="api.token"></span></p>
       <button type="button" id="token-new" class="btn">API-Token neu erzeugen</button>
     </div>

@@ -57,9 +57,15 @@ type wakeWord struct {
 	id     string
 	cutoff float64
 	over   bool
+	// amazon is Amazon's own engine, which listens beside det; nil: not chosen.
+	amazon *amazonWake
 }
 
+// loadWake loads our own model; the choice amazonModel is ownModel with Amazon's engine beside it.
 func loadWake(w config.Wake) (*wakeWord, error) {
+	if w.Model == amazonModel {
+		w.Model = ownModel
+	}
 	for _, dir := range modelDirs {
 		models, err := wake.Installed(dir)
 		if err != nil {
@@ -87,6 +93,23 @@ func loadWake(w config.Wake) (*wakeWord, error) {
 
 // feed runs one frame and reports whether a detection starts on it.
 func (w *wakeWord) feed(frame []int16) (hit bool, score float64) {
+	hit, score = w.feedOwn(frame)
+	if w.amazon != nil {
+		amazon, _ := w.amazon.feed(frame)
+		hit = w.amazon.merge(hit, amazon)
+	}
+	return hit, score
+}
+
+// by says who heard the last wake, for the log.
+func (w *wakeWord) by() string {
+	if w.amazon == nil {
+		return "own"
+	}
+	return w.amazon.by
+}
+
+func (w *wakeWord) feedOwn(frame []int16) (hit bool, score float64) {
 	h := w.det.ProcessAudio(frame)
 	score = w.det.SlidingAverage()
 	if score < w.cutoff {
@@ -464,7 +487,7 @@ func (a *assistant) onWake(ctx context.Context, score float64) {
 		slog.Info("wake word ignored, an announcement is speaking", "score", score)
 		return
 	}
-	slog.Info("wake word", "model", a.wake.id, "score", score)
+	slog.Info("wake word", "model", a.wake.id, "score", score, "by", a.wake.by())
 	rank := nearest.RankIdle
 	if a.turnBusy || a.followPending || a.capture != nil || a.busy() {
 		rank = nearest.RankTalking

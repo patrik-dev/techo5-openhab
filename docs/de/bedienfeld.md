@@ -77,7 +77,7 @@ Stummtaste schaltet die Mikrofone wie bisher selbst ab; reloaded wertet sie nich
 Das Bedienfeld schaltet nur, was auch die Sprachsteuerung schalten dürfte. Maßgeblich ist die
 openHAB-Metadaten-Freigabe `voiceSystem` des Items: READ_WRITE ist schaltbar, READ_ONLY und NO_ACCESS nicht;
 ohne eigenen Eintrag gilt der Eintrag seiner Gruppen bzw. openHABs Standard. Zusätzlich gilt, falls gesetzt,
-die Liste der Freigaben auf der Einstellungsseite (**Sprache**, in der Konfiguration `openhab.voice_items`).
+die Liste der Freigaben auf der Einstellungsseite (**Was die Sprache schalten darf**, in der Konfiguration `openhab.voice_items`).
 Ist eine Kachel nicht freigegeben, erscheint beim Tippen „Nicht freigegeben“ und von da an ein Schloss oben
 rechts auf der Kachel; es wird nichts gesendet. Änderungen der Freigabe in openHAB wirken nach spätestens
 10 Minuten (dann liest der Show die Freigaben neu) oder sofort nach einem Neustart.

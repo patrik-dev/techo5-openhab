@@ -19,8 +19,11 @@ func release(t *testing.T, version string) string {
 		version = board.TestedTECHO5[0]
 	}
 	line := "techo5 rootfs " + version + " built 2026-12-19T13:55Z, daemon echod version " + version + " (ef8ee67, 2026-12-19T13:48:44Z)\n"
-	if board.Name == "biscuit" {
+	switch board.Name {
+	case "biscuit":
 		line = "techo5-dot " + version + " (ff8bd2f)\n"
+	case "cannoli":
+		line = "techo5-cannoli " + version + " (ff8bd2f)\n"
 	}
 	if err := os.WriteFile(p, []byte(line), 0o600); err != nil {
 		t.Fatal(err)

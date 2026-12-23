@@ -27,7 +27,7 @@ var ReleasePath = "/etc/techo5-release"
 var daemonVersion = regexp.MustCompile(board.ReleaseVersion)
 
 // ReadTECHO5 returns the TECHO5 version named in the release file at path (the Show: "daemon echod
-// version vX.Y.Z", the Dot: "techo5-dot vX.Y.Z"); an unreadable file or one without that phrase is an error.
+// version vX.Y.Z", the Dots: "techo5-dot vX.Y.Z", "techo5-cannoli vX.Y.Z"); an unreadable file or one without that phrase is an error.
 func ReadTECHO5(path string) (string, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {

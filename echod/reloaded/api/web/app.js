@@ -306,9 +306,59 @@
     sel.appendChild(el('option', { text: text, prop: { value: value } }));
   }
 
+  // The wake sensitivity: fixed steps, or an own value from the slider. The select always holds the
+  // value to save; "Eigener Wert" carries the slider's.
+  let cutoffShown = 0.85; // the value last in force, where the slider starts ("Normal" is 0.85)
+
+  function setOwnCutoff(n) {
+    $('wake-cutoff-own').value = String(n);
+    $('wake-cutoff-own-out').textContent = String(n).replace('.', ',');
+    $('wake-cutoff-range').value = String(n);
+    cutoffShown = n;
+  }
+
+  function setCutoff(v) {
+    const sel = $('wake-cutoff'), own = $('wake-cutoff-own');
+    const fixed = Array.prototype.find.call(sel.options, function (o) { return o !== own && Number(o.value) === v; });
+    if (!fixed) setOwnCutoff(v);
+    else if (v > 0) cutoffShown = v;
+    else cutoffShown = 0.85;
+    (fixed || own).selected = true;
+    show($('wake-cutoff-own-field'), !fixed);
+  }
+
+  $('wake-cutoff').addEventListener('change', function () {
+    const own = $('wake-cutoff-own').selected;
+    if (own) setOwnCutoff(cutoffShown);
+    else cutoffShown = Number($('wake-cutoff').value) || 0.85;
+    show($('wake-cutoff-own-field'), own);
+  });
+  $('wake-cutoff-range').addEventListener('input', function () { setOwnCutoff(Number($('wake-cutoff-range').value)); });
+
+  const amazonModel = 'vendor_alexa'; // our own "Alexa" and the unit's own Amazon engine together
+
   function prettyModel(id) {
+    if (id === amazonModel) return 'Alexa – zusammen mit Amazons Erkennung (hört mehr)';
     return String(id).split(/[_-]+/).map(function (w) { return w ? w.charAt(0).toUpperCase() + w.slice(1) : w; }).join(' ');
   }
+
+  // renderWakeEngine shows what Amazon's engine does (st: its state, only while it is the saved choice).
+  function renderWakeEngine(st) {
+    const amazon = $('wake-model').value === amazonModel;
+    show($('wake-amazon-hint'), amazon);
+    const line = $('wake-engine-state');
+    line.className = 'status-line';
+    const text = {
+      starting: 'Amazons Erkennung startet noch. So lange hört die übliche allein zu.',
+      running: 'Beide Erkennungen laufen.',
+      failed: 'Amazons Erkennung lässt sich nicht starten. Die übliche hört allein zu.'
+    }[st] || '';
+    if (st === 'running') line.classList.add('ok');
+    if (st === 'failed') line.classList.add('bad');
+    line.textContent = text;
+    show(line, amazon && text !== '');
+  }
+  $('wake-model').addEventListener('change', function () { renderWakeEngine(state.wakeEngine); });
 
   function renderSimple(cfg) {
     const wm = $('wake-model');
@@ -330,8 +380,7 @@
           f.value = v === undefined || v === null ? '' : String(v);
           break;
         case 'float':
-          ensureOption(f, String(v || 0), 'Eigener Wert (' + String(v).replace('.', ',') + ')');
-          f.value = String(v || 0);
+          setCutoff(Number(v) || 0);
           break;
         case 'dur':
           f.value = String(parseDur(v));
@@ -1106,6 +1155,17 @@
     return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
   }
 
+  // renderNearest lists the other devices found when the page was loaded.
+  function renderNearest(found) {
+    const line = $('nearest-found');
+    line.className = 'status-line';
+    if (!$('nearest-discover').checked) { show(line, false); return; }
+    const names = (found || []).map(function (p) { return p.name + ' (' + p.address + ')'; });
+    line.textContent = names.length ? 'Gefunden: ' + names.join(', ') : 'Bisher kein anderes Gerät gefunden.';
+    if (names.length) line.classList.add('ok');
+    show(line, true);
+  }
+
   // renderTimeTree shows the TimeTree link's state (st is read when the page loads; it may be missing).
   function renderTimeTree(st) {
     const line = $('timetree-status');
@@ -1146,6 +1206,134 @@
     }
   });
 
+  // ---- Music Assistant's groups ------------------------------------------------------------------------
+  // They live in Music Assistant, not in this device's settings: every change is sent at once.
+
+  const maG = { speakers: [], groups: [], edit: null, busy: false }; // edit: the group being changed (id "" is a new one)
+
+  function maNote(text, cls) {
+    const n = $('ma-groups-note');
+    n.className = 'test-result' + (cls ? ' ' + cls : '');
+    n.textContent = text;
+    show(n, text !== '');
+  }
+
+  // maTake takes an answer of the group routes; false: an error, which is shown.
+  function maTake(r, what) {
+    if (r.status === 200 && r.data && Array.isArray(r.data.groups) && Array.isArray(r.data.speakers)) {
+      maG.speakers = r.data.speakers;
+      maG.groups = r.data.groups;
+      return true;
+    }
+    if (r.status === 401) {
+      maNote('');
+      showLogin('Die Anmeldung ist abgelaufen. Deine Eingaben bleiben erhalten.');
+    } else {
+      maNote(errText(r, what), r.status === 404 ? 'warn' : 'bad');
+    }
+    return false;
+  }
+
+  async function loadGroups() {
+    if (maG.busy) return;
+    maG.busy = true;
+    maNote('Lädt …');
+    const r = await call('GET', '/web/ma/groups');
+    maG.busy = false;
+    maG.edit = null;
+    if (maTake(r, 'Die Gruppen konnten nicht geladen werden.')) maNote('');
+    else { maG.speakers = []; maG.groups = []; }
+    renderGroups();
+  }
+
+  async function changeGroup(body, done) {
+    if (maG.busy) return;
+    maG.busy = true;
+    renderGroups();
+    maNote('Wird geändert …');
+    const r = await call('POST', '/web/ma/group', body);
+    maG.busy = false;
+    if (maTake(r, 'Die Änderung hat nicht geklappt.')) {
+      maG.edit = null;
+      maNote(done, 'good');
+    }
+    renderGroups();
+  }
+
+  function maSpeaker(id) { return maG.speakers.find(function (s) { return s.id === id; }); }
+
+  // maFits: the speaker plays in step with all chosen ones. One that is off tells nothing.
+  function maFits(s, members) {
+    return members.every(function (id) {
+      const o = maSpeaker(id);
+      return id === s.id || !o || !o.available || !s.available || s.fits.indexOf(id) >= 0 || o.fits.indexOf(s.id) >= 0;
+    });
+  }
+
+  function groupForm(g) {
+    const save = el('button', { cls: 'btn primary', text: g.id ? 'Übernehmen' : 'Anlegen', attrs: { type: 'button' }, on: { click: function () {
+      const name = g.name.trim();
+      if (!name) { maNote('Bitte einen Namen eingeben.', 'bad'); return; }
+      changeGroup({ action: g.id ? 'change' : 'create', id: g.id, name: name, members: g.members }, g.id ? 'Die Gruppe ist geändert.' : 'Die Gruppe ist angelegt.');
+    } } });
+    const boxes = [];
+    function refresh() {
+      boxes.forEach(function (b) {
+        b.input.disabled = maG.busy || (!b.input.checked && !maFits(b.s, g.members));
+        b.row.classList.toggle('off', b.input.disabled);
+      });
+      save.disabled = maG.busy || g.members.length < 2;
+    }
+    maG.speakers.forEach(function (s) {
+      const input = el('input', { cls: 'switch', attrs: { type: 'checkbox', 'data-local': true }, prop: { checked: g.members.indexOf(s.id) >= 0 }, on: { change: function () {
+        g.members = input.checked ? g.members.concat([s.id]) : g.members.filter(function (id) { return id !== s.id; });
+        refresh();
+      } } });
+      const row = el('label', { cls: 'switch-row' }, [el('span', { cls: 'label', text: s.name + (s.available ? '' : ' (nicht erreichbar)') }), input]);
+      boxes.push({ s: s, input: input, row: row });
+    });
+    const name = el('input', { attrs: { type: 'text', maxlength: 40, spellcheck: 'false', placeholder: 'z. B. Erdgeschoss', 'data-local': true }, prop: { value: g.name },
+      on: { input: function () { g.name = name.value; } } });
+    refresh();
+    return el('li', { cls: 'entry ma-edit' }, [
+      el('label', { cls: 'field' }, [el('span', { cls: 'label', text: 'Name der Gruppe' }), name]),
+      el('div', {}, boxes.map(function (b) { return b.row; })),
+      el('p', { cls: 'hint', text: 'Mindestens zwei. Ausgegraute Lautsprecher können mit den gewählten nicht im Takt spielen.' }),
+      el('div', { cls: 'row' }, [save, el('button', { cls: 'btn', text: 'Abbrechen', attrs: { type: 'button' }, prop: { disabled: maG.busy }, on: { click: function () { maG.edit = null; maNote(''); renderGroups(); } } })]),
+    ]);
+  }
+
+  function groupEntry(g) {
+    const names = g.members.map(function (id) { const s = maSpeaker(id); return s ? s.name : 'unbekannt'; });
+    return el('li', { cls: 'entry' }, [
+      el('div', { cls: 'entry-head' }, [el('span', { cls: 'name' }, [el('span', { text: g.name + (g.playing ? ' – spielt gerade' : '') }), el('small', { text: names.join(', ') || 'keine Lautsprecher' })])]),
+      el('div', { cls: 'row' }, [
+        el('button', { cls: 'btn small', text: 'Ändern', attrs: { type: 'button', 'aria-label': g.name + ' ändern' }, prop: { disabled: maG.busy }, on: { click: function () {
+          maG.edit = { id: g.id, name: g.name, members: g.members.slice() };
+          maNote('');
+          renderGroups();
+        } } }),
+        el('button', { cls: 'btn small', text: 'Löschen', attrs: { type: 'button', 'aria-label': g.name + ' löschen' }, prop: { disabled: maG.busy }, on: { click: function () {
+          if (!window.confirm('Die Gruppe „' + g.name + '“ in Music Assistant löschen? Die Lautsprecher selbst bleiben.')) return;
+          changeGroup({ action: 'remove', id: g.id }, 'Die Gruppe ist gelöscht.');
+        } } }),
+      ]),
+    ]);
+  }
+
+  function renderGroups() {
+    const ul = $('ma-groups');
+    clear(ul);
+    maG.groups.forEach(function (g) { ul.appendChild(maG.edit && maG.edit.id === g.id ? groupForm(maG.edit) : groupEntry(g)); });
+    if (maG.edit && !maG.edit.id) ul.appendChild(groupForm(maG.edit));
+    show($('ma-group-new'), !maG.edit && maG.speakers.length > 1);
+    $('ma-group-new').disabled = $('ma-groups-reload').disabled = maG.busy;
+  }
+
+  $('ma-group-new').addEventListener('click', function () { maG.edit = { id: '', name: '', members: [] }; maNote(''); renderGroups(); });
+  $('ma-groups-reload').addEventListener('click', loadGroups);
+  $('card-ma-groups').addEventListener('toggle', function () { if ($('card-ma-groups').open) loadGroups(); });
+
   // ---- whole form -----------------------------------------------------------------------------------
 
   function renderAll(answer) {
@@ -1174,7 +1362,10 @@
     renderCameras();
     renderVoice();
     renderAirPlay(answer.airplay);
+    state.wakeEngine = answer.wake_engine || '';
+    renderWakeEngine(state.wakeEngine);
     renderTimeTree(answer.timetree_status);
+    renderNearest(answer.nearest_found);
     checkTimeTreeEmail();
     show($('ma-test-result'), false);
     renderFallback(answer.fallback);
@@ -1186,14 +1377,16 @@
   // the Gemini key. Without them the daemon asks neither (and answers that it is not set up).
   function renderSetup(cfg) {
     const missing = [];
-    if (!(cfg.openhab && cfg.openhab.url)) missing.push('die openHAB-Adresse mit Token');
-    if (!state.secrets['gemini.api_key']) missing.push('den Gemini-Schlüssel');
+    setupCard = '';
+    if (!(cfg.openhab && cfg.openhab.url)) { missing.push('unter „openHAB“ die Adresse mit Token'); setupCard = 'card-openhab'; }
+    if (!state.secrets['gemini.api_key']) { missing.push('unter „Gemini“ den Schlüssel'); setupCard = setupCard || 'card-gemini'; }
     $('setup-text').textContent = missing.length
-      ? 'Trage unter „Zugänge“ ' + missing.join(' und ') + ' ein und speichere – der Show startet dann neu.'
+      ? 'Trage ' + missing.join(' und ') + ' ein und speichere – der Show startet dann neu.'
       : '';
     show($('setup-note'), missing.length > 0);
   }
-  $('setup-open').addEventListener('click', function () { goTo('card-access'); });
+  let setupCard = '';
+  $('setup-open').addEventListener('click', function () { goTo(setupCard || 'card-openhab'); });
 
   // renderTECHO5 notes a TECHO5 version that is known but not one reloaded was tested on; an
   // unreadable version (empty) shows nothing.
@@ -1324,12 +1517,12 @@
   const notSettings = { 'item-search': true, 'voice-search': true, 'manual-item': true, 'camera-new-name': true, 'radio-search': true, 'radio-manual-name': true, 'radio-manual-url': true };
 
   $('settings').addEventListener('input', function (ev) {
-    if (notSettings[ev.target.id]) return;
+    if (notSettings[ev.target.id] || ev.target.hasAttribute('data-local')) return;
     if (ev.target.getAttribute('data-kind')) updateOutput(ev.target);
     setDirty(true);
   });
   $('settings').addEventListener('change', function (ev) {
-    if (notSettings[ev.target.id]) return;
+    if (notSettings[ev.target.id] || ev.target.hasAttribute('data-local')) return;
     setDirty(true);
   });
   $('settings').addEventListener('submit', function (ev) { ev.preventDefault(); });
@@ -1792,6 +1985,12 @@
       b.classList.toggle('active', on);
       if (on) b.setAttribute('aria-current', 'true');
       else b.removeAttribute('aria-current');
+      if (on) {
+        // Keep the marked entry in view in a sidebar longer than the window (without moving the page).
+        const nav = $('sidenav'), r = b.getBoundingClientRect(), n = nav.getBoundingClientRect();
+        if (r.top < n.top) nav.scrollTop -= n.top - r.top + 40;
+        else if (r.bottom > n.bottom) nav.scrollTop += r.bottom - n.bottom + 40;
+      }
     });
   }
 

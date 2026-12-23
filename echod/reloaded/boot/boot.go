@@ -70,6 +70,7 @@ type Options struct {
 	signalPID func(pid int, sig os.Signal) error // signals TECHO5's daemon
 	hasIPv4   func() bool                        // wlan0 has an IPv4 address
 	ssh       sshEnv                             // TECHO5's SSH, kept by the supervisor (ssh.go)
+	tries     *triesStore                        // TECHO5's count of unhealthy boots (tries.go)
 }
 
 // Child is a started reloaded.
@@ -95,6 +96,7 @@ func DefaultOptions() Options {
 		After:       time.After,
 		signalPID:   signalPID,
 		hasIPv4:     hasIPv4,
+		tries:       &triesStore{board.TriesPath, board.TriesBlock, board.TriesHealthy},
 	}
 }
 
@@ -122,6 +124,9 @@ func (o Options) withDefaults() Options {
 	}
 	if o.hasIPv4 == nil {
 		o.hasIPv4 = d.hasIPv4
+	}
+	if o.tries == nil {
+		o.tries = d.tries
 	}
 	return o
 }
@@ -267,6 +272,7 @@ func runOnce(ctx context.Context, o Options, env []string, ssh *sshKeeper) (int,
 			panic(v)
 		}
 	}()
+	healthy := o.After(healthyAfter)
 	settle := o.After(settled)
 	check := o.After(logCheck)
 	// The re-check keeps its deadline across starts of reloaded: one that restarts more often than
@@ -276,6 +282,9 @@ func runOnce(ctx context.Context, o Options, env []string, ssh *sshKeeper) (int,
 		select {
 		case r := <-done:
 			return r.code, r.err
+		case <-healthy:
+			healthy = nil
+			markHealthy(o)
 		case <-settle:
 			settle = nil
 			writeBoots(o, 0)

@@ -30,6 +30,8 @@ jobs:
         run: go test ./reloaded/... ./cmd/reloaded/... ./cmd/reloaded-compatjson/...
       - name: Test (host, Echo Dot)
         run: go test -tags dot ./reloaded/... ./cmd/reloaded/... ./cmd/reloaded-compatjson/...
+      - name: Test (host, Echo Dot 5)
+        run: go test -tags dot,cannoli ./reloaded/... ./cmd/reloaded/... ./cmd/reloaded-compatjson/...
       # The vendored TECHO5 packages are ARM-only: host vet covers only our own packages.
       - name: Vet (host)
         run: go vet ./reloaded/... ./cmd/reloaded/... ./cmd/reloaded-compatjson/...
@@ -54,8 +56,22 @@ jobs:
           GOARCH: arm
           GOARM: '7'
           CGO_ENABLED: '0'
+      - name: Vet (linux/arm v7, Echo Dot 5)
+        run: go vet -tags dot,cannoli ./reloaded/... ./cmd/reloaded/... ./cmd/reloaded-compatjson/...
+        env:
+          GOOS: linux
+          GOARCH: arm
+          GOARM: '7'
+          CGO_ENABLED: '0'
       - name: Build (linux/arm v7, Echo Dot)
         run: go build -tags dot -trimpath -o /dev/null ./cmd/reloaded
+        env:
+          GOOS: linux
+          GOARCH: arm
+          GOARM: '7'
+          CGO_ENABLED: '0'
+      - name: Build (linux/arm v7, Echo Dot 5)
+        run: go build -tags dot,cannoli -trimpath -o /dev/null ./cmd/reloaded
         env:
           GOOS: linux
           GOARCH: arm
@@ -82,11 +98,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-13 is the Intel runner on purpose: macos-latest is arm64, whose
-        # hosted capacity GitHub throttles ("job was not acquired"), which blocked the
-        # release twice. These are architecture-independent Python unit tests, so Intel
-        # macOS gives the same coverage with capacity to spare.
-        os: [ubuntu-latest, macos-13, windows-latest]
+        # Intel on purpose: macos-latest is arm64, whose hosted capacity is short ("The job
+        # was not acquired by Runner"), which blocked the release. A label that GitHub has
+        # retired (macos-13 was, on 2025-12-04) does not fail, it waits for a day: the labels
+        # that exist are listed in https://github.com/actions/runner-images. This one is
+        # expected to go in autumn 2027.
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
         python: ['3.9', '3.12']
         # setup-python has no 3.9 build for the current ubuntu-latest image; the
         # macOS and Windows cells still cover 3.9.

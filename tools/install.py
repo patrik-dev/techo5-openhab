@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""techo5-openhab installer: puts reloaded on an Echo Show 5 (2nd gen) or, with --device dot, an
-Echo Dot (2nd gen) running TECHO5, over SSH.
+"""techo5-openhab installer: puts reloaded on an Echo Show 5 (2nd gen) or, with --device dot or
+dot5, an Echo Dot (2nd or 5th gen) running TECHO5, over SSH.
 
   python3 tools/install.py install   --host HOST --key KEYFILE [--version vX.Y.Z | --file PATH --sums PATH] [--force]
   python3 tools/install.py update    --host HOST --key KEYFILE [--version vX.Y.Z | --file PATH --sums PATH] [--force]
@@ -150,7 +150,7 @@ class Installer:
         else:
             self.say("reloaded is installed and runs under its supervisor; it starts at every power-on.")
             self.say("reloaded ist installiert und startet bei jedem Einschalten.")
-            if a.device == "dot":
+            if a.device != "show":
                 self.say("Settings / Einstellungen: {}\nHold the Dot's action button (the dot), then read the login code / "
                          "Aktionstaste (Punkt) lange drücken, dann den Code lesen:\n  ssh -i KEY root@{} cat {}".format(
                              page, a.host, device.LOGIN_CODE))
@@ -164,7 +164,7 @@ class Installer:
         configuration from the wizard waits as config.json.new."""
         # 1. The binary waits as reloaded.new (a leftover from a broken run is replaced).
         self.say("Uploading reloaded ...")
-        if self.args.device == "dot":
+        if self.args.device != "show":
             self.ssh.copy_stdin(binary, device.NEW_BINARY)
         else:
             self.ssh.copy(binary, device.NEW_BINARY)
@@ -361,7 +361,7 @@ def parser():
     p.add_argument("--host", required=True, help="the Show's address, e.g. 192.0.2.10 or show.local")
     p.add_argument("--key", required=True, help="the SSH private key TECHO5 was installed with")
     p.add_argument("--device", choices=sorted(release.ASSETS), default="show",
-                   help="show: Echo Show 5 2nd gen, dot: Echo Dot 2nd gen (default: %(default)s)")
+                   help="show: Echo Show 5 2nd gen, dot: Echo Dot 2nd gen, dot5: Echo Dot 5th gen (default: %(default)s)")
     p.add_argument("--version", help="release tag, e.g. v1.0.0 (default: the latest release)")
     p.add_argument("--file", help="a local reloaded-arm instead of a download (needs --sums)")
     p.add_argument("--sums", help="SHA256SUMS for --file")

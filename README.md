@@ -12,6 +12,9 @@ openHAB rules and shows a door station's picture when someone rings. A settings 
 itself (port 8181, no cloud) sets it all up. It runs as a program called **reloaded** in place of
 TECHO5's own assistant, and hands the Show back to TECHO5 by itself when something goes wrong.
 
+It also runs, as a preview, on two **Echo Dots** (2nd and 5th gen), without the panel. Several devices in one home
+find each other, only the one that heard you best answers, and they can play music together as a group.
+
 **The Show speaks, shows and is set up in German.** Voice, panel, settings page and in-app help are
 German; this documentation is in English and German.
 
@@ -22,6 +25,7 @@ German; this documentation is in English and German.
 | Echo Show 5, 2nd gen (2021, `cronos`, model C76N8S) | v1.6.84 | tested |
 | Echo Show 5, 2nd gen | any other version | not tested: the installer stops and names it (see [Update](#update)) |
 | Echo Dot, 2nd gen (2016, `biscuit`, model RS03QR) | TECHO5 Dot v1.0.113 | preview, see [Echo Dot](docs/en/installation.md#echo-dot) |
+| Echo Dot, 5th gen (2022, `cannoli`, model C2N6L4) | TECHO5 Dot v1.0.113 | preview, see [Echo Dot](docs/en/installation.md#echo-dot) |
 | every other device TECHO5 or TECHO5 Dot supports (Show 5 1st gen, Show 8, Spot, other Dots, ...) | any | not supported |
 
 Each release lists the TECHO5 versions it was tested with (`compat.json` in the release, and the
@@ -95,12 +99,12 @@ under Applications) once, or the download fails with a certificate error.
    (`http://<show>:8181/`), a QR code and a login code.
 2. Open the address in a browser in your network and log in with the code (valid for 5 minutes,
    once).
-3. Under **Zugänge** (access), enter what the installer did not get: openHAB address and token,
+3. Under **openHAB** and **Gemini**, enter what the installer did not get: address and token,
    Gemini key. **Speichern** (save); the Show restarts in about 15 seconds.
-4. Add tiles under **Kacheln**, choose which items the voice may switch under **Sprache**, set night
+4. Add tiles under **Kacheln**, choose which items the voice may switch under **Was die Sprache schalten darf**, set night
    times under **Nacht**. The **Hilfe** (help) button and the **?** beside each section explain it in
    German.
-5. For announcements and the doorbell picture from openHAB, create an API token under **Zugänge**
+5. For announcements and the doorbell picture from openHAB, create an API token under **API-Token**
    and use it in your rules: [docs/en/openhab-rules.md](docs/en/openhab-rules.md).
 
 More: [docs/en/guide.md](docs/en/guide.md) (everyday use), [docs/en/settings.md](docs/en/settings.md)

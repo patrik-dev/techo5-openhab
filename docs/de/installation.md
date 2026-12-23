@@ -48,7 +48,7 @@ Optionen für `install` und `update`:
 
 | Option | Bedeutung |
 |---|---|
-| `--device dot` | Für einen Echo Dot (2. Generation), siehe [Echo Dot](#echo-dot). Standard ist `show`. |
+| `--device dot`, `--device dot5` | Für einen Echo Dot der 2. (`dot`) oder 5. Generation (`dot5`), siehe [Echo Dot](#echo-dot). Standard ist `show`. |
 | `--version v1.2.3` | Dieses Release statt des neuesten. |
 | `--file reloaded-arm --sums SHA256SUMS` | Eine eigene Datei statt eines Downloads, zum Beispiel selbst gebaut (unten). Beide zusammen; nicht mit `--version`. |
 | `--force` | Auch auf einer TECHO5-Version installieren, mit der dieses Release nicht getestet ist (oder deren Version unbekannt ist). Auf eigenes Risiko. |
@@ -59,8 +59,9 @@ fehlt), 3 TECHO5-Version nicht getestet oder unbekannt (ohne `--force`).
 
 ## Echo Dot
 
-reloaded läuft auch auf einem Echo Dot der 2. Generation (`biscuit`) mit TECHO5 Dot. Alle Befehle bekommen
-dort `--device dot`. Das ist eine Vorschau; anders als auf dem Show gilt:
+reloaded läuft auch auf einem Echo Dot der 2. Generation (`biscuit`) und der 5. Generation (`cannoli`) mit TECHO5
+Dot. Alle Befehle bekommen dort `--device dot` beziehungsweise `--device dot5`. Das ist eine Vorschau; anders als
+auf dem Show gilt:
 
 - Es gibt keinen Bildschirm: Der **Ring** zeigt Zuhören, Nachdenken, Timer und Lautstärke. Atmet er orange,
   fehlt der Gemini-Schlüssel.
@@ -71,15 +72,26 @@ dort `--device dot`. Das ist eine Vorschau; anders als auf dem Show gilt:
 - **Internetradio** spielt nur MP3-Sender; Sender mit AAC oder HLS erscheinen nicht in der Suche.
 - Bedienfeld, Türbild und alles andere, was einen Bildschirm braucht, entfällt.
 
-Selbst bauen: wie unten, mit `go build -tags dot … -o ../dist/reloaded-dot-arm ./cmd/reloaded`.
+**Amazons Weckwort-Erkennung (wahlweise):** Auf der Einstellungsseite unter **Weckwort** gibt es „Alexa – zusammen mit
+Amazons Erkennung“. Dann hört zusätzlich die Erkennung aus Amazons Fire OS mit, das noch auf dem Dot liegt. Das Gerät
+kopiert sie beim ersten Mal nach `/data/techo-reloaded/amazon` (24 bis 33 MB, 45 MB müssen frei sein). reloaded liefert
+sie nicht mit und lädt nichts herunter; ist das Fire OS überschrieben, fehlt die Auswahl. Sie braucht dauerhaft etwa
+40 % eines Prozessorkerns. Läuft sie nicht, hört die übliche Erkennung allein weiter.
+
+Selbst bauen: wie unten, mit `go build -tags dot … -o ../dist/reloaded-dot-arm ./cmd/reloaded`,
+für die 5. Generation mit `-tags dot,cannoli … -o ../dist/reloaded-dot5-arm`.
 
 ## Mehrere Geräte
 
-Hören mehrere Geräte „Alexa“, antwortet nur das, das dich am besten gehört hat. Dafür muss jedes die anderen
-kennen: auf jeder Einstellungsseite unter **Sprache** die Adressen der anderen Geräte eintragen (bis zu 8, durch
-Komma getrennt). Antwortet ein Gerät zu oft oder zu selten, verschiebt **Vorrang dieses Geräts** das um einige dB.
+Hören mehrere Geräte „Alexa“, antwortet nur das, das dich am besten gehört hat. Einzurichten ist dafür nichts:
+Geräte mit reloaded im selben Heimnetz finden sich von selbst, meist innerhalb einer halben Minute. Die
+Einstellungsseite zeigt unter **Mehrere Geräte im Haus**, welche gefunden wurden. Antwortet ein Gerät zu oft oder zu selten,
+verschiebt **Vorrang dieses Geräts** das um einige dB.
 
-- Gib den Geräten im Router feste Adressen. Ändert sich eine, antworten wieder beide, bis sie nachgetragen ist.
+- Findet sich ein Gerät nicht (anderes Netz, manche Gast-WLANs), trage dort und hier gegenseitig die Adresse ein
+  (bis zu 8, durch Komma getrennt).
+- Wer im WLAN ist, könnte ein Gerät vortäuschen und die anderen am Antworten hindern, mehr nicht. Ohne das: **Andere
+  Geräte automatisch finden** ausschalten und die Adressen von Hand eintragen.
 - Der Gong kommt bis zu 0,3 s später als bei einem einzelnen Gerät.
 - Musik auf einem bestimmten Gerät oder in einer Gruppe: siehe [Musik](musik.md).
 

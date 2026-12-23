@@ -264,3 +264,33 @@ func TestStaticDuckVolume(t *testing.T) {
 		t.Error("index.html still has the old lowering in dB")
 	}
 }
+
+// The sidebar and the page have the same sections in the same order, and only the ones it links to.
+func TestPageSections(t *testing.T) {
+	html := pageFiles(t)["/"]
+	ids := func(re string) []string {
+		var out []string
+		for _, m := range regexp.MustCompile(re).FindAllStringSubmatch(html, -1) {
+			out = append(out, m[1])
+		}
+		return out
+	}
+	nav, cards := ids(`data-target="(card-[a-z-]+)"`), ids(`<details class="card[^"]*" id="(card-[a-z-]+)"`)
+	if len(cards) < 15 || strings.Join(nav, " ") != strings.Join(cards, " ") {
+		t.Errorf("sidebar %v, page %v", nav, cards)
+	}
+	if g, h := ids(`nav-group[^"]*">([^<]+)<`), ids(`<h2 class="group[^"]*">([^<]+)<`); len(g) == 0 || strings.Join(g, "|") != strings.Join(h, "|") {
+		t.Errorf("groups in the sidebar %q, on the page %q", g, h)
+	}
+	js := pageFiles(t)["/app.js"]
+	for _, m := range regexp.MustCompile(`'(card-[a-z-]+)'`).FindAllStringSubmatch(js, -1) {
+		if !strings.Contains(html, `id="`+m[1]+`"`) {
+			t.Errorf("app.js goes to %s, which the page lacks", m[1])
+		}
+	}
+	for _, id := range []string{"wake-cutoff-own", "wake-cutoff-own-field", "wake-cutoff-own-out", "wake-cutoff-range"} {
+		if !strings.Contains(html, `id="`+id+`"`) {
+			t.Errorf("no #%s", id)
+		}
+	}
+}

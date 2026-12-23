@@ -24,7 +24,7 @@ Einstellungsseite.“ (sprechen kann er erst mit Gemini). Oben auf dieser Seite 
 nicht eingerichtet“.
 
 1. Anmelden wie oben beschrieben (der Code steht am Show unter dem Zahnrad).
-2. **Zugänge** öffnen: openHAB-Adresse und Token eintragen, dazu den Gemini-Schlüssel.
+2. Unter **openHAB** Adresse und Token eintragen, unter **Gemini** den Schlüssel.
 3. **Speichern.** Der Show startet neu und verbindet sich.
 
 Beides geht auch einzeln: ohne Gemini schaltet das Bedienfeld schon openHAB, ohne openHAB antwortet die
@@ -44,6 +44,22 @@ Sofort, ohne Neustart, wirken:
 
 Alles andere braucht einen **Neustart**. Die Seite zeigt dann „Wird übernommen – der Show startet neu (ca.
 15 s), Musik stoppt.“ und lädt von selbst neu, sobald der Show wieder da ist.
+
+## Aufbau der Seite
+
+Die Abschnitte sind nach Thema sortiert:
+
+- **Bedienfeld:** Kacheln, Strom-Anzeigen, Bildschirm, Kameras
+- **Wetter & Kalender:** Wetter, TimeTree
+- **Sprache:** Weckwort und Empfindlichkeit, was die Sprache schalten darf
+- **Musik:** Radio-Favoriten, Music Assistant, AirPlay
+- **Ton & Ruhe:** Lautstärke, Ansagen, Nacht
+- **Verbindungen:** openHAB, Gemini, mehrere Geräte im Haus, API-Token
+
+## Schlüssel und Passwörter
+
+Gespeicherte Schlüssel, Token und Passwörter zeigt die Seite **nie** an; bei einem gespeicherten Wert steht nur
+„gesetzt ✓“. Ein **leeres Feld** behält den gespeicherten Wert. Wer etwas einträgt, ersetzt ihn.
 
 ## Kacheln
 
@@ -66,6 +82,20 @@ Höchstens 40 Kacheln sind möglich; was nicht auf eine Seite passt, kommt auf d
 Bis zu drei kleine Anzeigen links im Bedienfeld, zum Beispiel Solar, Hausverbrauch und Netz. Das Item muss
 eine Leistung in W oder kW liefern. Name und Symbol sind frei wählbar.
 
+## Bildschirm
+
+- **Helligkeit:** 30 Sekunden nach einer Berührung und bei Banner, Antwort oder Kamera.
+- **Ruhe-Helligkeit:** so hell bleibt der Schirm danach.
+
+## Kameras
+
+- **Kameras:** Name, Adresse (nur Rechnername oder IP), Benutzer, Passwort, Bild (Haupt- oder Unterstream)
+  und Anzeigedauer. Ändert sich die Adresse, musst du das Passwort neu eingeben.
+- **Auslöse-Item** (je Kamera, optional): ein Schalter (Switch) aus openHAB, über die Suche nach Name oder
+  Bezeichnung gewählt, oder keins. Schaltet das Item auf AN, zeigt der Show das Bild dieser Kamera. Beim
+  Speichern prüft die Seite, ob es das Item gibt und ob es ein Schalter ist; ist openHAB gerade nicht
+  erreichbar, wird es ungeprüft gespeichert. Jedes Item kann nur eine Kamera auslösen.
+
 ## Wetter
 
 Zwei Wege, die du auch mischen kannst:
@@ -74,38 +104,6 @@ Zwei Wege, die du auch mischen kannst:
   gehören zusammen; Komma oder Punkt sind beide erlaubt.
 - **Eigene Items** für Temperatur, Höchst- und Tiefstwert, etwa von einer Wetterstation in openHAB. Sie haben
   Vorrang vor dem Wert aus dem Internet.
-
-## Musik
-
-- **Radio-Favoriten:** Diese Sender spielt der Show zuerst, wenn du ihren Namen sagst.
-  Die ersten 6 liegen auf den Radio-Tasten des Show. Änderungen wirken sofort. Mehr unter [Radio](musik.md#radio) und [Radio-Ansicht](musik.md#radio-ansicht).
-  - **Suchen:** Gib im Feld „Sender suchen“ mindestens 2 Zeichen ein (zum Beispiel „SWR3“). Die Treffer
-    (höchstens 8) kommen von Radio-Browser; bei einem Treffer drückst du **Hinzufügen**. Name, Stream-Adresse und Logo
-    trägt die Seite selbst ein.
-  - **Reihenfolge:** ↑ und ↓ antippen (immer da) oder am PC den Sender am Griff ziehen (nur mit Maus). Die oberen 6 stehen auf den
-    Tasten, die übrigen erreichst du nur per Sprache. ✕ entfernt einen Sender.
-  - **Von Hand eintragen:** Unter „Eigenen Sender von Hand eintragen“ (eingeklappt) gibst du Name und
-    Adresse des Streams selbst ein, für Sender, die Radio-Browser nicht kennt.
-- **Startlautstärke** (0 bis 10): so laut beginnt die Musik.
-- **Musik beim Zuhören** (0 bis 10, Standard 1): auf diese Lautstärke geht die Musik, sobald du „Alexa“
-  sagst, bis die Antwort fertig ist, damit der Show dich gut versteht; genauso bei Ansagen und klingelnden
-  Timern. Ist die Musik schon leiser, bleibt sie so. Danach spielt sie wieder in ihrer eigenen Lautstärke
-  weiter, auch wenn du die zwischendurch geändert hast. 0 schaltet die Musik so lange stumm. Antworten,
-  Gong und Ansagen werden dabei nicht leiser.
-
-## Music Assistant
-
-Über Music Assistant spielt der Show Lieder per Sprache. Mehr unter [Music Assistant](musik.md#music-assistant).
-
-- **Adresse:** so, wie Music Assistant im Browser aufgeht, mit http am Anfang und dem Port (meist 8095). Nur
-  Adressen im eigenen Netz sind erlaubt.
-- **Token:** wird nie angezeigt. „gesetzt ✓“ heißt, dass einer gespeichert ist; ein leeres Feld behält ihn. Ändert
-  sich die Adresse, musst du den Token neu eingeben, denn der gespeicherte geht nicht an einen anderen Server.
-- **Erweitert, Player-Kennung:** nur nötig, wenn Music Assistant den Show unter einem anderen Namen führt.
-- **Verbindung testen:** prüft mit dem, was im Formular steht, ob Music Assistant antwortet, der Token passt
-  und der Show dort als Lautsprecher bekannt ist. Der Test speichert nichts.
-
-Eine Änderung braucht einen Neustart des Show.
 
 ## TimeTree (inoffiziell)
 
@@ -145,6 +143,67 @@ Geburtstag ist, höchstens 8 Treffer.
 
 Bei einem Fehler bleiben die zuletzt abgeglichenen Termine zu sehen, mit „Stand“ und der Uhrzeit.
 
+## Weckwort
+
+- **Weckwort:** das Wort, auf das der Show hört.
+- **Empfindlichkeit:** „Normal“ passt meistens. Empfindlicher hört auch leise Rufe, reagiert aber öfter
+  versehentlich; strenger reagiert nur auf deutlich Gesprochenes.
+- **Eigener Wert:** Ganz unten in der Auswahl steht „Eigener Wert …“; dann erscheint ein Regler von 0,4 bis
+  0,99. Kleinere Zahlen hören auch leise und ferne Rufe, lösen aber öfter versehentlich aus; größere sind
+  strenger. „Normal“ entspricht 0,85. Ändere in kleinen Schritten und probiere es einen Tag lang aus.
+
+- **Alexa – zusammen mit Amazons Erkennung:** gibt es auf dem Echo Dot, wenn sein altes Fire OS noch da ist.
+  Dann hören zwei Erkennungen gleichzeitig zu, die übliche und die von Amazon, und eine von beiden genügt. So
+  bleiben weniger leise und ferne Rufe ungehört. Dafür kann ein ähnlicher Name wie „Alexander“ öfter auslösen.
+  Beim ersten Mal kopiert das Gerät Amazons Erkennung aus seinem eigenen Speicher; das dauert bis zu einer
+  Minute. Klappt es nicht, hört die übliche allein weiter. Unter der Auswahl steht, ob beide laufen.
+
+## Sprach-Freigaben
+
+Hier legst du fest, was die Sprache schalten darf. Leer heißt: alles, was openHAB freigibt. Wählst du Items aus,
+darf die Stimme nur noch diese schalten. Das Bedienfeld hält sich an dieselben Freigaben (Schloss auf der Kachel).
+
+## Radio-Favoriten
+
+Diese Sender spielt der Show zuerst, wenn du ihren Namen sagst.
+Die ersten 6 liegen auf den Radio-Tasten des Show. Änderungen wirken sofort. Mehr unter [Radio](musik.md#radio) und [Radio-Ansicht](musik.md#radio-ansicht).
+
+- **Suchen:** Gib im Feld „Sender suchen“ mindestens 2 Zeichen ein (zum Beispiel „SWR3“). Die Treffer
+  (höchstens 8) kommen von Radio-Browser; bei einem Treffer drückst du **Hinzufügen**. Name, Stream-Adresse und Logo
+  trägt die Seite selbst ein.
+- **Reihenfolge:** ↑ und ↓ antippen (immer da) oder am PC den Sender am Griff ziehen (nur mit Maus). Die oberen 6 stehen auf den
+  Tasten, die übrigen erreichst du nur per Sprache. ✕ entfernt einen Sender.
+- **Von Hand eintragen:** Unter „Eigenen Sender von Hand eintragen“ (eingeklappt) gibst du Name und
+  Adresse des Streams selbst ein, für Sender, die Radio-Browser nicht kennt.
+
+## Music Assistant
+
+Über Music Assistant spielt der Show Lieder per Sprache. Mehr unter [Music Assistant](musik.md#music-assistant).
+
+- **Adresse:** so, wie Music Assistant im Browser aufgeht, mit http am Anfang und dem Port (meist 8095). Nur
+  Adressen im eigenen Netz sind erlaubt.
+- **Token:** wird nie angezeigt. „gesetzt ✓“ heißt, dass einer gespeichert ist; ein leeres Feld behält ihn. Ändert
+  sich die Adresse, musst du den Token neu eingeben, denn der gespeicherte geht nicht an einen anderen Server.
+- **Erweitert, Player-Kennung:** nur nötig, wenn Music Assistant den Show unter einem anderen Namen führt.
+- **Verbindung testen:** prüft mit dem, was im Formular steht, ob Music Assistant antwortet, der Token passt
+  und der Show dort als Lautsprecher bekannt ist. Der Test speichert nichts.
+
+Eine Änderung braucht einen Neustart des Show.
+
+## Lautsprecher-Gruppen
+
+Eine Gruppe spielt auf mehreren Lautsprechern gleichzeitig dieselbe Musik. Den Namen der Gruppe kannst du auch
+sagen: „Spiel SWR3 im Erdgeschoss“.
+
+- **Neue Gruppe:** Name eingeben, mindestens zwei Lautsprecher einschalten, „Anlegen“.
+- **Ändern:** Name und Lautsprecher einer Gruppe. Läuft dort gerade Musik, kann sie kurz aussetzen.
+- **Löschen:** entfernt nur die Gruppe, die Lautsprecher bleiben.
+- **Ausgegraut:** Dieser Lautsprecher kann mit den gewählten nicht im Takt spielen.
+
+Die Gruppen liegen in Music Assistant, nicht im Gerät. Änderungen gelten deshalb sofort und für alle Geräte, ohne
+„Speichern“. Dafür müssen oben Adresse und Token gespeichert sein, und der Token muss von einem Administrator
+stammen.
+
 ## AirPlay
 
 Mit AirPlay spielen iPhone, Mac und Music Assistant Musik auf dem Show. Mehr unter [AirPlay](musik.md#airplay).
@@ -155,6 +214,22 @@ Mit AirPlay spielen iPhone, Mac und Music Assistant Musik auf dem Show. Mehr unt
 - Darunter steht, ob AirPlay gerade läuft.
 
 Eine Änderung braucht einen Neustart des Show.
+
+## Lautstärke
+
+- **Startlautstärke** (0 bis 10): so laut beginnt die Musik.
+- **Musik beim Zuhören** (0 bis 10, Standard 1): auf diese Lautstärke geht die Musik, sobald du „Alexa“
+  sagst, bis die Antwort fertig ist, damit der Show dich gut versteht; genauso bei Ansagen und klingelnden
+  Timern. Ist die Musik schon leiser, bleibt sie so. Danach spielt sie wieder in ihrer eigenen Lautstärke
+  weiter, auch wenn du die zwischendurch geändert hast. 0 schaltet die Musik so lange stumm. Antworten,
+  Gong und Ansagen werden dabei nicht leiser.
+- **Ansage-Lautstärke** (0 bis 10) für Ansagen aus openHAB.
+
+## Ansagen
+
+- **Banner-Dauer:** wie lange ein Banner stehen bleibt, in Sekunden.
+- **Feste Ansagesätze:** Diese Sätze legt der Show vorab als Ton ab, damit sie auch ohne Internet sofort
+  klingen, etwa „Es hat an der Haustür geklingelt.“
 
 ## Nacht
 
@@ -167,48 +242,33 @@ Eine Änderung braucht einen Neustart des Show.
 
 Wie sich der Show nachts verhält, steht unter [Nacht](bedienung.md#nacht).
 
-## Anzeige und Ansagen
+## openHAB
 
-- **Helligkeit:** 30 Sekunden nach einer Berührung und bei Banner, Antwort oder Kamera.
-- **Ruhe-Helligkeit:** so hell bleibt der Schirm danach.
-- **Ansage-Lautstärke** (0 bis 10) für Ansagen aus openHAB.
-- **Banner-Dauer:** wie lange ein Banner stehen bleibt, in Sekunden.
-- **Feste Ansagesätze:** Diese Sätze legt der Show vorab als Ton ab, damit sie auch ohne Internet sofort
-  klingen, etwa „Es hat an der Haustür geklingelt.“
+Adresse so, wie openHAB im Browser aufgeht (mit http oder https am Anfang, meist mit Port 8080), und der
+Token. Zeigt die Adresse auf einen **anderen Server**, musst du den Token neu eingeben. So landet er nie bei
+einem fremden Server.
 
-## Sprache
+## Gemini
 
-- **Weckwort:** das Wort, auf das der Show hört.
-- **Empfindlichkeit:** „Normal“ passt meistens. Empfindlicher hört auch leise Rufe, reagiert aber öfter
-  versehentlich; strenger reagiert nur auf deutlich Gesprochenes.
-- **Mehrere Geräte im Haus:** Hören mehrere Geräte das Weckwort, antwortet nur das, das dich am besten hört.
-  Trage dazu auf **jedem** Gerät die Adressen der anderen ein. Ist ein Gerät aus oder nicht erreichbar,
-  antwortet das andere allein. Ein klingelnder Timer wird immer an dem Gerät beendet, das klingelt.
+Der API-Schlüssel für das Sprachmodell. Ohne ihn antwortet die Stimme nicht.
+
+## Mehrere Geräte
+
+Hören mehrere Geräte das Weckwort, antwortet nur das, das dich am besten hört. Ein klingelnder Timer wird immer
+an dem Gerät beendet, das klingelt.
+
+- **Andere Geräte automatisch finden:** Geräte im selben Heimnetz finden sich von selbst; du musst nichts
+  eintragen. Darunter steht, welche gefunden wurden. Ist ein Gerät aus, antworten die anderen ohne es.
+- **Weitere Geräte von Hand:** nur für Geräte, die nicht gefunden werden, etwa in einem anderen Netz. Trage die
+  Adressen dann auf **beiden** Seiten ein.
 - **Vorrang dieses Geräts:** Antwortet öfter das falsche Gerät, stellst du hier das bevorzugte etwas höher oder
   das andere niedriger.
-- **Freigaben für die Sprachsteuerung:** Leer heißt: alles, was openHAB freigibt. Wählst du hier Items aus,
-  darf die Stimme nur noch diese schalten. Das Bedienfeld hält sich an dieselben Freigaben (Schloss auf der
-  Kachel).
 
-## Zugänge
+## API-Token
 
-Gespeicherte Schlüssel, Token und Passwörter zeigt die Seite **nie** an; bei einem gespeicherten Wert steht
-nur „gesetzt ✓“.
-
-- Ein **leeres Feld** behält den gespeicherten Wert. Wer etwas einträgt, ersetzt ihn.
-- **openHAB:** Adresse so, wie openHAB im Browser aufgeht (mit http oder https am Anfang, meist mit Port
-  8080), und der Token. Zeigt die Adresse auf einen **anderen Server**, musst du den Token neu eingeben. So
-  landet er nie bei einem fremden Server.
-- **Gemini:** der API-Schlüssel für das Sprachmodell.
-- **Kameras:** Name, Adresse (nur Rechnername oder IP), Benutzer, Passwort, Bild (Haupt- oder Unterstream)
-  und Anzeigedauer. Ändert sich die Adresse, musst du das Passwort neu eingeben.
-- **Auslöse-Item** (je Kamera, optional): ein Schalter (Switch) aus openHAB, über die Suche nach Name oder
-  Bezeichnung gewählt, oder keins. Schaltet das Item auf AN, zeigt der Show das Bild dieser Kamera. Beim
-  Speichern prüft die Seite, ob es das Item gibt und ob es ein Schalter ist; ist openHAB gerade nicht
-  erreichbar, wird es ungeprüft gespeichert. Jedes Item kann nur eine Kamera auslösen.
-- **API-Token:** Damit meldet sich openHAB beim Show (Ansagen, Kamera). **API-Token neu erzeugen** zeigt den
-  neuen Token **genau einmal**. Kopieren und in openHAB eintragen. Danach gilt der alte nicht mehr, andere
-  angemeldete Browser werden abgemeldet, und der Show startet neu.
+Damit meldet sich openHAB beim Show (Ansagen, Kamera). **API-Token neu erzeugen** zeigt den
+neuen Token **genau einmal**. Kopieren und in openHAB eintragen. Danach gilt der alte nicht mehr, andere
+angemeldete Browser werden abgemeldet, und der Show startet neu.
 
 ## Wenn beim Speichern etwas nicht stimmt
 

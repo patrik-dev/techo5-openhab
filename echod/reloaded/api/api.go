@@ -145,7 +145,10 @@ type Options struct {
 	// Items lists openHAB's items for the page (names, labels, types).
 	Items func(ctx context.Context) ([]openhab.Item, error)
 	// Models lists the installed wake word models.
-	Models   func() []string
+	Models func() []string
+	// WakeEngine is the state of Amazon's wake word engine for the page ("starting", "running",
+	// "failed"; "" if it is not chosen); nil: none.
+	WakeEngine func() string
 	Codes    *LoginCodes
 	Sessions *Sessions
 	// Hostnames are the names the page may be called by besides IP addresses and localhost (the
@@ -166,6 +169,9 @@ type Options struct {
 	// MATest tries the connection to Music Assistant with the given address, token and player name or
 	// id (POST /web/ma/test); nil: the route answers 404.
 	MATest func(ctx context.Context, url, token, player string) MATestResult
+	// MAGroups manages Music Assistant's groups with the saved address and token (GET /web/ma/groups,
+	// POST /web/ma/group); nil: not set up, the routes answer 404.
+	MAGroups MAGroups
 	// AirPlay is the AirPlay receiver's state for the page; nil (or a nil answer): none shown.
 	AirPlay func() *AirPlay
 	// TimeTree is the TimeTree link's state for the page; nil (or a nil answer): none shown.
@@ -178,6 +184,8 @@ type Options struct {
 	RadioLogo func(ctx context.Context, u string) ([]byte, bool)
 	// Nearest takes the wake word claims of the other devices (POST /nearest); nil: 404.
 	Nearest http.Handler
+	// NearestFound is the other devices found in the home network, for the page; nil: none.
+	NearestFound func() []nearest.Peer
 }
 
 type server struct {

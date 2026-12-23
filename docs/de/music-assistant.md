@@ -142,8 +142,9 @@ der Name nicht eindeutig, trag auf der Einstellungsseite des Show unter Music As
 Player-Kennung ein.
 
 **Mehrere Geräte und Gruppen:** Jedes Gerät mit reloaded (Show, Dot) erscheint als eigener Player; Adresse und
-Token (Abschnitt 5) trägst du auf jedem ein. Eine Gruppe legst du in MA unter Einstellungen > Player mit dem
-Anbieter „Sync Group Player“ an und nimmst die AirPlay-Player hinein. Ihr Name ist der, den du sprichst.
+Token (Abschnitt 5) trägst du auf jedem ein. Eine Gruppe legst du auf der Konfigurationsseite unter
+**Lautsprecher-Gruppen** an (oder in MA unter Einstellungen > Player mit dem Anbieter „Sync Group Player“).
+Ihr Name ist der, den du sprichst.
 
 **In der Spotify-App:** Im Plugin „Spotify Connect“ unter „Connected players“ jeden Player und jede Gruppe
 auswählen, die dort erscheinen soll. Sie heißen in der App zum Beispiel „Echo Dot | Music Assistant“.

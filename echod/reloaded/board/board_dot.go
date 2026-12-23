@@ -1,4 +1,4 @@
-//go:build dot
+//go:build dot && !cannoli
 
 package board
 
@@ -9,6 +9,13 @@ const (
 
 	TECHO5Daemon = "/usr/local/bin/echod"
 	SlotsDir     = "/store/techo5/slots"
+
+	// TriesPath, TriesBlock, TriesHealthy: TECHO5's count of boots that never became healthy, on this
+	// board a 512-byte block of the misc partition (tools/linux/init, etc/techo5/boot.sh). At five, no
+	// slot is booted any more.
+	TriesPath    = "/dev/mmcblk0p8"
+	TriesBlock   = 14
+	TriesHealthy = "TECHO5-TRIES 0 healthy"
 
 	HasRing = true
 	MP3Only = true

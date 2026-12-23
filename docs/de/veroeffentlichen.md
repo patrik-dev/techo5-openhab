@@ -17,7 +17,7 @@
    `echod/reloaded/compat/compat.go` eintragen (die einzige Liste: `compat.json` und die Release-Notizen
    kommen daraus).
 2. Taggen und den Tag pushen: `git tag v1.2.3` und `git push origin v1.2.3`.
-3. Der Release-Workflow lässt die Tests laufen, baut `reloaded-arm` mit Go 1.27.5 und legt ein
+3. Der Release-Workflow lässt die Tests laufen, baut `reloaded-arm`, `reloaded-dot-arm` und `reloaded-dot5-arm` mit Go 1.27.5 und legt ein
    **Entwurfs**-Release an, mit `compat.json`, `SHA256SUMS` und Notizen, die mit den getesteten
    TECHO5-Versionen beginnen.
 4. Den Entwurf lesen und veröffentlichen.

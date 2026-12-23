@@ -9,7 +9,7 @@ diese Seite sagt, wie du ihn bekommst, was er kostet, was an Google geht und wel
 
 1. [Google AI Studio](https://aistudio.google.com/apikey) mit einem Google-Konto öffnen und einen
    API-Schlüssel erzeugen („Create API key“).
-2. Ihn auf der Einstellungsseite des Show unter **Zugänge** eintragen oder bei der Frage des Installers
+2. Ihn auf der Einstellungsseite des Show unter **Gemini** eintragen oder bei der Frage des Installers
    angeben. Die Seite zeigt ihn nie wieder an; der Show schickt ihn nur im Header `x-goog-api-key`, nie in
    einer URL.
 

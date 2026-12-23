@@ -12,7 +12,7 @@ import (
 // The devices of a test share 127.0.0.1, so each group knows exactly one peer.
 func pair(t *testing.T) (a, b *Group) {
 	t.Helper()
-	a, b = New([]string{"x"}, ":1", 0), New([]string{"x"}, ":1", 0)
+	a, b = New(Options{Peers: []string{"x"}, Listen: ":1"}), New(Options{Peers: []string{"x"}, Listen: ":1"})
 	sa, sb := httptest.NewServer(a), httptest.NewServer(b)
 	t.Cleanup(sa.Close)
 	t.Cleanup(sb.Close)
@@ -126,7 +126,7 @@ func TestUnreachablePeerCostsNoMoreThanTheWindow(t *testing.T) {
 }
 
 func TestStrangersAreRefused(t *testing.T) {
-	g := New([]string{"192.0.2.9"}, ":8181", 0)
+	g := New(Options{Peers: []string{"192.0.2.9"}, Listen: ":8181"})
 	g.resolve(t.Context())
 	for remote, want := range map[string]int{"192.0.2.1:5": 403, "192.0.2.9:5": 200, "[::ffff:192.0.2.9]:5": 200} {
 		r := httptest.NewRequest("POST", Path, strings.NewReader(`{"from":"x","word":"alexa","score":99}`))
@@ -153,7 +153,7 @@ func TestBetter(t *testing.T) {
 			t.Errorf("case %d", i)
 		}
 	}
-	if New(nil, ":8181", 0) != nil {
+	if New(Options{Listen: ":8181"}) != nil {
 		t.Error("a group without peers")
 	}
 }

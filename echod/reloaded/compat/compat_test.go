@@ -10,7 +10,7 @@ import (
 // The tested version and the release file it was read from, per device.
 var (
 	tested  = board.TestedTECHO5[len(board.TestedTECHO5)-1]
-	release = map[string]string{"cronos": "techo5-release-v1.6.84.txt", "biscuit": "techo5-release-dot-v1.0.113.txt"}[board.Name]
+	release = map[string]string{"cronos": "techo5-release-v1.6.84.txt", "biscuit": "techo5-release-dot-v1.0.113.txt", "cannoli": "techo5-release-cannoli-v1.0.113.txt"}[board.Name]
 )
 
 func TestReadTECHO5(t *testing.T) {
