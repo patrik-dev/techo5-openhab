@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -73,7 +74,7 @@ func TestAnnounceOK(t *testing.T) {
 		t.Fatal(w.Code, w.Body)
 	}
 	want := announce.Request{Text: "Hallo", Volume: 3, Banner: true, Doorbell: true}
-	if len(e.a.got) != 1 || e.a.got[0] != want {
+	if len(e.a.got) != 1 || !reflect.DeepEqual(e.a.got[0], want) {
 		t.Fatalf("%+v", e.a.got)
 	}
 }

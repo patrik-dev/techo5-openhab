@@ -10,6 +10,7 @@ import (
 
 	"github.com/patrik-dev/techo5-openhab/echod/internal/lib/fonts"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/display/hyph"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 )
 
 // minSplit is the fewest letters a word split with a hyphen leaves on either line, where the word
@@ -129,6 +130,9 @@ func hyphenPoints(rest string, at int, fits func(string) bool) []hyphenAt {
 	}
 	word := rest[start:end]
 	var out []hyphenAt
+	if i18n.Current().Code != i18n.German {
+		return out // names in another language do not break like German ones
+	}
 	for _, p := range hyph.German().Points(word) {
 		b := start + byteOffset(word, p.At)
 		if fits(rest[:b] + "-") {

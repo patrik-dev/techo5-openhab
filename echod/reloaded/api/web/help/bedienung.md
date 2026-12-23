@@ -87,6 +87,19 @@ Ein Tipp auf das **Zahnrad** oben in der Seitenleiste öffnet das Einstellungsbl
 Ohne Berührung schließt sich das Blatt nach 30 Sekunden. Jedes Öffnen zeigt einen neuen Code; wie die
 Anmeldung geht, steht unter [Anmelden](einstellungen.md#anmelden).
 
+## Benachrichtigungen
+
+Hat dein Haus etwas zu melden, steht der Text als **orange Pille** links im Bedienfeld, und tagsüber erscheint er
+kurz groß. Dort gibt es zwei Tasten:
+
+- **Vorlesen:** Das Gerät spricht den Text, danach ist die Benachrichtigung weg.
+- **Erledigt:** Sie ist ohne Vorlesen weg.
+
+Das Kreuz schließt nur das Bild; die Pille bleibt, und ein Tipp darauf öffnet es wieder. Mit der Stimme geht es
+auch: „Alexa, gibt es Benachrichtigungen?“ oder „Alexa, lösche die Benachrichtigung“. Bestätigt jemand sie an
+einem Gerät, ist sie auf allen weg. Was gemeldet wird, legst du in openHAB fest, siehe
+[Benachrichtigungen](einstellungen.md#benachrichtigungen).
+
 ## Nacht
 
 In der Nachtzeit (Standard 23:00 bis 07:00, einstellbar unter **Nacht**):

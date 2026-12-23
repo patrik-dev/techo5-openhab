@@ -15,8 +15,22 @@ TECHO5's own assistant, and hands the Show back to TECHO5 by itself when somethi
 It also runs, as a preview, on two **Echo Dots** (2nd and 5th gen), without the panel. Several devices in one home
 find each other, only the one that heard you best answers, and they can play music together as a group.
 
-**The Show speaks, shows and is set up in German.** Voice, panel, settings page and in-app help are
-German; this documentation is in English and German.
+Your openHAB can also **leave a message**: write a text into a String item, and the devices light up orange until
+someone listens to it. Several devices **share their settings**, so keys, items and tiles are entered once.
+
+**German and English are built in**, for voice, panel, settings page and help. Sixteen more languages are translated by
+your Gemini key the first time you choose one. A new device starts in German; change it on the page under
+**Gerät → Anzeige- und Antwortsprache**. This documentation is in English and German.
+
+![The panel: tiles, a message, a timer, weather and power readings](docs/bilder/bedienfeld-en.png)
+
+| | |
+|---|---|
+| ![A message from openHAB](docs/bilder/meldung-en.png) | ![The calendar](docs/bilder/kalender-en.png) |
+
+![The settings page](docs/bilder/webseite-en.jpg)
+
+The pictures show made-up data.
 
 ## Compatibility
 
@@ -100,12 +114,16 @@ under Applications) once, or the download fails with a certificate error.
 2. Open the address in a browser in your network and log in with the code (valid for 5 minutes,
    once).
 3. Under **openHAB** and **Gemini**, enter what the installer did not get: address and token,
-   Gemini key. **Speichern** (save); the Show restarts in about 15 seconds.
-4. Add tiles under **Kacheln**, choose which items the voice may switch under **Was die Sprache schalten darf**, set night
-   times under **Nacht**. The **Hilfe** (help) button and the **?** beside each section explain it in
-   German.
+   Gemini key. **Speichern** (save); the Show restarts in about 15 seconds. For English, choose it at the same time
+   under **Gerät → Anzeige- und Antwortsprache**; the labels below are then the English ones in brackets.
+4. Add tiles under **Kacheln** (Tiles), choose which items the voice may switch under **Was die Sprache schalten darf**
+   (What voice may switch), set night times under **Nacht** (Night). The **Hilfe** (Help) button and the **?** beside
+   each section explain it.
 5. For announcements and the doorbell picture from openHAB, create an API token under **API-Token**
    and use it in your rules: [docs/en/openhab-rules.md](docs/en/openhab-rules.md).
+
+A second device needs only a code from the first one, see
+[Shared settings](docs/en/settings.md#shared-settings).
 
 More: [docs/en/guide.md](docs/en/guide.md) (everyday use), [docs/en/settings.md](docs/en/settings.md)
 (the page), [docs/en/panel.md](docs/en/panel.md) (panel and night). For maintainers:
@@ -118,13 +136,15 @@ git pull            # or download the new zip of the repository
 python3 tools/install.py update --host show.local --key ~/.ssh/id_ed25519
 ```
 
+The settings page tells you when there is a new release (**Updates**, can be switched off).
+
 `update` installs the latest release (or the one named with `--version v1.2.3`) and keeps the
 configuration.
 
 **When TECHO5 updated itself.** TECHO5 updates only while it runs (for example after it took over).
 While it tries out a new version, reloaded steps aside; afterwards reloaded starts again as before.
 If that TECHO5 version is not one this release was tested with, the settings page shows a note
-("TECHO5 vX ist mit dieser Version nicht getestet") and reloaded keeps running. `install` and
+("TECHO5 vX has not been tested with this version") and reloaded keeps running. `install` and
 `update` stop on such a version and name it. Then:
 
 - look for a newer techo5-openhab release that lists this TECHO5 version, and run `update`;
@@ -163,7 +183,8 @@ then stays until reloaded is installed again. Details: [docs/en/operation.md](do
 - **Other internet use:** the radio station search (radio-browser.info) and the stations themselves,
   the weather (Open-Meteo, with the coordinates you enter), Spotify through your Music Assistant,
   TimeTree's servers if you switch the calendar on (your e-mail and password go only there), and
-  GitHub when you install or update. Nothing is sent to the author of this project; there is no
+  GitHub when you install or update, and at most twice a day while the settings page is open, to look for a new
+  version (can be switched off). Nothing is sent to the author of this project; there is no
   telemetry.
 - The settings page uses plain `http` in your network; see [docs/en/settings.md](docs/en/settings.md).
 

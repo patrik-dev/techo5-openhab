@@ -9,6 +9,7 @@ import (
 
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/airplay"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/mass"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/music"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/radio"
@@ -111,37 +112,37 @@ func musicSentence(err error) string { return musicSentenceFor(err, "") }
 func musicSentenceFor(err error, source string) string {
 	var te *mass.TargetError
 	if errors.As(err, &te) {
-		return "Diesen Lautsprecher kenne ich nicht. Es gibt: " + strings.Join(te.Names, ", ") + "."
+		return i18n.F("Diesen Lautsprecher kenne ich nicht. Es gibt: %s.", strings.Join(te.Names, ", "))
 	}
 	switch {
 	case errors.Is(err, music.ErrUnsupported) && source == airplay.Kind:
-		return "Nächstes Lied geht hier nur am Handy."
+		return i18n.T("Nächstes Lied geht hier nur am Handy.")
 	case errors.Is(err, mass.ErrNotConfigured):
-		return "Music Assistant ist noch nicht eingerichtet."
+		return i18n.T("Music Assistant ist noch nicht eingerichtet.")
 	case errors.Is(err, mass.ErrNetwork):
-		return "Music Assistant ist gerade nicht erreichbar."
+		return i18n.T("Music Assistant ist gerade nicht erreichbar.")
 	case errors.Is(err, mass.ErrAuth):
-		return "Music Assistant lehnt den Zugang ab – trag den Token auf der Webseite neu ein."
+		return i18n.T("Music Assistant lehnt den Zugang ab – trag den Token auf der Webseite neu ein.")
 	case errors.Is(err, mass.ErrPlayerMissing), errors.Is(err, mass.ErrPlayerAmbiguous):
-		return "Music Assistant findet den " + board.Short + " nicht als Lautsprecher."
+		return i18n.F("Music Assistant findet den %s nicht als Lautsprecher.", board.Short)
 	case errors.Is(err, mass.ErrServer), errors.Is(err, mass.ErrBadAnswer):
-		return "Music Assistant hat einen Fehler gemeldet."
+		return i18n.T("Music Assistant hat einen Fehler gemeldet.")
 	case errors.Is(err, airplay.ErrOff):
-		return "AirPlay ist auf dem " + board.Short + " ausgeschaltet."
+		return i18n.F("AirPlay ist auf dem %s ausgeschaltet.", board.Short)
 	case errors.Is(err, radio.ErrSearchUnavailable):
-		return "Die Sendersuche ist gerade nicht erreichbar."
+		return i18n.T("Die Sendersuche ist gerade nicht erreichbar.")
 	case errors.Is(err, radio.ErrUnreachable):
-		return "Der Sender ist gerade nicht erreichbar."
+		return i18n.T("Der Sender ist gerade nicht erreichbar.")
 	case errors.Is(err, music.ErrReplaced):
-		return "Inzwischen wurde die Wiedergabe geändert."
+		return i18n.T("Inzwischen wurde die Wiedergabe geändert.")
 	case errors.Is(err, music.ErrNothingPlaying):
-		return "Es läuft gerade keine Musik."
+		return i18n.T("Es läuft gerade keine Musik.")
 	case errors.Is(err, music.ErrUnsupported):
-		return "Das geht beim Radio nicht."
+		return i18n.T("Das geht beim Radio nicht.")
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
-		return "Die Zeit ist abgelaufen."
+		return i18n.T("Die Zeit ist abgelaufen.")
 	}
-	return "Das hat nicht geklappt."
+	return i18n.T("Das hat nicht geklappt.")
 }
 
 // candidatesResult hands candidates back to the model so it asks which one is meant.

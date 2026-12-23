@@ -17,6 +17,7 @@ import (
 	"github.com/patrik-dev/techo5-openhab/echod/internal/lib/fonts"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/display"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/safego"
 )
 
@@ -60,7 +61,7 @@ var labels = map[string]string{"haustuer": "Haustür"}
 // label is camera name's screen name (a key from the configuration, cleaned to be drawn).
 func label(name string) string {
 	if l, ok := labels[name]; ok {
-		return l
+		return i18n.T(l)
 	}
 	return display.CleanText(name)
 }
@@ -175,7 +176,7 @@ func (v *Viewer) banner(w *view) {
 	if v.closeBanner != nil {
 		v.closeBanner()
 	}
-	v.closeBanner = v.show(display.NewBanner(unreachable, time.Now().Add(bannerFor)))
+	v.closeBanner = v.show(display.NewBanner(i18n.T(unreachable), time.Now().Add(bannerFor)))
 }
 
 // readyStream is a Stream that signals new frames (and ends by closing the channel).
@@ -595,8 +596,8 @@ func (w *view) Draw(cv *image.RGBA, now time.Time) time.Duration {
 		b := cv.Bounds()
 		cx := b.Min.X + b.Dx()/2
 		display.Icon(cv, "doorbell-video", image.Pt(cx, b.Min.Y+placeIconY), placeIconSize, display.TextColor)
-		tw := fonts.MeasureString(w.big, placeText).Ceil()
-		display.DrawText(cv, w.big, display.TextColor, placeText, cx-tw/2, b.Min.Y+placeTextBase)
+		tw := fonts.MeasureString(w.big, i18n.T(placeText)).Ceil()
+		display.DrawText(cv, w.big, display.TextColor, i18n.T(placeText), cx-tw/2, b.Min.Y+placeTextBase)
 	}
 	w.drawLabel(cv)
 	if liveFrames {

@@ -1,13 +1,13 @@
 package display
 
 import (
-	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
 	"time"
 
 	"github.com/patrik-dev/techo5-openhab/echod/internal/lib/fonts"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/timer"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/timetree"
 )
@@ -115,30 +115,30 @@ func (h *home) drawCalendar(cv *image.RGBA, now time.Time) []timer.Timer {
 	Background(cv)
 
 	tf := Face(true, 24)
-	DrawText(cv, tf, TextColor, calTitle, radioLeft, radioTitleBase)
+	DrawText(cv, tf, TextColor, i18n.T(calTitle), radioLeft, radioTitleBase)
 	cf := Face(false, 22)
 	clock := now.Format("15:04")
 	clockX := radioRight - fonts.MeasureString(cf, clock).Ceil()
 	DrawText(cv, cf, SubTextColor, clock, clockX, radioTitleBase)
 	timers := h.timers(maxTimerPills)
-	drawTimers(cv, radioTimerRects(len(timers), radioLeft+fonts.MeasureString(tf, calTitle).Ceil(), clockX), timers, now)
+	drawTimers(cv, radioTimerRects(len(timers), radioLeft+fonts.MeasureString(tf, i18n.T(calTitle)).Ceil(), clockX), timers, now)
 
 	FillRoundOnBackground(cv, calCard, calRadius, GlassColor)
 	FillRoundOnBackground(cv, calList, calRadius, GlassColor)
 	lf := Face(true, 16)
-	DrawText(cv, lf, SubTextColor, calLabel, calCard.Min.X+calPad, calLabelBase)
+	DrawText(cv, lf, SubTextColor, i18n.T(calLabel), calCard.Min.X+calPad, calLabelBase)
 
 	switch {
 	case !a.Loaded && a.Error != "":
-		h.drawCalMessage(cv, CleanText(a.Error), false)
+		h.drawCalMessage(cv, CleanText(i18n.T(a.Error)), false)
 	case !a.Loaded:
-		h.drawCalMessage(cv, calLoading, true)
+		h.drawCalMessage(cv, i18n.T(calLoading), true)
 	default:
 		if a.Next != nil {
 			h.drawCalNext(cv, *a.Next, now)
 			cs.soon(a.Next.Start, now)
 		} else {
-			h.drawCalMessage(cv, calEmpty, true)
+			h.drawCalMessage(cv, i18n.T(calEmpty), true)
 		}
 		rows := make([]timetree.Occurrence, 0, calRows)
 		for _, o := range a.Running {
@@ -247,14 +247,14 @@ func (h *home) drawCalRow(cv *image.RGBA, i int, o timetree.Occurrence, now time
 // drawCalFooter tells, under the card and the list, since when the page shows what it shows and why
 // it is not newer: "Stand 13:10 – TimeTree ist gerade nicht erreichbar."
 func (h *home) drawCalFooter(cv *image.RGBA, a timetree.Agenda, now time.Time) {
-	s := CleanText(a.Error)
+	s := CleanText(i18n.T(a.Error))
 	if !a.Synced.IsZero() {
 		at := a.Synced.In(now.Location())
 		stamp := at.Format("15:04")
 		if civil(at) != civil(now) {
-			stamp = at.Format("02.01. 15:04")
+			stamp = at.Format(i18n.T("02.01. 15:04"))
 		}
-		s = "Stand " + stamp + " – " + s
+		s = i18n.F("Stand %s – %s", stamp, s)
 	}
 	f := Face(false, 16)
 	s = Ellipsize(f, s, calFooter.Dx())
@@ -264,6 +264,9 @@ func (h *home) drawCalFooter(cv *image.RGBA, a timetree.Agenda, now time.Time) {
 
 // German short weekdays, Sunday first.
 var shortDays = [...]string{"So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"}
+
+// dayMonth is t's date as "02.01.".
+func dayMonth(t time.Time) string { return t.Format(i18n.T("02.01.")) }
 
 // civil is t's date (on t's clock) as midnight UTC, so dates can be counted apart without changes of
 // clocks in between.
@@ -310,37 +313,37 @@ func relText(start, now time.Time, allDay bool) string {
 		mins := int(start.Sub(now) / time.Minute)
 		switch {
 		case mins < 1:
-			return "jetzt"
+			return i18n.T("jetzt")
 		case mins < 60:
-			return fmt.Sprintf("in %d Min.", mins)
+			return i18n.F("in %d Min.", mins)
 		case days <= 0:
-			return fmt.Sprintf("in %d Std.", (mins+30)/60)
+			return i18n.F("in %d Std.", (mins+30)/60)
 		}
 	}
 	switch {
 	case days <= 0:
-		return "heute"
+		return i18n.T("heute")
 	case days == 1:
-		return "morgen"
+		return i18n.T("morgen")
 	case days == 2:
-		return "übermorgen"
+		return i18n.T("übermorgen")
 	case days < 14:
-		return fmt.Sprintf("in %d Tagen", days)
+		return i18n.F("in %d Tagen", days)
 	case days < 60:
-		return fmt.Sprintf("in %d Wochen", days/7)
+		return i18n.F("in %d Wochen", days/7)
 	}
-	return fmt.Sprintf("in %d Monaten", days/30)
+	return i18n.F("in %d Monaten", days/30)
 }
 
 // dayLabel is "Heute", "Morgen" or "Mi, 23.12.".
 func dayLabel(d, today time.Time) string {
 	switch daysApart(today, d) {
 	case 0:
-		return "Heute"
+		return i18n.T("Heute")
 	case 1:
-		return "Morgen"
+		return i18n.T("Morgen")
 	}
-	return shortDays[d.Weekday()] + ", " + d.Format("02.01.")
+	return i18n.T(shortDays[d.Weekday()]) + ", " + dayMonth(d)
 }
 
 // whenText is when o is, for the card: "Heute, 17:30", "Morgen, ganztägig", "Mi, 23.12., 09:00",
@@ -351,7 +354,7 @@ func whenText(o timetree.Occurrence, now time.Time) string {
 	first, last := firstDate(o, loc), lastDate(o, loc)
 	if o.AllDay {
 		if last.Equal(first) {
-			return dayLabel(first, today) + ", ganztägig"
+			return dayLabel(first, today) + ", " + i18n.T("ganztägig")
 		}
 		return dayLabel(first, today) + " – " + dayLabel(last, today)
 	}
@@ -373,38 +376,38 @@ func listTimeText(o timetree.Occurrence, now time.Time, running bool) string {
 		n := daysApart(today, last)
 		switch {
 		case n <= 0 && o.AllDay:
-			return "heute"
+			return i18n.T("heute")
 		case n <= 0:
 			end := o.End.In(loc)
 			if civil(end).After(last) { // ends at midnight
-				return "läuft bis 24:00"
+				return i18n.F("läuft bis %s", "24:00")
 			}
-			return "läuft bis " + end.Format("15:04")
+			return i18n.F("läuft bis %s", end.Format("15:04"))
 		case n == 1:
-			return "läuft bis morgen"
+			return i18n.T("läuft bis morgen")
 		case n < 7:
-			return "läuft bis " + shortDays[last.Weekday()]
+			return i18n.F("läuft bis %s", i18n.T(shortDays[last.Weekday()]))
 		}
-		return "läuft bis " + last.Format("02.01.")
+		return i18n.F("läuft bis %s", dayMonth(last))
 	}
 	var label string
 	switch n := daysApart(today, first); n {
 	case 0:
-		label = "Heute"
+		label = i18n.T("Heute")
 	case 1:
-		label = "Morgen"
+		label = i18n.T("Morgen")
 	default:
-		label = shortDays[first.Weekday()] + " " + first.Format("02.01.")
+		label = i18n.T(shortDays[first.Weekday()]) + " " + dayMonth(first)
 		if o.AllDay && last.After(first) {
 			if first.Year() == last.Year() && first.Month() == last.Month() {
-				return shortDays[first.Weekday()] + " " + first.Format("02.") + " – " + last.Format("02.01.")
+				return i18n.T(shortDays[first.Weekday()]) + " " + first.Format(i18n.T("02.")) + " – " + dayMonth(last)
 			}
-			return label + " – " + last.Format("02.01.")
+			return label + " – " + dayMonth(last)
 		}
 	}
 	if o.AllDay {
 		if last.After(first) {
-			return label + " – " + last.Format("02.01.")
+			return label + " – " + dayMonth(last)
 		}
 		return label
 	}

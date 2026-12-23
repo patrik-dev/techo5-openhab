@@ -6,7 +6,6 @@ import (
 	"crypto/subtle"
 	"embed"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -19,6 +18,7 @@ import (
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/camera"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/nearest"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/openhab"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/settings"
@@ -43,6 +43,7 @@ var staticRoutes = map[string][2]string{
 	"/":        {"web/index.html", "text/html; charset=utf-8"},
 	"/app.js":  {"web/app.js", "text/javascript; charset=utf-8"},
 	"/app.css": {"web/app.css", "text/css; charset=utf-8"},
+	langPath:   {"", "text/javascript; charset=utf-8"}, // made by langJS
 
 	// The help pages, Markdown the page renders itself.
 	"/help/bedienung.md":     {"web/help/bedienung.md", "text/markdown; charset=utf-8"},
@@ -76,6 +77,13 @@ var webRoutes = map[string]webRoute{
 	"/web/ma/group":       {http.MethodPost, (*server).maGroup},
 	"/web/radio/search":   {http.MethodGet, (*server).radioSearch},
 	"/web/radio/logo":     {http.MethodGet, (*server).radioLogo},
+	"/web/share":          {http.MethodGet, (*server).shareState},
+	"/web/share/code":     {http.MethodPost, (*server).shareCode},
+	"/web/share/join":     {http.MethodPost, (*server).shareJoin},
+	"/web/share/leave":    {http.MethodPost, (*server).shareLeave},
+	"/web/update":         {http.MethodGet, (*server).update},
+	"/web/diagnose":       {http.MethodGet, (*server).diagnose},
+	"/web/translation":    {http.MethodGet, (*server).translation},
 }
 
 // serveWeb serves the configuration page. Order: security headers; page on (else 404); Host is an IP
@@ -104,13 +112,14 @@ func (s *server) serveWeb(w http.ResponseWriter, r *http.Request) {
 		if !method(w, r, http.MethodGet) {
 			return
 		}
-		b, err := staticFiles.ReadFile(f[0])
+		b, err := page(r.URL.Path, f[0], board.Short, board.HasRing)
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "interner Fehler")
 			return
 		}
 		h.Set("Content-Type", f[1])
-		_, _ = w.Write(forDevice(r.URL.Path, b, board.Short, board.HasRing))
+		h.Set("Cache-Control", "no-cache") // the language may change
+		_, _ = w.Write(b)
 		return
 	}
 	if r.URL.Path == fontPath { // the icon font, for the tile icons the page offers
@@ -306,6 +315,8 @@ type configAnswer struct {
 	TimeTree *TimeTree `json:"timetree_status,omitempty"`
 	// NearestFound is the other devices found in the home network.
 	NearestFound []nearest.Peer `json:"nearest_found,omitempty"`
+	// Languages are the ones the device can speak.
+	Languages []i18n.Language `json:"languages"`
 }
 
 // getConfig answers the configuration without its secrets (which are only reported as set or not)
@@ -313,7 +324,7 @@ type configAnswer struct {
 func (s *server) getConfig(w http.ResponseWriter, _ *http.Request, _, _ string) {
 	c, rev := s.o.Settings.Current()
 	red, set := config.Redact(c)
-	a := configAnswer{Config: red, Secrets: set, Revision: rev, TECHO5: s.o.TECHO5, Tested: s.o.TECHO5Tested}
+	a := configAnswer{Config: red, Secrets: set, Revision: rev, TECHO5: s.o.TECHO5, Tested: s.o.TECHO5Tested, Languages: i18n.Languages}
 	if a.Tested == nil {
 		a.Tested = []string{}
 	}
@@ -324,13 +335,21 @@ func (s *server) getConfig(w http.ResponseWriter, _ *http.Request, _, _ string) 
 		a.WakeEngine = s.o.WakeEngine()
 	}
 	if s.o.AirPlay != nil {
-		a.AirPlay = s.o.AirPlay()
+		if st := s.o.AirPlay(); st != nil {
+			c := *st
+			c.Error = i18n.T(c.Error)
+			a.AirPlay = &c
+		}
 	}
 	if s.o.NearestFound != nil {
 		a.NearestFound = s.o.NearestFound()
 	}
 	if s.o.TimeTree != nil {
-		a.TimeTree = s.o.TimeTree()
+		if st := s.o.TimeTree(); st != nil {
+			c := *st
+			c.Error = i18n.T(c.Error)
+			a.TimeTree = &c
+		}
 	}
 	writeJSON(w, http.StatusOK, a)
 }
@@ -394,7 +413,7 @@ func (s *server) saved(w http.ResponseWriter, err error) bool {
 		if msg == "" {
 			msg = invalidMessage
 		}
-		writeJSON(w, http.StatusBadRequest, map[string]string{"field": fe.Field, "error": msg})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"field": fe.Field, "error": i18n.T(msg)})
 	default:
 		slog.Warn("web: configuration not saved", "err", err)
 		fail(w, http.StatusInternalServerError, "Speichern fehlgeschlagen")
@@ -439,7 +458,7 @@ func sharedTrigger(cams map[string]config.Camera) error {
 		}
 		if other, ok := first[item]; ok {
 			field := "cameras." + name + ".trigger_item"
-			return &config.FieldError{Field: field, Msg: "config: " + field + " is already camera " + other + "'s trigger", Text: fmt.Sprintf(msgTriggerShared, other)}
+			return &config.FieldError{Field: field, Msg: "config: " + field + " is already camera " + other + "'s trigger", Text: i18n.F(msgTriggerShared, other)}
 		}
 		first[item] = name
 	}

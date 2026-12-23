@@ -196,6 +196,21 @@ func (g *Group) Found() []Peer {
 	return g.peersFound()
 }
 
+// Addrs is where the other devices are reached, host:port.
+func (g *Group) Addrs() []string {
+	if g == nil {
+		return nil
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	out := make([]string, 0, len(g.addrs))
+	for ip, port := range g.addrs {
+		out = append(out, net.JoinHostPort(ip.String(), port))
+	}
+	slices.Sort(out)
+	return out
+}
+
 // peersFound is Found under mu.
 func (g *Group) peersFound() []Peer {
 	ps := make([]Peer, 0, len(g.found))

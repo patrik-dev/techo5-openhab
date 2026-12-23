@@ -38,6 +38,7 @@ The examples below use variant A in the DSL and variant B in JavaScript; the two
 Switch  Beispiel_Klingel            "Klingel"
 Switch  Beispiel_Waschmaschine_Laeuft "Waschmaschine läuft"
 Contact Beispiel_Fenster_Bad        "Fenster Bad"
+String  Beispiel_Meldung            "Nachricht"          // for messages, see below
 String  Beispiel_Reloaded_Token     "Token Echo Show"   // only for variant B
 ```
 
@@ -153,6 +154,26 @@ rules.JSRule({
   }
 });
 ```
+
+## Messages through a text item
+
+This needs neither a token nor HTTP: enter the item on the settings page under **Benachrichtigungen** (Notifications).
+Every rule that writes a text into it leaves a message.
+
+```java
+rule "Washing machine done: leave a message"
+when
+    Item Beispiel_Waschmaschine_Laeuft changed from ON to OFF
+then
+    Beispiel_Meldung.sendCommand("The washing machine is done.")
+end
+```
+
+- The devices light up orange until someone listens to the message or marks it as done. Then the item is emptied.
+- A new text replaces the old one. To keep several, let the rule append to what is there.
+- `Beispiel_Meldung.sendCommand("")` takes the message back, for example when the window is closed again. `NULL`,
+  `UNDEF` and `-` also count as empty.
+- An announcement (above) is heard at once and then gone; a message waits.
 
 ## What the device does with it
 

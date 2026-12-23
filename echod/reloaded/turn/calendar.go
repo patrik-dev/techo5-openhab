@@ -2,6 +2,7 @@ package turn
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -58,6 +59,9 @@ func (r *Runner) toolsFor(live, cal bool) []gemini.Tool {
 	base := tools
 	if live {
 		base = liveTools
+	}
+	if r.notices != nil {
+		base = append(slices.Clone(base), noticeTools...)
 	}
 	if cal {
 		return base

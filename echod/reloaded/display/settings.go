@@ -4,12 +4,12 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
-	"strconv"
 	"sync"
 	"time"
 
 	"rsc.io/qr"
 
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/safego"
 )
 
@@ -275,11 +275,11 @@ func (h *home) drawSettings(cv *image.RGBA, now time.Time) {
 	FillRound(cv, g.Close, g.Close.Dx()/2, IconCircleColor)
 	Icon(cv, "close", center(g.Close), closeIconSize, TextColor)
 	tf := Face(true, sheetTitleSize)
-	DrawText(cv, tf, TextColor, "Einstellungen", settingsLabelX, settingsTitleBase)
+	DrawText(cv, tf, TextColor, i18n.T("Einstellungen"), settingsLabelX, settingsTitleBase)
 
 	lf := Face(false, settingsLabelSize)
 	label := func(i, cy int) {
-		DrawText(cv, lf, TextColor, Ellipsize(lf, settingsLabels[i], settingsCtlX-8-settingsLabelX), settingsLabelX,
+		DrawText(cv, lf, TextColor, Ellipsize(lf, i18n.T(settingsLabels[i]), settingsCtlX-8-settingsLabelX), settingsLabelX,
 			cy+lf.Metrics().Ascent.Ceil()/2-2)
 	}
 	for i, row := range g.Rows {
@@ -295,14 +295,14 @@ func (h *home) drawSettings(cv *image.RGBA, now time.Time) {
 	drawSwitch(cv, g.Night, s.night)
 	DrawText(cv, lf, SubTextColor, s.drawnNight, g.Night.Max.X+16, center(g.Night).Y+lf.Metrics().Ascent.Ceil()/2-2)
 
-	DrawText(cv, lf, TextColor, Ellipsize(lf, settingsLabels[3], settingsCtlX-8-settingsLabelX), settingsLabelX, addressBase)
-	s.drawnURL, s.drawnCode = webOffText, ""
+	DrawText(cv, lf, TextColor, Ellipsize(lf, i18n.T(settingsLabels[3]), settingsCtlX-8-settingsLabelX), settingsLabelX, addressBase)
+	s.drawnURL, s.drawnCode = i18n.T(webOffText), ""
 	if m.WebURL == nil {
 		DrawText(cv, lf, SubTextColor, Ellipsize(lf, s.drawnURL, g.Web.Dx()), g.Web.Min.X, addressBase)
 		return
 	}
 	url := m.WebURL()
-	s.drawnURL = noNetworkText
+	s.drawnURL = i18n.T(noNetworkText)
 	if url != "" {
 		s.drawnURL = Ellipsize(lf, CleanText(url), g.Web.Dx())
 		drawQR(cv, g.QR, url)
@@ -350,12 +350,12 @@ func drawSwitch(cv *image.RGBA, r image.Rectangle, on bool) {
 func codeText(code string, until, now time.Time) string {
 	rem := until.Sub(now)
 	if rem <= 0 {
-		return codeExpiredText
+		return i18n.T(codeExpiredText)
 	}
 	if len(code) == 6 {
 		code = code[:3] + " " + code[3:]
 	}
-	return "Code " + code + " · noch " + strconv.Itoa(int((rem+time.Minute-1)/time.Minute)) + " min"
+	return i18n.F("Code %s · noch %d min", code, int((rem+time.Minute-1)/time.Minute))
 }
 
 // settingsNext is how long until the open sheet must be drawn again by itself: when it closes, or

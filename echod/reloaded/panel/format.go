@@ -4,6 +4,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 )
 
 const (
@@ -68,13 +70,13 @@ func roundHalfUp(v float64, decimals int) string {
 	return out
 }
 
-// german writes v with the given decimals, a comma, a real minus sign, and without trailing zeros.
-func german(v float64, decimals int) string {
+// number writes v with the given decimals, the language's decimal sign, a real minus sign, and without trailing zeros.
+func number(v float64, decimals int) string {
 	s := roundHalfUp(v, decimals)
 	if decimals > 0 {
 		s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
 	}
-	s = strings.Replace(s, ".", ",", 1)
+	s = strings.Replace(s, ".", i18n.Decimal(), 1)
 	return strings.Replace(s, "-", minus, 1)
 }
 
@@ -89,11 +91,11 @@ func Format(k Kind, raw string) string {
 	switch strings.ToUpper(raw) {
 	case "ON":
 		if k == KindSwitch || k == KindDimmer || k == KindScene {
-			return "An"
+			return i18n.T("An")
 		}
 	case "OFF":
 		if k == KindSwitch || k == KindDimmer || k == KindScene {
-			return "Aus"
+			return i18n.T("Aus")
 		}
 	}
 	switch k {
@@ -101,7 +103,7 @@ func Format(k Kind, raw string) string {
 		if v, _, ok := splitNumber(raw); ok {
 			p := int(math.Round(v))
 			if p == 0 {
-				return "Aus"
+				return i18n.T("Aus")
 			}
 			return strconv.Itoa(p) + " %"
 		}
@@ -109,9 +111,9 @@ func Format(k Kind, raw string) string {
 		if v, _, ok := splitNumber(raw); ok {
 			switch p := int(math.Round(v)); p {
 			case 0:
-				return "Offen"
+				return i18n.T("Offen")
 			case 100:
-				return "Geschlossen"
+				return i18n.T("Geschlossen")
 			default:
 				return strconv.Itoa(p) + " %"
 			}
@@ -119,16 +121,16 @@ func Format(k Kind, raw string) string {
 	case KindContact:
 		switch strings.ToUpper(raw) {
 		case "OPEN":
-			return "Offen"
+			return i18n.T("Offen")
 		case "CLOSED":
-			return "Zu"
+			return i18n.T("Zu")
 		}
 	case KindNumber, KindSetpoint:
 		if v, unit, ok := splitNumber(raw); ok {
 			if unit != "" {
-				return german(v, 1) + " " + unit
+				return number(v, 1) + " " + unit
 			}
-			return german(v, 1)
+			return number(v, 1)
 		}
 	}
 	return raw
@@ -153,7 +155,7 @@ func FormatPower(raw string) string {
 	}
 	w := math.Round(v)
 	if math.Abs(w) >= 1000 {
-		return german(v/1000, 1) + " kW"
+		return number(v/1000, 1) + " kW"
 	}
-	return german(w, 0) + " W"
+	return number(w, 0) + " W"
 }

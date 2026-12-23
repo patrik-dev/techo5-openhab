@@ -37,6 +37,7 @@ austauschen.
 Switch  Beispiel_Klingel            "Klingel"
 Switch  Beispiel_Waschmaschine_Laeuft "Waschmaschine läuft"
 Contact Beispiel_Fenster_Bad        "Fenster Bad"
+String  Beispiel_Meldung            "Nachricht"          // für Nachrichten, siehe unten
 String  Beispiel_Reloaded_Token     "Token Echo Show"   // nur für Variante B
 ```
 
@@ -150,6 +151,26 @@ rules.JSRule({
   }
 });
 ```
+
+## Nachrichten über ein Text-Item
+
+Dafür braucht es weder Token noch HTTP: Trag das Item auf der Einstellungsseite unter **Benachrichtigungen** ein.
+Jede Regel, die einen Text hineinschreibt, hinterlässt eine Nachricht.
+
+```java
+rule "Waschmaschine fertig: Nachricht hinterlassen"
+when
+    Item Beispiel_Waschmaschine_Laeuft changed from ON to OFF
+then
+    Beispiel_Meldung.sendCommand("Die Waschmaschine ist fertig.")
+end
+```
+
+- Die Geräte leuchten orange, bis jemand die Nachricht anhört oder als erledigt markiert. Dann wird das Item geleert.
+- Ein neuer Text ersetzt den alten. Sollen mehrere stehen bleiben, häng in der Regel an den vorhandenen an.
+- `Beispiel_Meldung.sendCommand("")` nimmt die Nachricht zurück, etwa wenn das Fenster wieder zu ist. Auch `NULL`,
+  `UNDEF` und `-` gelten als leer.
+- Eine Ansage (oben) ist sofort zu hören und danach vorbei, eine Nachricht wartet.
 
 ## Was das Gerät daraus macht
 

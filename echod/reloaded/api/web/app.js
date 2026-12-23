@@ -3,6 +3,18 @@
 // textContent or as a property, never parsed as HTML.
 'use strict';
 
+  // ---- language -------------------------------------------------------------------------------
+  // The German text is the key; lang.js has the others' texts (nothing for German). {0}, {1} … are
+  // filled with the arguments that follow.
+  const texts = (window.LANG && window.LANG.texts) || {};
+  function t(s) {
+    const args = arguments;
+    const text = Object.prototype.hasOwnProperty.call(texts, s) ? texts[s] : s;
+    return text.replace(/\{(\d)\}/g, function (m, i) { return args[Number(i) + 1] === undefined ? m : String(args[Number(i) + 1]); });
+  }
+  // decimal writes a number with the language's decimal sign.
+  function decimal(v) { return String(v).replace('.', (window.LANG && window.LANG.decimal) || ','); }
+
 (function () {
   // ---- small helpers ------------------------------------------------------------------------
 
@@ -120,9 +132,9 @@
   }
 
   function errText(r, fallback) {
-    if (r.status === 0) return 'Der Show antwortet nicht – ist er eingeschaltet und im WLAN?';
-    if (r.status === 429) return 'Zu viele Anfragen – bitte einen Moment warten und es dann noch einmal versuchen.';
-    return (r.data && r.data.error) || fallback;
+    if (r.status === 0) return t('Der Show antwortet nicht – ist er eingeschaltet und im WLAN?');
+    if (r.status === 429) return t('Zu viele Anfragen – bitte einen Moment warten und es dann noch einmal versuchen.');
+    return (r.data && r.data.error) || (fallback ? t(fallback) : '');
   }
 
   // ---- notices --------------------------------------------------------------------------------
@@ -143,8 +155,8 @@
   function setDirty(on) {
     state.dirty = on;
     if (state.restarting) return;
-    if (on) saveState('Ungespeicherte Änderungen', 'dirty');
-    else saveState('Alles gespeichert', '');
+    if (on) saveState(t('Ungespeicherte Änderungen'), 'dirty');
+    else saveState(t('Alles gespeichert'), '');
   }
 
   // ---- login ----------------------------------------------------------------------------------
@@ -172,7 +184,7 @@
     tokenMode = !tokenMode;
     show($('login-code-field'), !tokenMode);
     show($('login-token-field'), tokenMode);
-    $('login-mode').textContent = tokenMode ? 'Mit Code vom Gerät anmelden' : 'Mit API-Token anmelden';
+    $('login-mode').textContent = tokenMode ? t('Mit Code vom Gerät anmelden') : t('Mit API-Token anmelden');
     (tokenMode ? $('login-token') : $('login-code')).focus();
   });
 
@@ -182,7 +194,7 @@
     if (btn.disabled) return;
     const body = tokenMode ? { token: $('login-token').value.trim() } : { code: $('login-code').value.replace(/\s+/g, '') };
     if (!(body.token || body.code)) {
-      showLogin(tokenMode ? 'Bitte den API-Token eingeben.' : 'Bitte den sechsstelligen Code vom Gerät eingeben.');
+      showLogin(tokenMode ? t('Bitte den API-Token eingeben.') : t('Bitte den sechsstelligen Code vom Gerät eingeben.'));
       return;
     }
     btn.disabled = true;
@@ -197,18 +209,18 @@
         state.reloadAfterLogin = false;
         await loadConfig();
       } else if (state.cfg) {
-        notice('Wieder angemeldet – bitte noch einmal „Speichern“ drücken.', 'good');
+        notice(t('Wieder angemeldet – bitte noch einmal „Speichern“ drücken.'), 'good');
       } else {
         await enter();
       }
       return;
     }
-    if (r.status === 401) showLogin('Der Code stimmt nicht oder ist abgelaufen. Ein Code gilt 5 Minuten und nur einmal – am Gerät das Zahnrad erneut öffnen, dann erscheint ein neuer.');
+    if (r.status === 401) showLogin(t('Der Code stimmt nicht oder ist abgelaufen. Ein Code gilt 5 Minuten und nur einmal – am Gerät das Zahnrad erneut öffnen, dann erscheint ein neuer.'));
     else showLogin(errText(r, 'Anmelden hat nicht geklappt.'));
   });
 
   $('logout').addEventListener('click', async function () {
-    if (state.dirty && !window.confirm('Es gibt ungespeicherte Änderungen. Trotzdem abmelden?')) return;
+    if (state.dirty && !window.confirm(t('Es gibt ungespeicherte Änderungen. Trotzdem abmelden?'))) return;
     await call('POST', '/web/logout');
     document.body.classList.remove('logged-in');
     state.cfg = null;
@@ -236,7 +248,7 @@
     show($('login'), false);
     show($('logout'), true);
     document.body.classList.add('logged-in');
-    saveState('Lädt …', '');
+    saveState(t('Lädt …'), '');
     const results = await Promise.all([call('GET', '/web/icons'), call('GET', '/web/models')]);
     if (results[0].status === 200 && Array.isArray(results[0].data)) {
       state.icons = results[0].data;
@@ -249,12 +261,15 @@
     show($('settings'), true);
     show($('savebar'), true);
     loadItems(); // in the background: openHAB may be slow
+    loadShare();
+    loadTranslation();
+    loadUpdate();
   }
 
   // loadConfig reads the configuration and fills the form. It reports whether that worked.
   async function loadConfig() {
     const r = await call('GET', '/web/config');
-    if (r.status === 401) { state.cfg = null; showLogin('Bitte anmelden.'); return false; }
+    if (r.status === 401) { state.cfg = null; showLogin(t('Bitte anmelden.')); return false; }
     if (r.status !== 200 || !r.data || !r.data.config) {
       notice(errText(r, 'Die Einstellungen konnten nicht gelesen werden.'), 'bad');
       saveState('', '');
@@ -263,6 +278,7 @@
     state.cfg = r.data.config;
     state.rev = r.data.revision || '';
     state.secrets = r.data.secrets || {};
+    state.answer = r.data;
     show($('stale'), false);
     clearErrors();
     renderAll(r.data);
@@ -271,20 +287,26 @@
   }
 
   async function loadItems() {
-    $('items-state').textContent = 'openHAB-Items werden geladen …';
+    $('items-state').textContent = t('openHAB-Items werden geladen …');
     const r = await call('GET', '/web/items');
     if (r.status === 200 && Array.isArray(r.data)) {
       state.items = r.data;
       state.itemsByName = {};
       r.data.forEach(function (it) { state.itemsByName[it.name] = it; });
-      $('items-state').textContent = r.data.length + ' Items in openHAB.';
+      $('items-state').textContent = t('{0} Items in openHAB.', r.data.length);
       show($('manual-add'), false);
       const dl = $('item-names');
       clear(dl);
-      r.data.forEach(function (it) { dl.appendChild(el('option', { prop: { value: it.name, label: it.label || it.name } })); });
+      const tl = $('text-items');
+      clear(tl);
+      r.data.forEach(function (it) {
+        const o = { prop: { value: it.name, label: it.label || it.name } };
+        dl.appendChild(el('option', o));
+        if (it.type === 'String') tl.appendChild(el('option', o));
+      });
     } else {
       state.items = null;
-      $('items-state').textContent = errText(r, 'openHAB ist gerade nicht erreichbar.') + ' Item-Namen lassen sich trotzdem von Hand eintragen.';
+      $('items-state').textContent = errText(r, 'openHAB ist gerade nicht erreichbar.') + ' ' + t('Item-Namen lassen sich trotzdem von Hand eintragen.');
       show($('manual-add'), true);
     }
     const sw = state.items ? await call('GET', '/web/items?type=Switch') : null;
@@ -312,7 +334,7 @@
 
   function setOwnCutoff(n) {
     $('wake-cutoff-own').value = String(n);
-    $('wake-cutoff-own-out').textContent = String(n).replace('.', ',');
+    $('wake-cutoff-own-out').textContent = decimal(n);
     $('wake-cutoff-range').value = String(n);
     cutoffShown = n;
   }
@@ -338,7 +360,7 @@
   const amazonModel = 'vendor_alexa'; // our own "Alexa" and the unit's own Amazon engine together
 
   function prettyModel(id) {
-    if (id === amazonModel) return 'Alexa – zusammen mit Amazons Erkennung (hört mehr)';
+    if (id === amazonModel) return t('Alexa – zusammen mit Amazons Erkennung (hört mehr)');
     return String(id).split(/[_-]+/).map(function (w) { return w ? w.charAt(0).toUpperCase() + w.slice(1) : w; }).join(' ');
   }
 
@@ -349,9 +371,9 @@
     const line = $('wake-engine-state');
     line.className = 'status-line';
     const text = {
-      starting: 'Amazons Erkennung startet noch. So lange hört die übliche allein zu.',
-      running: 'Beide Erkennungen laufen.',
-      failed: 'Amazons Erkennung lässt sich nicht starten. Die übliche hört allein zu.'
+      starting: t('Amazons Erkennung startet noch. So lange hört die übliche allein zu.'),
+      running: t('Beide Erkennungen laufen.'),
+      failed: t('Amazons Erkennung lässt sich nicht starten. Die übliche hört allein zu.')
     }[st] || '';
     if (st === 'running') line.classList.add('ok');
     if (st === 'failed') line.classList.add('bad');
@@ -365,7 +387,7 @@
     clear(wm);
     state.models.forEach(function (m) { wm.appendChild(el('option', { text: prettyModel(m), prop: { value: m } })); });
     const cur = getPath(cfg, 'wake.model');
-    if (cur) ensureOption(wm, cur, prettyModel(cur) + ' (nicht installiert)');
+    if (cur) ensureOption(wm, cur, t('{0} (nicht installiert)', prettyModel(cur)));
 
     simpleFields().forEach(function (f) {
       const path = f.getAttribute('data-field');
@@ -389,7 +411,7 @@
           f.value = (v || []).join(', ');
           break;
         case 'coord':
-          f.value = v === undefined || v === null ? '' : String(v).replace('.', ',');
+          f.value = v === undefined || v === null ? '' : decimal(v);
           break;
         default:
           if (f.tagName === 'SELECT' && v) ensureOption(f, String(v), String(v));
@@ -417,19 +439,19 @@
           break;
         case 'int': {
           const n = Number(raw);
-          if (raw === '' || !Number.isInteger(n)) errors.push({ field: path, text: 'Bitte eine ganze Zahl eingeben.' });
+          if (raw === '' || !Number.isInteger(n)) errors.push({ field: path, text: t('Bitte eine ganze Zahl eingeben.') });
           else setPath(cfg, path, n);
           break;
         }
         case 'float': {
           const n = Number(raw);
-          if (raw === '' || !isFinite(n)) errors.push({ field: path, text: 'Bitte eine Zahl eingeben.' });
+          if (raw === '' || !isFinite(n)) errors.push({ field: path, text: t('Bitte eine Zahl eingeben.') });
           else setPath(cfg, path, n);
           break;
         }
         case 'dur': {
           const n = Number(raw);
-          if (raw === '' || !Number.isInteger(n) || n < 1) errors.push({ field: path, text: 'Bitte eine ganze Zahl von Sekunden eingeben (mindestens 1).' });
+          if (raw === '' || !Number.isInteger(n) || n < 1) errors.push({ field: path, text: t('Bitte eine ganze Zahl von Sekunden eingeben (mindestens 1).') });
           else setPath(cfg, path, n + 's');
           break;
         }
@@ -439,12 +461,12 @@
         case 'coord': {
           if (raw === '') { setPath(cfg, path, null); break; }
           const n = Number(raw.replace(',', '.'));
-          if (!isFinite(n)) errors.push({ field: path, text: 'Bitte eine Zahl eingeben, z. B. 52,52.' });
+          if (!isFinite(n)) errors.push({ field: path, text: t('Bitte eine Zahl eingeben, z. B. 52,52.') });
           else setPath(cfg, path, n);
           break;
         }
         case 'time':
-          if (!/^\d\d:\d\d$/.test(raw)) errors.push({ field: path, text: 'Bitte eine Uhrzeit eingeben.' });
+          if (!/^\d\d:\d\d$/.test(raw)) errors.push({ field: path, text: t('Bitte eine Uhrzeit eingeben.') });
           else setPath(cfg, path, raw);
           break;
         default:
@@ -458,12 +480,12 @@
   function renderSecrets() {
     $('settings').querySelectorAll('[data-secret-state]').forEach(function (s) {
       const set = !!state.secrets[s.getAttribute('data-secret-state')];
-      s.textContent = set ? 'gesetzt ✓' : 'nicht gesetzt';
+      s.textContent = set ? t('gesetzt ✓') : t('nicht gesetzt');
       s.classList.toggle('ok', set);
     });
     $('settings').querySelectorAll('input[data-secret]').forEach(function (i) {
       i.value = '';
-      i.placeholder = state.secrets[i.getAttribute('data-secret')] ? 'leer lassen = behalten' : 'eintragen';
+      i.placeholder = state.secrets[i.getAttribute('data-secret')] ? t('leer lassen = behalten') : t('eintragen');
     });
     checkOpenHABAddress();
     checkMAAddress();
@@ -509,13 +531,13 @@
       if (i.value !== '') setPath(cfg, i.getAttribute('data-secret'), i.value);
     });
     if (checkOpenHABAddress() && !getPath(cfg, 'openhab.token')) {
-      errors.push({ field: 'openhab.token', text: 'Die openHAB-Adresse zeigt auf einen anderen Server – bitte den Token erneut eingeben.' });
+      errors.push({ field: 'openhab.token', text: t('Die openHAB-Adresse zeigt auf einen anderen Server – bitte den Token erneut eingeben.') });
     }
     if (checkMAAddress() && !getPath(cfg, 'music_assistant.token')) {
-      errors.push({ field: 'music_assistant.token', text: 'Bei einer neuen Adresse den Token bitte neu eingeben.' });
+      errors.push({ field: 'music_assistant.token', text: t('Bei einer neuen Adresse den Token bitte neu eingeben.') });
     }
     if (checkTimeTreeEmail() && !getPath(cfg, 'timetree.password') && getPath(cfg, 'timetree.enabled')) {
-      errors.push({ field: 'timetree.password', text: 'Bei einer neuen E-Mail-Adresse das Passwort bitte neu eingeben.' });
+      errors.push({ field: 'timetree.password', text: t('Bei einer neuen E-Mail-Adresse das Passwort bitte neu eingeben.') });
     }
   }
 
@@ -524,11 +546,11 @@
   // entryButtons are ↑, ↓ and ✕ of entry i in list; after a change the list is drawn again.
   function entryButtons(list, i, redraw, name) {
     return [
-      el('button', { cls: 'icon-btn', text: '↑', attrs: { type: 'button', title: 'Nach oben', 'aria-label': name + ' nach oben' }, prop: { disabled: i === 0 },
+      el('button', { cls: 'icon-btn', text: '↑', attrs: { type: 'button', title: t('Nach oben'), 'aria-label': t('{0} nach oben', name) }, prop: { disabled: i === 0 },
         on: { click: function () { move(list, i, i - 1); redraw(); setDirty(true); } } }),
-      el('button', { cls: 'icon-btn', text: '↓', attrs: { type: 'button', title: 'Nach unten', 'aria-label': name + ' nach unten' }, prop: { disabled: i === list.length - 1 },
+      el('button', { cls: 'icon-btn', text: '↓', attrs: { type: 'button', title: t('Nach unten'), 'aria-label': t('{0} nach unten', name) }, prop: { disabled: i === list.length - 1 },
         on: { click: function () { move(list, i, i + 1); redraw(); setDirty(true); } } }),
-      el('button', { cls: 'icon-btn danger', text: '✕', attrs: { type: 'button', title: 'Entfernen', 'aria-label': name + ' entfernen' },
+      el('button', { cls: 'icon-btn danger', text: '✕', attrs: { type: 'button', title: t('Entfernen'), 'aria-label': t('{0} entfernen', name) },
         on: { click: function () { list.splice(i, 1); redraw(); setDirty(true); } } }),
     ];
   }
@@ -566,12 +588,12 @@
   function iconField(value, field, onPick) {
     const wrap = el('div', { cls: 'field' });
     const btn = el('button', { cls: 'icon-pick', attrs: { type: 'button', 'data-field': field } });
-    const grid = el('div', { cls: 'icon-grid', attrs: { role: 'listbox', 'aria-label': 'Symbol wählen' } });
+    const grid = el('div', { cls: 'icon-grid', attrs: { role: 'listbox', 'aria-label': t('Symbol wählen') } });
     grid.hidden = true;
     function label(v) {
       clear(btn);
       btn.appendChild(glyph(v));
-      btn.appendChild(el('span', { text: v ? v : 'automatisch' }));
+      btn.appendChild(el('span', { text: v ? v : t('automatisch') }));
     }
     function pick(v) {
       value = v;
@@ -583,7 +605,7 @@
     }
     // The icons are made when the picker first opens: 40 tiles × 60 icons would be a lot of buttons.
     function fill() {
-      grid.appendChild(el('button', { text: 'auto', cls: value ? '' : 'chosen', attrs: { type: 'button', title: 'automatisch', 'data-icon': '', 'aria-label': 'automatisch' },
+      grid.appendChild(el('button', { text: 'auto', cls: value ? '' : 'chosen', attrs: { type: 'button', title: t('automatisch'), 'data-icon': '', 'aria-label': t('automatisch') },
         on: { click: function () { pick(''); } } }));
       state.icons.forEach(function (ic) {
         grid.appendChild(el('button', { cls: ic.name === value ? 'chosen' : '', attrs: { type: 'button', title: ic.name, 'data-icon': ic.name, 'aria-label': ic.name },
@@ -595,7 +617,7 @@
       grid.hidden = !grid.hidden;
     });
     label(value);
-    wrap.appendChild(el('span', { cls: 'label', text: 'Symbol' }));
+    wrap.appendChild(el('span', { cls: 'label', text: t('Symbol') }));
     wrap.appendChild(btn);
     wrap.appendChild(grid);
     return wrap;
@@ -604,8 +626,8 @@
   // ---- tiles ----------------------------------------------------------------------------------------
 
   const kinds = [
-    ['', 'automatisch'], ['switch', 'Schalter'], ['dimmer', 'Dimmer'], ['rollershutter', 'Rollladen'], ['number', 'Zahl'],
-    ['setpoint', 'Sollwert'], ['contact', 'Kontakt'], ['string', 'Text'], ['scene', 'Szene'],
+    ['', t('automatisch')], ['switch', t('Schalter')], ['dimmer', t('Dimmer')], ['rollershutter', t('Rollladen')], ['number', t('Zahl')],
+    ['setpoint', t('Sollwert')], ['contact', t('Kontakt')], ['string', t('Text')], ['scene', t('Szene')],
   ];
   const maxTiles = 40;
   // The entry being dragged: its place and the list it is in (-1, null: none).
@@ -615,21 +637,21 @@
   function renderTiles() {
     const ol = $('tiles');
     clear(ol);
-    state.tiles.forEach(function (t, i) {
-      const it = state.itemsByName[t.item];
-      const title = t.label || (it && it.label) || t.item;
+    state.tiles.forEach(function (tile, i) {
+      const it = state.itemsByName[tile.item];
+      const title = tile.label || (it && it.label) || tile.item;
       const li = el('li', { cls: 'entry', attrs: { 'data-field': 'panel.tiles[' + i + ']', 'data-index': i } });
       const handle = dragHandle();
-      const sub = t.item + (state.items && !it ? ' · nicht in openHAB gefunden' : '');
-      li.appendChild(el('div', { cls: 'entry-head' }, [handle, glyph(t.icon),
+      const sub = tile.item + (state.items && !it ? ' · ' + t('nicht in openHAB gefunden') : '');
+      li.appendChild(el('div', { cls: 'entry-head' }, [handle, glyph(tile.icon),
         el('span', { cls: 'name', attrs: { 'data-field': 'panel.tiles[' + i + '].item' } }, [title, el('small', { text: sub })])]
         .concat(entryButtons(state.tiles, i, renderTiles, title))));
       li.appendChild(el('div', { cls: 'grid2' }, [
-        textField('Name', t.label, 'panel.tiles[' + i + '].label', function (v) { t.label = v; },
-          { placeholder: (it && it.label) || 'wie in openHAB', maxlength: 60 }),
-        selectField('Art', t.kind || '', 'panel.tiles[' + i + '].kind', kinds, function (v) { t.kind = v; setDirty(true); }),
+        textField(t('Name'), tile.label, 'panel.tiles[' + i + '].label', function (v) { tile.label = v; },
+          { placeholder: (it && it.label) || t('wie in openHAB'), maxlength: 60 }),
+        selectField(t('Art'), tile.kind || '', 'panel.tiles[' + i + '].kind', kinds, function (v) { tile.kind = v; setDirty(true); }),
       ]));
-      li.appendChild(iconField(t.icon || '', 'panel.tiles[' + i + '].icon', function (v) { t.icon = v; renderTileHead(li, t); }));
+      li.appendChild(iconField(tile.icon || '', 'panel.tiles[' + i + '].icon', function (v) { tile.icon = v; renderTileHead(li, tile); }));
       ol.appendChild(li);
     });
     sortable(ol, state.tiles, renderTiles);
@@ -637,14 +659,14 @@
     renderItemResults();
   }
 
-  function renderTileHead(li, t) {
+  function renderTileHead(li, tile) {
     const old = li.querySelector('.entry-head .glyph');
-    if (old) old.replaceWith(glyph(t.icon));
+    if (old) old.replaceWith(glyph(tile.icon));
   }
 
   // dragHandle is the grip ☰ an entry is dragged by (see sortable).
   function dragHandle() {
-    return el('span', { cls: 'handle', text: '☰', attrs: { title: 'Ziehen zum Verschieben', 'aria-hidden': 'true' } });
+    return el('span', { cls: 'handle', text: '☰', attrs: { title: t('Ziehen zum Verschieben'), 'aria-hidden': 'true' } });
   }
 
   // sortable lets the entries of ol (one li per element of list, in order) be dragged by their grip
@@ -700,7 +722,7 @@
   function addTile(name) {
     name = String(name || '').trim();
     if (!name) return;
-    if (state.tiles.length >= maxTiles) { notice('Höchstens 40 Kacheln sind möglich.', 'bad'); return; }
+    if (state.tiles.length >= maxTiles) { notice(t('Höchstens 40 Kacheln sind möglich.'), 'bad'); return; }
     state.tiles.push({ item: name, label: '', icon: '', kind: '' });
     renderTiles();
     setDirty(true);
@@ -722,13 +744,13 @@
     state.tiles.forEach(function (t) { onPanel[t.item] = true; });
     found.slice(0, 30).forEach(function (it) {
       ul.appendChild(el('li', {}, [
-        el('span', { cls: 'what' }, [el('b', { text: it.label || it.name }), el('small', { text: it.name + ' · ' + it.type + (onPanel[it.name] ? ' · schon im Bedienfeld' : '') })]),
+        el('span', { cls: 'what' }, [el('b', { text: it.label || it.name }), el('small', { text: it.name + ' · ' + it.type + (onPanel[it.name] ? ' · ' + t('schon im Bedienfeld') : '') })]),
         el('button', { cls: 'btn small', text: '+ Kachel', attrs: { type: 'button' }, prop: { disabled: state.tiles.length >= maxTiles },
           on: { click: function () { addTile(it.name); } } }),
       ]));
     });
-    if (found.length > 30) ul.appendChild(el('li', { cls: 'more', text: '… und ' + (found.length - 30) + ' weitere – genauer suchen.' }));
-    if (found.length === 0) ul.appendChild(el('li', { cls: 'more', text: 'Kein Item gefunden.' }));
+    if (found.length > 30) ul.appendChild(el('li', { cls: 'more', text: t('… und {0} weitere – genauer suchen.', found.length - 30) }));
+    if (found.length === 0) ul.appendChild(el('li', { cls: 'more', text: t('Kein Item gefunden.') }));
   }
 
   $('item-search').addEventListener('input', renderItemResults);
@@ -740,12 +762,12 @@
     const ol = $('power');
     clear(ol);
     state.power.forEach(function (p, i) {
-      const name = p.label || p.item || 'Strom-Anzeige ' + (i + 1);
+      const name = p.label || p.item || t('Strom-Anzeige {0}', i + 1);
       const li = el('li', { cls: 'entry', attrs: { 'data-field': 'panel.power[' + i + ']' } });
       li.appendChild(el('div', { cls: 'entry-head' }, [glyph(p.icon), el('span', { cls: 'name', text: name })].concat(entryButtons(state.power, i, renderPower, name))));
       li.appendChild(el('div', { cls: 'grid2' }, [
-        textField('Item', p.item, 'panel.power[' + i + '].item', function (v) { p.item = v; }, { list: 'item-names', placeholder: 'z. B. Solar_Leistung' }),
-        textField('Name', p.label, 'panel.power[' + i + '].label', function (v) { p.label = v; }, { placeholder: 'z. B. Solar', maxlength: 30 }),
+        textField(t('Item'), p.item, 'panel.power[' + i + '].item', function (v) { p.item = v; }, { list: 'item-names', placeholder: t('z. B. Solar_Leistung') }),
+        textField(t('Name'), p.label, 'panel.power[' + i + '].label', function (v) { p.label = v; }, { placeholder: t('z. B. Solar'), maxlength: 30 }),
       ]));
       li.appendChild(iconField(p.icon || '', 'panel.power[' + i + '].icon', function (v) {
         p.icon = v;
@@ -812,14 +834,14 @@
     const ol = $('radio');
     clear(ol);
     state.radio.forEach(function (st, i) {
-      const name = st.name || 'Sender ' + (i + 1);
+      const name = st.name || t('Sender {0}', i + 1);
       const li = el('li', { cls: 'entry station', attrs: { 'data-field': 'radio.favorites[' + i + ']', 'data-index': i } });
       const title = el('b', { text: name });
       let logo = logoEl(st.logo, name, 40);
       li.appendChild(el('div', { cls: 'entry-head' }, [dragHandle(), el('span', { cls: 'num', text: String(i + 1) }), logo,
-        el('span', { cls: 'name' }, [title, el('small', { text: i < 6 ? 'Taste ' + (i + 1) : 'nur per Sprache' })])]
+        el('span', { cls: 'name' }, [title, el('small', { text: i < 6 ? t('Taste {0}', i + 1) : t('nur per Sprache') })])]
         .concat(entryButtons(state.radio, i, renderRadio, name))));
-      const logoField = textField('Logo-Adresse', st.logo, 'radio.favorites[' + i + '].logo', function (v) { st.logo = v; }, { type: 'url', placeholder: 'leer: Anfangsbuchstaben' });
+      const logoField = textField(t('Logo-Adresse'), st.logo, 'radio.favorites[' + i + '].logo', function (v) { st.logo = v; }, { type: 'url', placeholder: 'leer: Anfangsbuchstaben' });
       // The logo is asked for again only when the field is left, not at every key.
       logoField.querySelector('input').addEventListener('change', function () {
         const fresh = logoEl(st.logo, st.name || name, 40);
@@ -827,9 +849,9 @@
         logo = fresh;
       });
       li.appendChild(el('details', { cls: 'advanced edit' }, [
-        el('summary', { text: 'Bearbeiten' }),
-        textField('Name', st.name, 'radio.favorites[' + i + '].name', function (v) { st.name = v; title.textContent = v || 'Sender ' + (i + 1); }, { maxlength: 60 }),
-        textField('Stream-Adresse', st.url, 'radio.favorites[' + i + '].url', function (v) { st.url = v; }, { type: 'url' }),
+        el('summary', { text: t('Bearbeiten') }),
+        textField(t('Name'), st.name, 'radio.favorites[' + i + '].name', function (v) { st.name = v; title.textContent = v || t('Sender {0}', i + 1); }, { maxlength: 60 }),
+        textField(t('Stream-Adresse'), st.url, 'radio.favorites[' + i + '].url', function (v) { st.url = v; }, { type: 'url' }),
         logoField,
       ]));
       ol.appendChild(li);
@@ -877,7 +899,7 @@
     radioFind.abort = null;
     if (status === 200 && data && Array.isArray(data.hits)) {
       radioFind.hits = data.hits;
-      radioFind.line = data.hits.length ? '' : 'Kein Sender gefunden.';
+      radioFind.line = data.hits.length ? '' : t('Kein Sender gefunden.');
     } else {
       radioFind.hits = [];
       radioFind.line = status === 0 ? errText({ status: 0 }) : (data && data.error) || errText({ status: status, data: data }, 'Die Suche hat nicht geklappt.');
@@ -904,7 +926,7 @@
       ul.appendChild(el('li', {}, [
         logoEl(h.logo, name, 36),
         el('span', { cls: 'what' }, [el('b', { text: name }), el('small', { text: hitLine(h) })]),
-        el('button', { cls: 'btn small', text: known ? 'Schon Favorit' : 'Hinzufügen', attrs: { type: 'button', 'aria-label': (known ? 'Schon Favorit: ' : 'Hinzufügen: ') + name }, prop: { disabled: known || !url },
+        el('button', { cls: 'btn small', text: known ? t('Schon Favorit') : t('Hinzufügen'), attrs: { type: 'button', 'aria-label': t(known ? 'Schon Favorit: {0}' : 'Hinzufügen: {0}', name) }, prop: { disabled: known || !url },
           on: { click: function () { addStation(name, url, String(h.logo || '').trim()); } } }),
       ]));
     });
@@ -945,7 +967,7 @@
     state.phrases.forEach(function (p, i) {
       const input = el('input', { attrs: { type: 'text', 'data-field': 'announce.phrases[' + i + ']', maxlength: 200 }, prop: { value: p },
         on: { input: function () { state.phrases[i] = input.value; } } });
-      ol.appendChild(el('li', { cls: 'entry' }, [el('div', { cls: 'row' }, [input].concat(entryButtons(state.phrases, i, renderPhrases, 'Satz ' + (i + 1)).slice(2)))]));
+      ol.appendChild(el('li', { cls: 'entry' }, [el('div', { cls: 'row' }, [input].concat(entryButtons(state.phrases, i, renderPhrases, t('Satz {0}', i + 1)).slice(2)))]));
     });
   }
   $('phrase-add').addEventListener('click', function () {
@@ -966,19 +988,19 @@
       const secret = base + '.password';
       const set = !!state.secrets[secret];
       const li = el('li', { cls: 'entry', attrs: { 'data-field': base } });
-      const remove = el('button', { cls: 'icon-btn danger', text: '✕', attrs: { type: 'button', title: 'Kamera entfernen', 'aria-label': 'Kamera ' + c.name + ' entfernen' },
+      const remove = el('button', { cls: 'icon-btn danger', text: '✕', attrs: { type: 'button', title: t('Kamera entfernen'), 'aria-label': t('Kamera {0} entfernen', c.name) },
         on: { click: function () {
-          if (!window.confirm('Kamera „' + c.name + '“ entfernen? Das gespeicherte Passwort der Kamera wird beim Speichern gelöscht.')) return;
+          if (!window.confirm(t('Kamera „{0}“ entfernen? Das gespeicherte Passwort der Kamera wird beim Speichern gelöscht.', c.name))) return;
           state.cameras.splice(i, 1);
           renderCameras();
           setDirty(true);
         } } });
       li.appendChild(el('div', { cls: 'entry-head' }, [el('span', { cls: 'name', text: c.name }), remove]));
-      const again = el('span', { cls: 'hint warn-text', text: 'Die Adresse wurde geändert – bitte das Passwort hier erneut eingeben.' });
+      const again = el('span', { cls: 'hint warn-text', text: t('Die Adresse wurde geändert – bitte das Passwort hier erneut eingeben.') });
       const pw = el('input', { attrs: { type: 'password', 'data-field': secret, autocomplete: 'new-password', spellcheck: 'false',
-        placeholder: set ? 'leer lassen = behalten' : 'eintragen' }, prop: { value: c.password || '' } });
+        placeholder: set ? t('leer lassen = behalten') : t('eintragen') }, prop: { value: c.password || '' } });
       const pwField = el('label', { cls: 'field secret' }, [
-        el('span', { cls: 'label' }, ['Passwort ', el('span', { cls: 'state' + (set ? ' ok' : ''), text: set ? 'gesetzt ✓' : 'nicht gesetzt' })]), pw, again]);
+        el('span', { cls: 'label' }, [t('Passwort') + ' ', el('span', { cls: 'state' + (set ? ' ok' : ''), text: set ? t('gesetzt ✓') : t('nicht gesetzt') })]), pw, again]);
       function checkHost() {
         const need = set && c.host.trim().toLowerCase() !== (state.origCamHost[c.name] || '').trim().toLowerCase() && pw.value === '';
         again.hidden = !need;
@@ -986,13 +1008,13 @@
       }
       pw.addEventListener('input', function () { c.password = pw.value; checkHost(); });
       li.appendChild(el('div', { cls: 'grid2' }, [
-        textField('Adresse (nur Rechnername oder IP)', c.host, base + '.host', function (v) { c.host = v; checkHost(); }),
-        textField('Benutzer', c.user, base + '.user', function (v) { c.user = v; }),
+        textField(t('Adresse (nur Rechnername oder IP)'), c.host, base + '.host', function (v) { c.host = v; checkHost(); }),
+        textField(t('Benutzer'), c.user, base + '.user', function (v) { c.user = v; }),
       ]));
       li.appendChild(pwField);
       li.appendChild(el('div', { cls: 'grid2' }, [
-        selectField('Bild', c.stream || 'main', base + '.stream', [['main', 'Hauptstream (scharf)'], ['sub', 'Unterstream (schneller)']], function (v) { c.stream = v; setDirty(true); }),
-        textField('Anzeigedauer in Sekunden', String(c.seconds), base + '.view_seconds', function (v) { c.seconds = v; }, { type: 'number', inputmode: 'numeric' }),
+        selectField(t('Bild'), c.stream || 'main', base + '.stream', [['main', t('Hauptstream (scharf)')], ['sub', t('Unterstream (schneller)')]], function (v) { c.stream = v; setDirty(true); }),
+        textField(t('Anzeigedauer in Sekunden'), String(c.seconds), base + '.view_seconds', function (v) { c.seconds = v; }, { type: 'number', inputmode: 'numeric' }),
       ]));
       li.appendChild(triggerField(c, base + '.trigger_item'));
       checkHost();
@@ -1004,7 +1026,7 @@
   // name or label), or none. Without openHAB a name can be taken over as typed.
   function triggerField(c, field) {
     const current = el('div', { cls: 'chips' });
-    const search = el('input', { attrs: { type: 'search', placeholder: 'Schalter suchen: Name oder Bezeichnung', spellcheck: 'false', 'aria-label': 'Auslöse-Item für ' + c.name + ' suchen' } });
+    const search = el('input', { attrs: { type: 'search', placeholder: t('Schalter suchen: Name oder Bezeichnung'), spellcheck: 'false', 'aria-label': t('Auslöse-Item für {0} suchen', c.name) } });
     const results = el('ul', { cls: 'list results' });
     function pick(name) {
       c.trigger = name;
@@ -1016,13 +1038,13 @@
     function drawCurrent() {
       clear(current);
       if (!c.trigger) {
-        current.appendChild(el('span', { cls: 'hint', text: 'Keins – die Kamera erscheint nur, wenn openHAB sie über die Schnittstelle zeigt.' }));
+        current.appendChild(el('span', { cls: 'hint', text: t('Keins – die Kamera erscheint nur, wenn openHAB sie über die Schnittstelle zeigt.') }));
         return;
       }
       const it = state.itemsByName[c.trigger];
       current.appendChild(el('span', { cls: 'chip' }, [
         el('span', { text: it && it.label ? it.label + ' · ' + c.trigger : c.trigger }),
-        el('button', { text: '✕', attrs: { type: 'button', title: 'Keins', 'aria-label': 'Auslöse-Item entfernen (keins)' }, on: { click: function () { pick(''); } } }),
+        el('button', { text: '✕', attrs: { type: 'button', title: t('Keins'), 'aria-label': t('Auslöse-Item entfernen (keins)') }, on: { click: function () { pick(''); } } }),
       ]));
     }
     function drawResults() {
@@ -1032,8 +1054,8 @@
       if (!state.switches) {
         const typed = search.value.trim();
         results.appendChild(el('li', {}, [
-          el('span', { cls: 'what' }, [el('b', { text: 'openHAB nicht erreichbar' }), el('small', { text: 'Den Item-Namen genau so übernehmen? Geprüft wird er, sobald openHAB erreichbar ist.' })]),
-          el('button', { cls: 'btn small', text: 'Übernehmen', attrs: { type: 'button' }, prop: { disabled: !/^[A-Za-z_][A-Za-z0-9_]*$/.test(typed) },
+          el('span', { cls: 'what' }, [el('b', { text: t('openHAB nicht erreichbar') }), el('small', { text: t('Den Item-Namen genau so übernehmen? Geprüft wird er, sobald openHAB erreichbar ist.') })]),
+          el('button', { cls: 'btn small', text: t('Übernehmen'), attrs: { type: 'button' }, prop: { disabled: !/^[A-Za-z_][A-Za-z0-9_]*$/.test(typed) },
             on: { click: function () { pick(typed); } } }),
         ]));
         return;
@@ -1042,21 +1064,21 @@
       found.slice(0, 30).forEach(function (it) {
         results.appendChild(el('li', {}, [
           el('span', { cls: 'what' }, [el('b', { text: it.label || it.name }), el('small', { text: it.name + ' · ' + it.type })]),
-          el('button', { cls: 'btn small', text: it.name === c.trigger ? 'Gewählt' : 'Wählen', attrs: { type: 'button' }, prop: { disabled: it.name === c.trigger },
+          el('button', { cls: 'btn small', text: it.name === c.trigger ? t('Gewählt') : t('Wählen'), attrs: { type: 'button' }, prop: { disabled: it.name === c.trigger },
             on: { click: function () { pick(it.name); } } }),
         ]));
       });
-      if (found.length > 30) results.appendChild(el('li', { cls: 'more', text: '… und ' + (found.length - 30) + ' weitere – genauer suchen.' }));
-      if (found.length === 0) results.appendChild(el('li', { cls: 'more', text: 'Kein Schalter gefunden.' }));
+      if (found.length > 30) results.appendChild(el('li', { cls: 'more', text: t('… und {0} weitere – genauer suchen.', found.length - 30) }));
+      if (found.length === 0) results.appendChild(el('li', { cls: 'more', text: t('Kein Schalter gefunden.') }));
     }
     search.addEventListener('input', drawResults);
     drawCurrent();
     return el('div', { cls: 'field', attrs: { 'data-field': field } }, [
-      el('span', { cls: 'label', text: 'Auslöse-Item (optional)' }),
+      el('span', { cls: 'label', text: t('Auslöse-Item (optional)') }),
       current,
       search,
       results,
-      el('span', { cls: 'hint', text: 'Nur Schalter (Switch). Der Show liest das Item nur und schaltet es nie selbst.' }),
+      el('span', { cls: 'hint', text: t('Nur Schalter (Switch). Der Show liest das Item nur und schaltet es nie selbst.') }),
     ]);
   }
 
@@ -1064,8 +1086,8 @@
     const name = $('camera-new-name').value.trim();
     const er = $('camera-add-error');
     let msg = '';
-    if (!/^[a-z0-9_-]{1,40}$/.test(name)) msg = 'Bitte einen Namen aus Kleinbuchstaben, Ziffern, - und _ eingeben, z. B. haustuer.';
-    else if (state.cameras.some(function (c) { return c.name === name; })) msg = 'Eine Kamera mit diesem Namen gibt es schon.';
+    if (!/^[a-z0-9_-]{1,40}$/.test(name)) msg = t('Bitte einen Namen aus Kleinbuchstaben, Ziffern, - und _ eingeben, z. B. haustuer.');
+    else if (state.cameras.some(function (c) { return c.name === name; })) msg = t('Eine Kamera mit diesem Namen gibt es schon.');
     er.textContent = msg;
     er.hidden = !msg;
     if (msg) return;
@@ -1080,12 +1102,12 @@
   function renderVoice() {
     const box = $('voice-chosen');
     clear(box);
-    if (state.voice.length === 0) box.appendChild(el('span', { cls: 'hint', text: 'Keine Auswahl – die Sprache darf alle Items, die openHAB freigibt.' }));
+    if (state.voice.length === 0) box.appendChild(el('span', { cls: 'hint', text: t('Keine Auswahl – die Sprache darf alle Items, die openHAB freigibt.') }));
     state.voice.forEach(function (name, i) {
       const it = state.itemsByName[name];
       box.appendChild(el('span', { cls: 'chip' }, [
         el('span', { text: it && it.label ? it.label : name }),
-        el('button', { text: '✕', attrs: { type: 'button', title: 'Entfernen', 'aria-label': name + ' entfernen' },
+        el('button', { text: '✕', attrs: { type: 'button', title: t('Entfernen'), 'aria-label': t('{0} entfernen', name) },
           on: { click: function () { state.voice.splice(i, 1); renderVoice(); setDirty(true); } } }),
       ]));
     });
@@ -1099,8 +1121,8 @@
     if (!q) return;
     if (!state.items) {
       ul.appendChild(el('li', {}, [
-        el('span', { cls: 'what' }, [el('b', { text: 'openHAB nicht erreichbar' }), el('small', { text: 'Den Item-Namen genau so übernehmen?' })]),
-        el('button', { cls: 'btn small', text: 'Übernehmen', attrs: { type: 'button' }, on: { click: function () { toggleVoice($('voice-search').value.trim()); } } }),
+        el('span', { cls: 'what' }, [el('b', { text: t('openHAB nicht erreichbar') }), el('small', { text: t('Den Item-Namen genau so übernehmen?') })]),
+        el('button', { cls: 'btn small', text: t('Übernehmen'), attrs: { type: 'button' }, on: { click: function () { toggleVoice($('voice-search').value.trim()); } } }),
       ]));
       return;
     }
@@ -1109,12 +1131,12 @@
       const chosen = state.voice.indexOf(it.name) >= 0;
       ul.appendChild(el('li', {}, [
         el('span', { cls: 'what' }, [el('b', { text: it.label || it.name }), el('small', { text: it.name + ' · ' + it.type })]),
-        el('button', { cls: 'btn small', text: chosen ? 'Entfernen' : 'Freigeben', attrs: { type: 'button', 'aria-pressed': chosen ? 'true' : 'false' },
+        el('button', { cls: 'btn small', text: chosen ? t('Entfernen') : t('Freigeben'), attrs: { type: 'button', 'aria-pressed': chosen ? 'true' : 'false' },
           on: { click: function () { toggleVoice(it.name); } } }),
       ]));
     });
-    if (found.length > 30) ul.appendChild(el('li', { cls: 'more', text: '… und ' + (found.length - 30) + ' weitere – genauer suchen.' }));
-    if (found.length === 0) ul.appendChild(el('li', { cls: 'more', text: 'Kein Item gefunden.' }));
+    if (found.length > 30) ul.appendChild(el('li', { cls: 'more', text: t('… und {0} weitere – genauer suchen.', found.length - 30) }));
+    if (found.length === 0) ul.appendChild(el('li', { cls: 'more', text: t('Kein Item gefunden.') }));
   }
 
   function toggleVoice(name) {
@@ -1141,9 +1163,9 @@
     line.className = 'status-line';
     if (!st) { show(line, false); return; }
     let text;
-    if (!st.enabled) text = 'AirPlay ist aus.';
-    else if (st.running) { text = 'AirPlay läuft (' + (st.mode === 'classic' ? 'klassisch' : 'AirPlay 2') + ').'; line.classList.add('ok'); }
-    else { text = st.error || 'AirPlay läuft gerade nicht.'; line.classList.add('bad'); }
+    if (!st.enabled) text = t('AirPlay ist aus.');
+    else if (st.running) { text = t(st.mode === 'classic' ? 'AirPlay läuft (klassisch).' : 'AirPlay läuft (AirPlay 2).'); line.classList.add('ok'); }
+    else { text = st.error || t('AirPlay läuft gerade nicht.'); line.classList.add('bad'); }
     line.textContent = text;
     show(line, true);
   }
@@ -1161,7 +1183,7 @@
     line.className = 'status-line';
     if (!$('nearest-discover').checked) { show(line, false); return; }
     const names = (found || []).map(function (p) { return p.name + ' (' + p.address + ')'; });
-    line.textContent = names.length ? 'Gefunden: ' + names.join(', ') : 'Bisher kein anderes Gerät gefunden.';
+    line.textContent = names.length ? t('Gefunden: {0}', names.join(', ')) : t('Bisher kein anderes Gerät gefunden.');
     if (names.length) line.classList.add('ok');
     show(line, true);
   }
@@ -1173,11 +1195,11 @@
     if (!st) { show(line, false); return; }
     const at = hhmm(st.synced);
     let text;
-    if (!st.available) text = 'aus';
-    else if (st.error) { text = st.error + (at ? ' – Stand ' + at : ''); line.classList.add('bad'); }
-    else if (!st.connected) text = 'wartet auf ersten Abgleich' + (at ? ' – Stand ' + at : '');
+    if (!st.available) text = t('aus');
+    else if (st.error) { text = st.error + (at ? ' – ' + t('Stand {0}', at) : ''); line.classList.add('bad'); }
+    else if (!st.connected) text = t('wartet auf ersten Abgleich') + (at ? ' – ' + t('Stand {0}', at) : '');
     else {
-      text = 'verbunden, ' + st.calendars + ' Kalender' + (at ? ', zuletzt abgeglichen ' + at : '');
+      text = at ? t('verbunden, {0} Kalender, zuletzt abgeglichen {1}', st.calendars, at) : t('verbunden, {0} Kalender', st.calendars);
       line.classList.add('ok');
     }
     line.textContent = text;
@@ -1190,7 +1212,7 @@
     const btn = $('ma-test');
     btn.disabled = true;
     out.className = 'test-result';
-    out.textContent = 'Teste …';
+    out.textContent = t('Teste …');
     show(out, true);
     const r = await call('POST', '/web/ma/test', { url: $('ma-url').value.trim(), token: $('ma-token').value, player: $('ma-player').value.trim() });
     btn.disabled = false;
@@ -1199,9 +1221,9 @@
       out.classList.add(r.data.ok ? (r.data.player_found ? 'good' : 'warn') : 'bad');
     } else if (r.status === 401) {
       show(out, false);
-      showLogin('Die Anmeldung ist abgelaufen. Deine Eingaben bleiben erhalten.');
+      showLogin(t('Die Anmeldung ist abgelaufen. Deine Eingaben bleiben erhalten.'));
     } else {
-      out.textContent = r.status === 404 ? 'Der Verbindungstest ist auf diesem Gerät nicht verfügbar.' : errText(r, 'Der Test hat nicht geklappt.');
+      out.textContent = r.status === 404 ? t('Der Verbindungstest ist auf diesem Gerät nicht verfügbar.') : errText(r, 'Der Test hat nicht geklappt.');
       out.classList.add('bad');
     }
   });
@@ -1227,7 +1249,7 @@
     }
     if (r.status === 401) {
       maNote('');
-      showLogin('Die Anmeldung ist abgelaufen. Deine Eingaben bleiben erhalten.');
+      showLogin(t('Die Anmeldung ist abgelaufen. Deine Eingaben bleiben erhalten.'));
     } else {
       maNote(errText(r, what), r.status === 404 ? 'warn' : 'bad');
     }
@@ -1237,11 +1259,11 @@
   async function loadGroups() {
     if (maG.busy) return;
     maG.busy = true;
-    maNote('Lädt …');
+    maNote(t('Lädt …'));
     const r = await call('GET', '/web/ma/groups');
     maG.busy = false;
     maG.edit = null;
-    if (maTake(r, 'Die Gruppen konnten nicht geladen werden.')) maNote('');
+    if (maTake(r, t('Die Gruppen konnten nicht geladen werden.'))) maNote('');
     else { maG.speakers = []; maG.groups = []; }
     renderGroups();
   }
@@ -1250,10 +1272,10 @@
     if (maG.busy) return;
     maG.busy = true;
     renderGroups();
-    maNote('Wird geändert …');
+    maNote(t('Wird geändert …'));
     const r = await call('POST', '/web/ma/group', body);
     maG.busy = false;
-    if (maTake(r, 'Die Änderung hat nicht geklappt.')) {
+    if (maTake(r, t('Die Änderung hat nicht geklappt.'))) {
       maG.edit = null;
       maNote(done, 'good');
     }
@@ -1271,10 +1293,10 @@
   }
 
   function groupForm(g) {
-    const save = el('button', { cls: 'btn primary', text: g.id ? 'Übernehmen' : 'Anlegen', attrs: { type: 'button' }, on: { click: function () {
+    const save = el('button', { cls: 'btn primary', text: g.id ? t('Übernehmen') : t('Anlegen'), attrs: { type: 'button' }, on: { click: function () {
       const name = g.name.trim();
-      if (!name) { maNote('Bitte einen Namen eingeben.', 'bad'); return; }
-      changeGroup({ action: g.id ? 'change' : 'create', id: g.id, name: name, members: g.members }, g.id ? 'Die Gruppe ist geändert.' : 'Die Gruppe ist angelegt.');
+      if (!name) { maNote(t('Bitte einen Namen eingeben.'), 'bad'); return; }
+      changeGroup({ action: g.id ? 'change' : 'create', id: g.id, name: name, members: g.members }, g.id ? t('Die Gruppe ist geändert.') : t('Die Gruppe ist angelegt.'));
     } } });
     const boxes = [];
     function refresh() {
@@ -1289,33 +1311,33 @@
         g.members = input.checked ? g.members.concat([s.id]) : g.members.filter(function (id) { return id !== s.id; });
         refresh();
       } } });
-      const row = el('label', { cls: 'switch-row' }, [el('span', { cls: 'label', text: s.name + (s.available ? '' : ' (nicht erreichbar)') }), input]);
+      const row = el('label', { cls: 'switch-row' }, [el('span', { cls: 'label', text: s.available ? s.name : t('{0} (nicht erreichbar)', s.name) }), input]);
       boxes.push({ s: s, input: input, row: row });
     });
-    const name = el('input', { attrs: { type: 'text', maxlength: 40, spellcheck: 'false', placeholder: 'z. B. Erdgeschoss', 'data-local': true }, prop: { value: g.name },
+    const name = el('input', { attrs: { type: 'text', maxlength: 40, spellcheck: 'false', placeholder: t('z. B. Erdgeschoss'), 'data-local': true }, prop: { value: g.name },
       on: { input: function () { g.name = name.value; } } });
     refresh();
     return el('li', { cls: 'entry ma-edit' }, [
-      el('label', { cls: 'field' }, [el('span', { cls: 'label', text: 'Name der Gruppe' }), name]),
+      el('label', { cls: 'field' }, [el('span', { cls: 'label', text: t('Name der Gruppe') }), name]),
       el('div', {}, boxes.map(function (b) { return b.row; })),
-      el('p', { cls: 'hint', text: 'Mindestens zwei. Ausgegraute Lautsprecher können mit den gewählten nicht im Takt spielen.' }),
-      el('div', { cls: 'row' }, [save, el('button', { cls: 'btn', text: 'Abbrechen', attrs: { type: 'button' }, prop: { disabled: maG.busy }, on: { click: function () { maG.edit = null; maNote(''); renderGroups(); } } })]),
+      el('p', { cls: 'hint', text: t('Mindestens zwei. Ausgegraute Lautsprecher können mit den gewählten nicht im Takt spielen.') }),
+      el('div', { cls: 'row' }, [save, el('button', { cls: 'btn', text: t('Abbrechen'), attrs: { type: 'button' }, prop: { disabled: maG.busy }, on: { click: function () { maG.edit = null; maNote(''); renderGroups(); } } })]),
     ]);
   }
 
   function groupEntry(g) {
     const names = g.members.map(function (id) { const s = maSpeaker(id); return s ? s.name : 'unbekannt'; });
     return el('li', { cls: 'entry' }, [
-      el('div', { cls: 'entry-head' }, [el('span', { cls: 'name' }, [el('span', { text: g.name + (g.playing ? ' – spielt gerade' : '') }), el('small', { text: names.join(', ') || 'keine Lautsprecher' })])]),
+      el('div', { cls: 'entry-head' }, [el('span', { cls: 'name' }, [el('span', { text: g.playing ? t('{0} – spielt gerade', g.name) : g.name }), el('small', { text: names.join(', ') || t('keine Lautsprecher') })])]),
       el('div', { cls: 'row' }, [
-        el('button', { cls: 'btn small', text: 'Ändern', attrs: { type: 'button', 'aria-label': g.name + ' ändern' }, prop: { disabled: maG.busy }, on: { click: function () {
+        el('button', { cls: 'btn small', text: t('Ändern'), attrs: { type: 'button', 'aria-label': t('{0} ändern', g.name) }, prop: { disabled: maG.busy }, on: { click: function () {
           maG.edit = { id: g.id, name: g.name, members: g.members.slice() };
           maNote('');
           renderGroups();
         } } }),
-        el('button', { cls: 'btn small', text: 'Löschen', attrs: { type: 'button', 'aria-label': g.name + ' löschen' }, prop: { disabled: maG.busy }, on: { click: function () {
-          if (!window.confirm('Die Gruppe „' + g.name + '“ in Music Assistant löschen? Die Lautsprecher selbst bleiben.')) return;
-          changeGroup({ action: 'remove', id: g.id }, 'Die Gruppe ist gelöscht.');
+        el('button', { cls: 'btn small', text: t('Löschen'), attrs: { type: 'button', 'aria-label': t('{0} löschen', g.name) }, prop: { disabled: maG.busy }, on: { click: function () {
+          if (!window.confirm(t('Die Gruppe „{0}“ in Music Assistant löschen? Die Lautsprecher selbst bleiben.', g.name))) return;
+          changeGroup({ action: 'remove', id: g.id }, t('Die Gruppe ist gelöscht.'));
         } } }),
       ]),
     ]);
@@ -1338,6 +1360,7 @@
 
   function renderAll(answer) {
     const cfg = state.cfg;
+    renderLanguages(answer.languages);
     const panel = cfg.panel || {};
     state.tiles = copy(panel.tiles || []);
     state.power = copy(panel.power || []);
@@ -1378,23 +1401,24 @@
   function renderSetup(cfg) {
     const missing = [];
     setupCard = '';
-    if (!(cfg.openhab && cfg.openhab.url)) { missing.push('unter „openHAB“ die Adresse mit Token'); setupCard = 'card-openhab'; }
-    if (!state.secrets['gemini.api_key']) { missing.push('unter „Gemini“ den Schlüssel'); setupCard = setupCard || 'card-gemini'; }
+    if (!(cfg.openhab && cfg.openhab.url)) { missing.push(t('unter „openHAB“ die Adresse mit Token')); setupCard = 'card-openhab'; }
+    if (!state.secrets['gemini.api_key']) { missing.push(t('unter „Gemini“ den Schlüssel')); setupCard = setupCard || 'card-gemini'; }
     $('setup-text').textContent = missing.length
-      ? 'Trage ' + missing.join(' und ') + ' ein und speichere – der Show startet dann neu.'
+      ? t('Trage {0} ein und speichere – der Show startet dann neu.', missing.join(t(' und ')))
       : '';
     show($('setup-note'), missing.length > 0);
+    show($('setup-share'), missing.length === 2 && !sharing);
   }
   let setupCard = '';
   $('setup-open').addEventListener('click', function () { goTo(setupCard || 'card-openhab'); });
 
   // renderTECHO5 notes a TECHO5 version that is known but not one reloaded was tested on; an
   // unreadable version (empty) shows nothing.
-  function renderTECHO5(t, tested) {
-    const v = t && t.version ? t.version : '';
-    const unsupported = v !== '' && !t.supported;
+  function renderTECHO5(inst, tested) {
+    const v = inst && inst.version ? inst.version : '';
+    const unsupported = v !== '' && !inst.supported;
     $('techo5-text').textContent = unsupported
-      ? 'TECHO5 ' + v + ' ist mit dieser Version nicht getestet. Getestet: ' + (tested || []).join(', ') + '.'
+      ? t('TECHO5 {0} ist mit dieser Version nicht getestet. Getestet: {1}.', v, (tested || []).join(', '))
       : '';
     show($('techo5-note'), unsupported);
   }
@@ -1405,18 +1429,18 @@
     const text = (raw || '').trim();
     const m = /^(\d{4}-\d\d-\d\dT\S+)\s+([\s\S]*)$/.exec(text);
     if (!m) return { when: '', why: text };
-    const t = new Date(m[1]);
-    if (isNaN(t.getTime())) return { when: '', why: text };
+    const at = new Date(m[1]);
+    if (isNaN(at.getTime())) return { when: '', why: text };
     const two = function (n) { return (n < 10 ? '0' : '') + n; };
-    const clock = two(t.getHours()) + ':' + two(t.getMinutes());
+    const clock = two(at.getHours()) + ':' + two(at.getMinutes());
     const day = function (d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
-    const days = Math.round((day(now) - day(t)) / 86400000);
+    const days = Math.round((day(now) - day(at)) / 86400000);
     let when;
-    if (days === 0) when = 'heute ' + clock;
-    else if (days === 1) when = 'gestern ' + clock;
+    if (days === 0) when = t('heute {0}', clock);
+    else if (days === 1) when = t('gestern {0}', clock);
     else {
-      when = two(t.getDate()) + '.' + two(t.getMonth() + 1) + '.';
-      if (t.getFullYear() !== now.getFullYear()) when += t.getFullYear();
+      when = two(at.getDate()) + '.' + two(at.getMonth() + 1) + '.';
+      if (at.getFullYear() !== now.getFullYear()) when += at.getFullYear();
       when += ' ' + clock;
     }
     return { when: when, why: m[2].trim() };
@@ -1424,7 +1448,7 @@
 
   function renderFallback(raw) {
     const p = fallbackParts(raw, new Date());
-    $('fallback-when').textContent = p.when ? 'Wann: ' + p.when + ' Uhr' : '';
+    $('fallback-when').textContent = p.when ? t('Wann: {0} Uhr', p.when) : '';
     $('fallback-text').textContent = p.why;
     show($('fallback'), p.why !== '');
   }
@@ -1435,7 +1459,7 @@
     const r = await call('POST', '/web/fallback/clear');
     btn.disabled = false;
     if (r.status === 200) { show($('fallback'), false); return; }
-    if (r.status === 401) { showLogin('Die Anmeldung ist abgelaufen.'); return; }
+    if (r.status === 401) { showLogin(t('Die Anmeldung ist abgelaufen.')); return; }
     notice(errText(r, 'Der Hinweis konnte nicht gelöscht werden.'), 'bad');
   });
 
@@ -1457,10 +1481,10 @@
     const cams = {};
     state.cameras.forEach(function (c) {
       const n = Number(String(c.seconds).trim());
-      if (!Number.isInteger(n) || n < 1) errors.push({ field: 'cameras.' + c.name + '.view_seconds', text: 'Bitte eine ganze Zahl von Sekunden eingeben (mindestens 1).' });
+      if (!Number.isInteger(n) || n < 1) errors.push({ field: 'cameras.' + c.name + '.view_seconds', text: t('Bitte eine ganze Zahl von Sekunden eingeben (mindestens 1).') });
       const pwNeeded = state.secrets['cameras.' + c.name + '.password'] && c.password === '' &&
         c.host.trim().toLowerCase() !== (state.origCamHost[c.name] || '').trim().toLowerCase();
-      if (pwNeeded) errors.push({ field: 'cameras.' + c.name + '.password', text: 'Die Adresse der Kamera wurde geändert – bitte das Passwort erneut eingeben.' });
+      if (pwNeeded) errors.push({ field: 'cameras.' + c.name + '.password', text: t('Die Adresse der Kamera wurde geändert – bitte das Passwort erneut eingeben.') });
       cams[c.name] = { host: c.host.trim(), user: c.user.trim(), password: c.password, stream: c.stream || 'main', view_seconds: (Number.isInteger(n) && n > 0 ? n : 60) + 's', trigger_item: c.trigger || '' };
     });
     cfg.cameras = cams;
@@ -1493,7 +1517,7 @@
     errors.forEach(function (er) {
       const f = findField(er.field || '');
       if (!f) {
-        notice('Nicht gespeichert: ' + er.text + ' (Feld ' + er.field + ')', 'bad');
+        notice(t('Nicht gespeichert: {0} (Feld {1})', er.text, er.field), 'bad');
         return;
       }
       f.classList.add('invalid');
@@ -1514,7 +1538,7 @@
   // ---- saving ---------------------------------------------------------------------------------------
 
   // Fields that are not settings: typing in them changes nothing to save.
-  const notSettings = { 'item-search': true, 'voice-search': true, 'manual-item': true, 'camera-new-name': true, 'radio-search': true, 'radio-manual-name': true, 'radio-manual-url': true };
+  const notSettings = { 'item-search': true, 'voice-search': true, 'manual-item': true, 'camera-new-name': true, 'radio-search': true, 'radio-manual-name': true, 'radio-manual-url': true, 'share-join-code': true, 'backup-file': true };
 
   $('settings').addEventListener('input', function (ev) {
     if (notSettings[ev.target.id] || ev.target.hasAttribute('data-local')) return;
@@ -1543,12 +1567,12 @@
     const built = buildConfig();
     if (built.errors.length) {
       showErrors(built.errors);
-      saveState('Nicht gespeichert – bitte die rot markierten Felder prüfen.', 'bad');
+      saveState(t('Nicht gespeichert – bitte die rot markierten Felder prüfen.'), 'bad');
       return;
     }
     state.busy = true;
     $('save').disabled = true;
-    saveState('Speichert …', '');
+    saveState(t('Speichert …'), '');
     const r = await call('PUT', '/web/config', { config: built.cfg, clear: [], revision: state.rev });
     state.busy = false;
     $('save').disabled = false;
@@ -1560,36 +1584,36 @@
         beginRestart(state.rev);
       } else {
         await loadConfig();
-        saveState('Gespeichert – wirkt sofort.', 'good');
+        saveState(t('Gespeichert – wirkt sofort.'), 'good');
       }
       return;
     }
     if (r.status === 400 && r.data && r.data.field) {
-      showErrors([{ field: r.data.field, text: r.data.error || 'Ungültige Eingabe.' }]);
-      saveState('Nicht gespeichert – bitte das rot markierte Feld prüfen.', 'bad');
+      showErrors([{ field: r.data.field, text: r.data.error || t('Ungültige Eingabe.') }]);
+      saveState(t('Nicht gespeichert – bitte das rot markierte Feld prüfen.'), 'bad');
       return;
     }
-    if (r.status === 409) { showStale(r.data && r.data.error); saveState('Nicht gespeichert.', 'bad'); return; }
-    if (r.status === 401) { saveState('Nicht gespeichert – bitte erneut anmelden.', 'bad'); showLogin('Die Anmeldung ist abgelaufen. Deine Eingaben bleiben erhalten.'); return; }
-    saveState('Nicht gespeichert.', 'bad');
+    if (r.status === 409) { showStale(r.data && r.data.error); saveState(t('Nicht gespeichert.'), 'bad'); return; }
+    if (r.status === 401) { saveState(t('Nicht gespeichert – bitte erneut anmelden.'), 'bad'); showLogin(t('Die Anmeldung ist abgelaufen. Deine Eingaben bleiben erhalten.')); return; }
+    saveState(t('Nicht gespeichert.'), 'bad');
     notice(errText(r, 'Speichern hat nicht geklappt.'), 'bad');
   }
 
   // showStale tells that the configuration changed meanwhile (on the device or in another window).
   // Nothing is overwritten: the owner decides to load the current state.
   function showStale(msg) {
-    $('stale-text').textContent = msg || 'Die Einstellungen wurden inzwischen geändert. Nichts wurde gespeichert – bitte die Seite neu laden.';
+    $('stale-text').textContent = msg || t('Die Einstellungen wurden inzwischen geändert. Nichts wurde gespeichert – bitte die Seite neu laden.');
     show($('stale'), true);
     $('stale').scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
   $('stale-reload').addEventListener('click', async function () {
     const ok = await loadConfig();
-    if (ok) saveState('Neu geladen – Änderungen bitte erneut eintragen.', '');
+    if (ok) saveState(t('Neu geladen – Änderungen bitte erneut eintragen.'), '');
   });
 
   // ---- restart --------------------------------------------------------------------------------------
 
-  const restartText = 'Wird übernommen – der Show startet neu (ca. 15 s), Musik stoppt.';
+  const restartText = t('Wird übernommen – der Show startet neu (ca. 15 s), Musik stoppt.');
   const pollEvery = 2000;
   const pollLimit = 120000; // the daemon's own stop is bounded at 15 s, a start takes longer
 
@@ -1598,8 +1622,10 @@
   // beginRestart waits for the device to come back: /web/session every 2 s until it answers, then
   // the configuration, until its revision is no longer the one saved (the old program may still
   // answer for a moment before it stops). A 401 stops asking: a logged-out page does not poll.
-  async function beginRestart(savedRev) {
+  // With maybe the change may not need a restart: then it goes on when none came within half a minute.
+  async function beginRestart(savedRev, maybe) {
     state.restarting = true;
+    const language = document.documentElement.lang;
     $('save').disabled = true;
     saveState(restartText, 'dirty');
     $('overlay-text').textContent = restartText;
@@ -1614,19 +1640,19 @@
       if (r.status === 401) {
         endRestart();
         state.reloadAfterLogin = true;
-        showLogin('Der Show ist neu gestartet – bitte erneut anmelden.');
+        showLogin(t('Der Show ist neu gestartet – bitte erneut anmelden.'));
         return;
       }
       if (r.status !== 200) continue;
       const c = await call('GET', '/web/config');
-      if (c.status === 200 && c.data && c.data.revision && c.data.revision !== savedRev) {
+      if (c.status === 200 && c.data && c.data.revision && (c.data.revision !== savedRev || (maybe && Date.now() - t0 > 30000))) {
         done = true;
         break;
       }
     }
     if (!done) {
       state.restarting = false;
-      const msg = 'Der Show braucht länger als erwartet. Bitte die Seite in ein paar Minuten neu laden.';
+      const msg = t('Der Show braucht länger als erwartet. Bitte die Seite in ein paar Minuten neu laden.');
       saveState(msg, 'dirty');
       $('overlay-text').textContent = msg;
       show($('overlay-spinner'), false);
@@ -1635,7 +1661,10 @@
     }
     endRestart();
     await loadConfig();
-    saveState('Gespeichert – der Show ist neu gestartet.', 'good');
+    if ((state.cfg && state.cfg.language || 'de') !== language) { window.location.reload(); return; }
+    loadShare();
+    loadTranslation();
+    saveState(t('Gespeichert – der Show ist neu gestartet.'), 'good');
   }
 
   function endRestart() {
@@ -1650,10 +1679,10 @@
   $('token-new').addEventListener('click', async function () {
     if (state.restarting) return;
     if (state.dirty) {
-      notice('Bitte zuerst die übrigen Änderungen speichern (oder die Seite neu laden) – dann den neuen Token erzeugen.', 'bad');
+      notice(t('Bitte zuerst die übrigen Änderungen speichern (oder die Seite neu laden) – dann den neuen Token erzeugen.'), 'bad');
       return;
     }
-    if (!window.confirm('Einen neuen API-Token erzeugen? openHAB braucht danach den neuen Token, andere angemeldete Browser werden abgemeldet, und der Show startet neu.')) return;
+    if (!window.confirm(t('Einen neuen API-Token erzeugen? openHAB braucht danach den neuen Token, andere angemeldete Browser werden abgemeldet, und der Show startet neu.'))) return;
     const btn = $('token-new');
     btn.disabled = true;
     const r = await call('POST', '/web/api-token', { revision: state.rev });
@@ -1671,7 +1700,7 @@
       return;
     }
     if (r.status === 409) { showStale(r.data && r.data.error); return; }
-    if (r.status === 401) { showLogin('Die Anmeldung ist abgelaufen.'); return; }
+    if (r.status === 401) { showLogin(t('Die Anmeldung ist abgelaufen.')); return; }
     notice(errText(r, 'Der neue Token konnte nicht erzeugt werden.'), 'bad');
   });
 
@@ -1691,12 +1720,12 @@
       sel.addRange(range);
       try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
     }
-    note.textContent = ok ? 'Kopiert.' : failText;
+    note.textContent = ok ? t('Kopiert.') : failText;
     show(note, true);
   }
 
   $('token-copy').addEventListener('click', function () {
-    copyText($('token-value'), $('token-copied'), 'Bitte den markierten Token von Hand kopieren.');
+    copyText($('token-value'), $('token-copied'), t('Bitte den markierten Token von Hand kopieren.'));
   });
 
   function hideToken() {
@@ -1711,7 +1740,7 @@
   // help pages. Everything is set as text; nothing in a help file is ever parsed as HTML, and a link
   // that is not to a help page stays plain text.
 
-  const helpTitles = { bedienung: 'Bedienung', einstellungen: 'Einstellungen', musik: 'Musik', betrieb: 'Betrieb & Notweg' };
+  const helpTitles = { bedienung: t('Bedienung'), einstellungen: t('Einstellungen'), musik: t('Musik'), betrieb: t('Betrieb & Notweg') };
   const helpCache = {};
   let helpPage = '';
   let helpReturn = null; // what was shown before the help, to go back to
@@ -1719,6 +1748,13 @@
   // helpSlug is the anchor of a heading: lower case, umlauts spelled out, anything else a dash.
   function helpSlug(s) {
     return fold(s).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+
+  // heading is a heading's title and anchor. In a translation the device adds the German heading's
+  // anchor as "{#anchor}", so links and "?" lead to the same place in every language.
+  function heading(s) {
+    const m = /^(.*?)\s*\{#([a-z0-9-]+)\}\s*$/.exec(s);
+    return m ? { title: m[1], anchor: m[2] } : { title: s, anchor: helpSlug(s) };
   }
 
   function helpText(page) {
@@ -1781,8 +1817,9 @@
       if (/^\s*$/.test(line)) { i++; continue; }
       let m = /^(#{1,4})\s+(.*)$/.exec(line);
       if (m) {
-        const h = el('h' + Math.min(m[1].length + 1, 5), noIds ? {} : { attrs: { id: 'help-' + helpSlug(m[2]) } });
-        inline(m[2], h, page);
+        const hd = heading(m[2]);
+        const h = el('h' + Math.min(m[1].length + 1, 5), noIds ? {} : { attrs: { id: 'help-' + hd.anchor } });
+        inline(hd.title, h, page);
         out.appendChild(h);
         i++;
         continue;
@@ -1859,7 +1896,7 @@
     for (let i = 0; i < lines.length; i++) {
       const m = /^(#{1,4})\s+(.*)$/.exec(lines[i]);
       if (!m) continue;
-      if (start < 0 && helpSlug(m[2]) === anchor) { start = i + 1; level = m[1].length; title = m[2]; continue; }
+      if (start < 0 && heading(m[2]).anchor === anchor) { start = i + 1; level = m[1].length; title = heading(m[2]).title; continue; }
       if (start >= 0 && m[1].length <= level) return { title: title, lines: lines.slice(start, i) };
     }
     return start < 0 ? null : { title: title, lines: lines.slice(start) };
@@ -1890,11 +1927,11 @@
     const body = $('help-body');
     if (helpPage !== page) {
       clear(body);
-      body.appendChild(el('p', { cls: 'hint', text: 'Lädt …' }));
+      body.appendChild(el('p', { cls: 'hint', text: t('Lädt …') }));
       let text;
       try { text = await helpText(page); } catch (e) {
         clear(body);
-        body.appendChild(el('p', { cls: 'error', text: 'Die Hilfe ließ sich nicht laden. Bitte die Seite neu laden.' }));
+        body.appendChild(el('p', { cls: 'error', text: t('Die Hilfe ließ sich nicht laden. Bitte die Seite neu laden.') }));
         helpPage = '';
         return;
       }
@@ -1942,8 +1979,8 @@
     if (details) details.open = true;
     const box = el('div', { cls: 'help-inline', attrs: { 'data-for': key, role: 'note' } });
     const head = el('div', { cls: 'help-inline-head' }, [
-      el('strong', { text: 'Hilfe' }),
-      el('button', { cls: 'icon-btn small', text: '✕', attrs: { type: 'button', 'aria-label': 'Hilfe schließen' },
+      el('strong', { text: t('Hilfe') }),
+      el('button', { cls: 'icon-btn small', text: '✕', attrs: { type: 'button', 'aria-label': t('Hilfe schließen') },
         on: { click: function () { box.remove(); btn.setAttribute('aria-expanded', 'false'); } } }),
     ]);
     box.appendChild(head);
@@ -1952,16 +1989,16 @@
     btn.setAttribute('aria-expanded', 'true');
     let text;
     try { text = await helpText(page); } catch (e) {
-      box.appendChild(el('p', { cls: 'error', text: 'Die Hilfe ließ sich nicht laden.' }));
+      box.appendChild(el('p', { cls: 'error', text: t('Die Hilfe ließ sich nicht laden.') }));
       return;
     }
     const sec = helpSection(text, anchor);
-    if (!sec) { box.appendChild(el('p', { cls: 'error', text: 'Zu diesem Abschnitt gibt es keine Hilfe.' })); return; }
+    if (!sec) { box.appendChild(el('p', { cls: 'error', text: t('Zu diesem Abschnitt gibt es keine Hilfe.') })); return; }
     head.firstChild.textContent = sec.title;
     const md = el('div', { cls: 'md' });
     md.appendChild(renderMarkdown(sec.lines, page, true));
     box.appendChild(md);
-    box.appendChild(el('p', { cls: 'help-more' }, [helpLink('Ganze Hilfe „' + helpTitles[page] + '“ öffnen', page + '.md#' + anchor, page)]));
+    box.appendChild(el('p', { cls: 'help-more' }, [helpLink(t('Ganze Hilfe „{0}“ öffnen', helpTitles[page]), page + '.md#' + anchor, page)]));
   }
 
   document.querySelectorAll('.help-btn').forEach(function (b) {
@@ -1971,6 +2008,236 @@
       ev.stopPropagation();
       toggleInlineHelp(b);
     });
+  });
+
+  // ---- notifications, shared settings, language, backup, update, report -----------------------------------
+
+  function result(node, text, cls) {
+    node.className = 'test-result' + (cls ? ' ' + cls : '');
+    node.textContent = text;
+    show(node, !!text);
+  }
+
+  // expired says so when r is the answer to a page that is no longer logged in.
+  function expired(r) {
+    if (r.status !== 401 || (r.data && r.data.field)) return false;
+    showLogin(t('Die Anmeldung ist abgelaufen. Deine Eingaben bleiben erhalten.'));
+    return true;
+  }
+
+  let sharing = false;
+
+  function renderShare(st) {
+    const line = $('share-state');
+    line.className = 'status-line';
+    sharing = !!(st && st.on);
+    show($('card-share'), !!st);
+    if (!st) return;
+    if (!st.on) line.textContent = t('Dieses Gerät teilt seine Einstellungen noch nicht.');
+    else if (!st.others.length) line.textContent = t('Bereit. Gerade ist kein anderes verbundenes Gerät erreichbar.');
+    else {
+      line.textContent = t('Verbunden mit {0}, zuletzt abgeglichen {1}', st.others.join(', '), hhmm(st.at));
+      line.classList.add('ok');
+    }
+    show($('share-join-box'), !st.on);
+    show($('share-leave'), st.on);
+  }
+
+  async function loadShare() {
+    const r = await call('GET', '/web/share');
+    renderShare(r.status === 200 ? r.data : null);
+  }
+
+  $('share-new').addEventListener('click', async function () {
+    result($('share-result'), '');
+    const r = await call('POST', '/web/share/code');
+    if (r.status !== 200 || !r.data) {
+      if (r.status !== 401) result($('share-result'), errText(r, 'Es ließ sich kein Code erzeugen.'), 'bad');
+      else showLogin(t('Die Anmeldung ist abgelaufen.'));
+      return;
+    }
+    $('share-code').textContent = r.data.code;
+    $('share-code-note').textContent = t('Er gilt {0} Minuten und nur einmal. Wer ihn eingibt, bekommt alle geteilten Einstellungen, auch Schlüssel und Passwörter.', r.data.minutes);
+    show($('share-code-box'), true);
+    loadShare();
+  });
+
+  $('share-join').addEventListener('click', async function () {
+    const code = $('share-join-code').value.trim();
+    if (state.dirty) { result($('share-result'), t('Bitte zuerst speichern oder die Seite neu laden.'), 'bad'); return; }
+    if (!code) { result($('share-result'), t('Bitte den Code vom anderen Gerät eingeben.'), 'bad'); return; }
+    if (!window.confirm(t('Dieses Gerät mit den anderen verbinden? Es übernimmt deren gemeinsame Einstellungen und startet danach neu.'))) return;
+    const btn = $('share-join');
+    btn.disabled = true;
+    result($('share-result'), t('Verbinde …'));
+    const before = state.rev;
+    const r = await call('POST', '/web/share/join', { code: code });
+    btn.disabled = false;
+    if (r.status !== 200) {
+      result($('share-result'), errText(r, 'Verbinden hat nicht geklappt.'), 'bad');
+      return;
+    }
+    $('share-join-code').value = '';
+    result($('share-result'), t('Verbunden. Die gemeinsamen Einstellungen sind übernommen.'), 'good');
+    renderShare(r.data);
+    const c = await call('GET', '/web/config');
+    if (c.status === 200 && c.data && c.data.revision !== before) beginRestart(c.data.revision, true);
+    else loadConfig();
+  });
+
+  $('share-leave').addEventListener('click', async function () {
+    if (!window.confirm(t('Dieses Gerät trennen? Seine Einstellungen bleiben, wie sie sind, werden aber nicht mehr abgeglichen.'))) return;
+    const r = await call('POST', '/web/share/leave');
+    if (r.status === 200) { show($('share-code-box'), false); result($('share-result'), ''); renderShare(r.data); }
+    else result($('share-result'), errText(r, 'Trennen hat nicht geklappt.'), 'bad');
+  });
+
+  $('setup-share').addEventListener('click', function () { goTo('card-share'); $('share-join-code').focus({ preventScroll: true }); });
+
+  // renderLanguages offers every language under its own name.
+  function renderLanguages(list) {
+    const sel = $('language');
+    clear(sel);
+    (list || []).forEach(function (l) { sel.appendChild(el('option', { text: l.name, prop: { value: l.code } })); });
+  }
+
+  // loadTranslation shows how far Gemini's translation is, again every 10 s while it runs.
+  let translationTimer = 0;
+  async function loadTranslation() {
+    window.clearTimeout(translationTimer);
+    const line = $('language-state');
+    line.className = 'status-line';
+    const r = await call('GET', '/web/translation');
+    const j = r.status === 200 ? r.data : null;
+    if (j && j.running) {
+      line.textContent = t('Gemini übersetzt gerade: {0} von {1}. Danach die Seite neu laden.', j.done, j.total);
+      translationTimer = window.setTimeout(loadTranslation, 10000);
+    } else if (j && j.error) {
+      line.textContent = j.error;
+      line.classList.add('bad');
+    } else if (j && j.total && j.done === j.total) {
+      line.textContent = t('Fertig übersetzt. Die Seite einmal neu laden.');
+      line.classList.add('ok');
+    } else line.textContent = '';
+    show(line, line.textContent !== '');
+  }
+
+  async function loadUpdate() {
+    const line = $('update-state');
+    line.className = 'status-line';
+    const r = await call('GET', '/web/update');
+    const u = r.status === 200 ? r.data : null;
+    show($('update-note'), !!(u && u.newer));
+    if (!u) { line.textContent = ''; return; }
+    if (u.newer) {
+      line.textContent = t('Installiert: {0}. Neu: {1}.', u.current, u.latest) + ' ' + t('Installieren: am PC den Installer mit „update“ starten.');
+      $('update-text').textContent = t('Version {0} ist da (installiert: {1}).', u.latest, u.current) + ' ' + t('Installieren: am PC den Installer mit „update“ starten.');
+    } else if (u.latest) {
+      line.textContent = t('Installiert: {0}. Neueste veröffentlichte Version: {1}.', u.current, u.latest);
+      line.classList.add('ok');
+    } else line.textContent = t('Installiert: {0}.', u.current);
+  }
+
+  // download hands text to the browser as a file.
+  function download(name, text, type) {
+    const url = URL.createObjectURL(new Blob([text], { type: type }));
+    const a = el('a', { prop: { href: url, download: name } });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+  }
+
+  function today() {
+    const d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+
+  $('diagnose-make').addEventListener('click', async function () {
+    const btn = $('diagnose-make');
+    btn.disabled = true;
+    const r = await call('GET', '/web/diagnose');
+    btn.disabled = false;
+    if (expired(r)) return;
+    const ok = r.status === 200 && r.data && r.data.text;
+    $('diagnose-text').textContent = ok ? r.data.text : '';
+    ['diagnose-text', 'diagnose-copy', 'diagnose-save'].forEach(function (id) { show($(id), !!ok); });
+    $('diagnose-note').textContent = ok ? t('Bitte vor dem Weitergeben kurz durchsehen.') : errText(r, 'Der Bericht ließ sich nicht erstellen.');
+    show($('diagnose-note'), true);
+  });
+  $('diagnose-copy').addEventListener('click', function () {
+    copyText($('diagnose-text'), $('diagnose-note'), t('Bitte den markierten Bericht von Hand kopieren.'));
+  });
+  $('diagnose-save').addEventListener('click', function () {
+    download('techo-reloaded-' + today() + '.txt', $('diagnose-text').textContent, 'text/plain;charset=utf-8');
+  });
+
+  // A backup is the saved configuration as the page knows it: the device never gives out secrets.
+  const backupFormat = 'techo-reloaded-settings';
+  // What a backup of another device does not change here, and what no backup changes.
+  const ownFields = ['airplay.name', 'music_assistant.player', 'nearest.offset'];
+  const fixedFields = ['api.listen', 'web.enabled'];
+
+  $('backup-save').addEventListener('click', function () {
+    const name = getPath(state.cfg, 'airplay.name') || '';
+    download('techo-reloaded-' + (fold(name).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'device') + '-' + today() + '.json',
+      JSON.stringify({ format: backupFormat, version: 1, device: name, created: new Date().toISOString(), config: state.cfg }, null, 2) + '\n', 'application/json');
+    result($('backup-result'), state.dirty ? t('Gesichert ist der gespeicherte Stand, ohne die offenen Änderungen.') : t('Sicherung heruntergeladen.'), 'good');
+  });
+
+  $('backup-load').addEventListener('click', function () { $('backup-file').click(); });
+
+  // takeOver copies what now also has from old, part by part: unknown entries of a file are left out, a
+  // value of another kind too. A map (the cameras) is taken as it is.
+  function takeOver(now, old, path) {
+    Object.keys(now).forEach(function (k) {
+      if (!old || !Object.prototype.hasOwnProperty.call(old, k)) return;
+      const p = path ? path + '.' + k : k, v = old[k], cur = now[k];
+      if (p === 'cameras') { if (v && typeof v === 'object' && !Array.isArray(v)) now[k] = copy(v); return; }
+      if (cur && typeof cur === 'object' && !Array.isArray(cur)) { if (v && typeof v === 'object') takeOver(cur, v, p); return; }
+      if (cur !== null && v !== null && (typeof cur !== typeof v || Array.isArray(cur) !== Array.isArray(v))) return;
+      now[k] = copy(v);
+    });
+  }
+
+  $('backup-file').addEventListener('change', async function () {
+    const input = $('backup-file');
+    const file = input.files && input.files[0];
+    if (!file) return;
+    let b = null;
+    try { b = file.size < 1000000 ? JSON.parse(await file.text()) : null; } catch (e) { b = null; }
+    input.value = '';
+    if (!b || b.format !== backupFormat || !b.config || typeof b.config !== 'object') {
+      result($('backup-result'), t('Das ist keine Sicherung von techo-reloaded.'), 'bad');
+      return;
+    }
+    if (state.dirty && !window.confirm(t('Es gibt ungespeicherte Änderungen. Sie gehen beim Laden der Sicherung verloren. Fortfahren?'))) return;
+    const saved = state.cfg;
+    const next = copy(saved);
+    takeOver(next, b.config, '');
+    const other = (b.device || '') !== (getPath(saved, 'airplay.name') || '');
+    fixedFields.concat(other ? ownFields : []).forEach(function (p) { setPath(next, p, getPath(saved, p)); });
+    state.cfg = next;
+    clearErrors();
+    try { renderAll(state.answer); } catch (e) {
+      state.cfg = saved;
+      renderAll(state.answer);
+      setDirty(false);
+      result($('backup-result'), t('Die Sicherung ist beschädigt. Es wurde nichts geändert.'), 'bad');
+      return;
+    }
+    // Where an address differs from the saved one, its token or password is asked for again.
+    state.origURL = getPath(saved, 'openhab.url') || '';
+    state.origMAURL = getPath(saved, 'music_assistant.url') || '';
+    state.origTTEmail = getPath(saved, 'timetree.email') || '';
+    state.origCamHost = {};
+    Object.keys(saved.cameras || {}).forEach(function (n) { state.origCamHost[n] = saved.cameras[n].host || ''; });
+    checkOpenHABAddress();
+    checkMAAddress();
+    checkTimeTreeEmail();
+    setDirty(true);
+    result($('backup-result'), (other ? t('Geladen, von „{0}“. Name, Player-Kennung und Vorrang dieses Geräts bleiben.', b.device || '?') : t('Geladen.')) + ' ' +
+      t('Noch ist nichts gespeichert: bitte durchsehen und „Speichern“ drücken. Neue Schlüssel und Passwörter trägst du von Hand ein.'), 'good');
   });
 
   // ---- navigation -----------------------------------------------------------------------------------------

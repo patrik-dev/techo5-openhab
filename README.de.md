@@ -17,8 +17,22 @@ Als Vorschau läuft es auch auf zwei **Echo Dots** (2. und 5. Generation), dort 
 selben Heimnetz finden sich von selbst, nur das antwortet, das dich am besten gehört hat, und als Gruppe spielen sie
 gemeinsam Musik.
 
-**Der Show spricht Deutsch**, und Bedienfeld, Einstellungsseite und Hilfe auf der Seite sind deutsch.
-Diese Dokumentation gibt es auf Deutsch und Englisch.
+Dein openHAB kann auch **Nachrichten hinterlassen**: Schreib einen Text in ein String-Item, und die Geräte leuchten
+orange, bis jemand ihn anhört. Mehrere Geräte **teilen ihre Einstellungen**: Schlüssel, Items und Kacheln trägst du nur
+einmal ein.
+
+**Deutsch und Englisch sind eingebaut**, für Stimme, Bedienfeld, Einstellungsseite und Hilfe. Sechzehn weitere Sprachen
+übersetzt dein Gemini-Schlüssel, sobald du eine davon auswählst. Diese Dokumentation gibt es auf Deutsch und Englisch.
+
+![Das Bedienfeld: Kacheln, eine Nachricht, ein Timer, Wetter und Strom](docs/bilder/bedienfeld-de.png)
+
+| | |
+|---|---|
+| ![Eine Nachricht aus openHAB](docs/bilder/meldung-de.png) | ![Der Kalender](docs/bilder/kalender-de.png) |
+
+![Die Einstellungsseite](docs/bilder/webseite-de.jpg)
+
+Die Bilder zeigen erfundene Daten.
 
 ## Kompatibilität
 
@@ -170,7 +184,8 @@ Danach bleibt TECHO5, bis reloaded wieder installiert wird. Einzelheiten: [docs/
 - **Sonstiges Internet:** die Sendersuche (radio-browser.info) und die Sender selbst, das Wetter
   (Open-Meteo, mit den Koordinaten, die du einträgst), Spotify über dein Music Assistant, die Server von
   TimeTree, wenn du den Kalender einschaltest (E-Mail und Passwort gehen nur dorthin), und GitHub beim
-  Installieren und Aktualisieren. An den Autor dieses Projekts geht nichts; es gibt keine Telemetrie.
+  Installieren und Aktualisieren sowie höchstens zweimal am Tag, solange die Einstellungsseite offen ist, um nach einer
+  neuen Version zu sehen (abschaltbar). An den Autor dieses Projekts geht nichts; es gibt keine Telemetrie.
 - Die Einstellungsseite nutzt einfaches `http` im eigenen Netz; siehe
   [docs/de/einstellungen.md](docs/de/einstellungen.md).
 

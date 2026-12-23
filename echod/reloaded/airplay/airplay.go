@@ -24,6 +24,7 @@ import (
 
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/music"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/recv"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/safego"
@@ -320,7 +321,7 @@ func (r *Receiver) receive(ctx context.Context, pl *plumbing) {
 		r.fellBack.Store(true)
 	}
 	if !r.exists(r.o.ClassicPath) {
-		r.rest(ctx, ErrNoClassic.Error())
+		r.rest(ctx, i18n.F("Klassisches AirPlay gibt es auf diesem %s nicht.", board.Short))
 		return
 	}
 	if err := writeConf(r.confPath(), shairportConf(r.o.Name, pl.metaPath, false, r.o.Interpolation)); err != nil {

@@ -3,8 +3,8 @@
 # Einstellungen im Browser
 
 Der Echo Show hat eine eigene Einstellungsseite. Sie läuft auf dem Gerät selbst, braucht kein
-Internet und lädt nichts von fremden Servern. Sie funktioniert am Rechner und am Handy. Die Seite ist
-deutsch.
+Internet und lädt nichts von fremden Servern. Sie funktioniert am Rechner und am Handy.
+Deutsch und Englisch sind eingebaut, siehe [Sprache der Geräte](#sprache-der-geräte).
 
 ## Seite öffnen
 
@@ -45,8 +45,8 @@ Kameras stehen nebeneinander, kurze Felder in zwei Spalten. Am Handy (bis 700 Pu
 Spalte, und die Abschnitte stehen oben unter „Bereiche“.
 
 Die Karten stehen in Gruppen: **Bedienfeld** (Kacheln bis Kameras), **Wetter & Kalender**, **Sprache**,
-**Musik**, **Ton & Ruhe** (Lautstärke, Ansagen, Nacht) und **Verbindungen** (openHAB, Gemini, mehrere Geräte,
-API-Token). Auf einem Gerät ohne Bildschirm fehlt die Gruppe Bedienfeld.
+**Musik**, **Ton & Ruhe** (Lautstärke, Ansagen, Benachrichtigungen, Nacht), **Verbindungen** (openHAB, Gemini, mehrere
+Geräte, gemeinsame Einstellungen, API-Token) und **Gerät** (Sprache, Sichern, Updates, Diagnose). Auf einem Gerät ohne Bildschirm fehlt die Gruppe Bedienfeld.
 
 | Karte | Inhalt |
 |---|---|
@@ -64,11 +64,15 @@ API-Token). Auf einem Gerät ohne Bildschirm fehlt die Gruppe Bedienfeld.
 | **AirPlay** | AirPlay ein/aus, Name, Modus (AirPlay 2 empfohlen oder klassisch) und eine Zeile mit dem Zustand |
 | **Lautstärke** | Startlautstärke, Musik beim Zuhören, Ansage-Lautstärke (je 0 bis 10) |
 | **Ansagen** | Banner-Dauer, feste Ansagesätze |
+| **Benachrichtigungen** | Text-Item, dazu „Sofort vorlesen“; siehe [Benachrichtigungen](#benachrichtigungen) |
 | **Nacht** | Nachtmodus an/aus, von/bis, Bildschirm (dunkle Uhr, gedimmt, aus), Nacht-Helligkeit, Sprachsteuerung nachts, Türgong in der Ruhezeit |
 | **openHAB** | Adresse und Token |
 | **Gemini** | API-Schlüssel |
 | **Mehrere Geräte im Haus** | automatische Suche mit den gefundenen Geräten, Adressen von Hand, Vorrang dieses Geräts |
+| **Gemeinsame Einstellungen** | Geräte verbinden, eigene Kacheln, trennen; siehe [Gemeinsame Einstellungen](#gemeinsame-einstellungen) |
 | **API-Token** | neuen Token für openHAB erzeugen |
+| **Anzeige- und Antwortsprache** | Sprache von Stimme, Anzeige, Seite und Hilfe |
+| **Sichern und Wiederherstellen**, **Updates**, **Diagnose** | siehe [unten](#sichern-updates-diagnose) |
 
 **Music Assistant:** Trag die Adresse so ein, wie Music Assistant im Browser aufgeht (mit `http` und Port,
 nur im eigenen Netz), und den langlebigen Token aus MA (Einrichtung: [Music Assistant](music-assistant.md)).
@@ -123,6 +127,47 @@ neuen Token gilt Folgendes:
 - Andere angemeldete Browser werden abgemeldet.
 - Der Show startet neu.
 
+## Gemeinsame Einstellungen
+
+Mehrere Geräte gleichen sich von selbst ab, sobald sie verbunden sind. Auf dem eingerichteten Gerät unter
+**Verbindungen → Gemeinsame Einstellungen** „Code für ein weiteres Gerät“ drücken, auf der Seite des anderen den Code
+eintragen und „Verbinden“. Der Code hat 20 Zeichen, gilt 10 Minuten und nur einmal; startet das Gerät inzwischen neu,
+braucht es einen neuen.
+
+| Gemeinsam | Je Gerät |
+|---|---|
+| openHAB, Gemini, Music Assistant und TimeTree mit Zugängen, Sprach-Freigaben, Wetter, Kacheln und Strom-Anzeigen (abschaltbar: „Eigene Kacheln auf diesem Gerät“), Kameras, Radio-Favoriten, Ansagesätze, Text-Item, Sprache | Name, Player-Kennung, Lautstärken, Helligkeit, Nacht, Weckwort, AirPlay, Vorrang, „Sofort vorlesen“, API-Token |
+
+- **Beim Verbinden** gilt der Stand der anderen. Was nur das neue Gerät kennt, bekommen die anderen.
+- **Danach** gilt die jüngste Änderung, je Abschnitt der Tabelle. Ändern zwei Geräte dasselbe, während sie sich nicht
+  sehen, gewinnt das mit mehr Änderungen.
+- **Übertragen** wird direkt zwischen den Geräten (`POST /share`, Port 8181), verschlüsselt mit einem Schlüssel, den nur
+  verbundene Geräte haben (AES-256-GCM). Er liegt in `/data/misc/techo-reloaded/share.json` (Modus 0600).
+- **Wer den Code hat, bekommt alle geteilten Zugänge.** Gib ihn nur am eigenen Gerät ein.
+- „Dieses Gerät trennen“ löscht den Schlüssel auf diesem Gerät. Die übrigen gleichen sich weiter ab.
+
+## Benachrichtigungen
+
+Unter **Ton & Ruhe → Benachrichtigungen** steht ein Item vom Typ String. Solange ein Text darin steht, leuchten die
+Geräte orange; der Show zeigt ihn dazu im Bedienfeld. Anhören: am Show auf die Nachricht tippen und „Vorlesen“, am Dot
+die Aktionstaste drücken oder „Alexa, was gibt es Neues?“ fragen. Danach leert das Gerät das Item, und die Nachricht
+ist überall weg. Beispiele: [openHAB-Regeln](openhab-regeln.md#nachrichten-über-ein-text-item).
+
+## Sprache der Geräte
+
+Deutsch und Englisch sind eingebaut. Alle anderen übersetzt Gemini einmal, das dauert je nach Kontingent einige Minuten; die
+Übersetzung liegt danach auf dem Gerät (`/data/techo-reloaded/lang/`). Bis dahin und wo etwas fehlt, steht Englisch.
+Namen von Items, Kacheln und Sendern werden nicht übersetzt.
+
+## Sichern, Updates, Diagnose
+
+- **Sicherung herunterladen** speichert alle Einstellungen als Datei, aber **ohne** Schlüssel, Tokens und Passwörter.
+  **Sicherung laden** trägt sie auf der Seite ein; gespeichert wird erst mit „Speichern“. Was an Zugängen schon auf dem
+  Gerät ist, bleibt; auf einem neuen Gerät trägst du sie von Hand ein.
+- **Updates** nennt eine neue Version. Installiert wird sie weiter am Rechner mit `install.py update`.
+- **Diagnose** erstellt einen Bericht mit Versionen, Zustand und den letzten Zeilen des Protokolls. Schlüssel, Adressen,
+  Namen und Items sind darin unkenntlich. Sieh ihn trotzdem kurz durch, bevor du ihn in ein Issue stellst.
+
 ## Was sofort wirkt und was einen Neustart braucht
 
 Diese Einstellungen wirken **sofort**, ohne Neustart:
@@ -131,6 +176,7 @@ Diese Einstellungen wirken **sofort**, ohne Neustart:
 - Startlautstärke der Musik
 - Radio-Favoriten (Suchen, Hinzufügen, Sortieren, Entfernen)
 - TimeTree (Ein/Aus, E-Mail, Passwort)
+- „Nach neuen Versionen sehen“ und „Eigene Kacheln auf diesem Gerät“
 
 Alle anderen Änderungen (Kacheln, Ansagen, Sprache, openHAB, Gemini, Kameras, Music Assistant, AirPlay)
 brauchen einen **Neustart**. Die Seite zeigt dann:

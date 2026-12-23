@@ -35,12 +35,19 @@
     <li class="nav-setting nav-group">Ton &amp; Ruhe</li>
     <li class="nav-setting"><button type="button" class="nav-link" data-target="card-volume">Lautstärke</button></li>
     <li class="nav-setting"><button type="button" class="nav-link" data-target="card-announce">Ansagen</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-notify">Benachrichtigungen</button></li>
     <li class="nav-setting"><button type="button" class="nav-link" data-target="card-night">Nacht</button></li>
     <li class="nav-setting nav-group">Verbindungen</li>
     <li class="nav-setting"><button type="button" class="nav-link" data-target="card-openhab">openHAB</button></li>
     <li class="nav-setting"><button type="button" class="nav-link" data-target="card-gemini">Gemini</button></li>
     <li class="nav-setting"><button type="button" class="nav-link" data-target="card-nearest">Mehrere Geräte</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-share">Gemeinsame Einstellungen</button></li>
     <li class="nav-setting"><button type="button" class="nav-link" data-target="card-token">API-Token</button></li>
+    <li class="nav-setting nav-group">Gerät</li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-language">Anzeigesprache</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-backup">Sichern</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-update">Updates</button></li>
+    <li class="nav-setting"><button type="button" class="nav-link" data-target="card-diagnose">Diagnose</button></li>
     <li class="nav-help"><button type="button" class="nav-link" data-target="help">Hilfe</button></li>
   </ul>
 </nav>
@@ -66,11 +73,15 @@
   <div id="techo5-note" class="banner warn" hidden>
     <span id="techo5-text"></span>
   </div>
+  <div id="update-note" class="banner" hidden>
+    <span id="update-text"></span>
+  </div>
   <div id="setup-note" class="banner warn" hidden>
     <strong>Dieser Show ist noch nicht eingerichtet.</strong>
     <span id="setup-text"></span>
     <span class="row">
       <button type="button" id="setup-open" class="btn primary small">Jetzt eintragen</button>
+      <button type="button" id="setup-share" class="btn small">Von einem anderen Gerät übernehmen</button>
       <button type="button" class="help-btn" data-help="einstellungen#erste-einrichtung" aria-label="Hilfe: Erste Einrichtung" title="Hilfe">?</button>
     </span>
   </div>
@@ -400,6 +411,20 @@
     </div>
   </details>
 
+  <details class="card" id="card-notify">
+    <summary><span class="title">Benachrichtigungen</span><button type="button" class="help-btn" data-help="einstellungen#benachrichtigungen" aria-label="Hilfe: Benachrichtigungen" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <p class="hint">Ein openHAB-Item vom Typ String: Solange ein Text darin steht, leuchtet das Gerät orange, bis jemand ihn anhört oder als erledigt markiert. Dann wird das Item geleert, und die Benachrichtigung verschwindet auf allen Geräten.</p>
+      <label class="field"><span class="label">Text-Item</span>
+        <input data-field="notify.item" data-kind="text" type="text" list="text-items" autocomplete="off" spellcheck="false" placeholder="z. B. Haus_Meldung">
+        <span class="hint">Leer = keine Benachrichtigungen. Dasselbe Item kann für alle Geräte gelten.</span>
+      </label>
+      <label class="switch-row"><span class="label">Sofort vorlesen<span class="hint">Neue Texte werden auf diesem Gerät gleich gesprochen, nachts nicht.</span></span>
+        <input data-field="notify.speak" data-kind="bool" type="checkbox" class="switch">
+      </label>
+    </div>
+  </details>
+
   <details class="card" id="card-night">
     <summary><span class="title">Nacht</span><button type="button" class="help-btn" data-help="einstellungen#nacht" aria-label="Hilfe: Nacht" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
     <div class="body form2">
@@ -479,11 +504,87 @@
     </div>
   </details>
 
+  <details class="card" id="card-share">
+    <summary><span class="title">Gemeinsame Einstellungen</span><button type="button" class="help-btn" data-help="einstellungen#gemeinsame-einstellungen" aria-label="Hilfe: Gemeinsame Einstellungen" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <p class="hint">Zugänge, Items, Kacheln, Kameras, Wetter, Kalender, Radio-Favoriten, Ansagesätze und Sprache gelten dann für alle verbundenen Geräte: einmal ändern, überall übernommen. Name, Lautstärke, Helligkeit, Nacht und Weckwort bleiben je Gerät.</p>
+      <p id="share-state" class="status-line" role="status"></p>
+      <div id="share-code-box" class="test-result" hidden>
+        <p>Diesen Code auf der Seite des anderen Geräts eintragen:</p>
+        <code id="share-code" class="token"></code>
+        <p class="hint" id="share-code-note"></p>
+      </div>
+      <div class="row"><button type="button" id="share-new" class="btn">Code für ein weiteres Gerät</button></div>
+      <div id="share-join-box">
+        <label class="field"><span class="label">Code von einem anderen Gerät</span>
+          <input id="share-join-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="XXXXX-XXXXX-XXXXX-XXXXX">
+          <span class="hint">Beim Verbinden übernimmt dieses Gerät die Einstellungen der anderen. Was nur hier eingetragen ist, bekommen die anderen.</span>
+        </label>
+        <button type="button" id="share-join" class="btn">Verbinden</button>
+      </div>
+      <p id="share-result" class="test-result" role="status" hidden></p>
+      <label class="switch-row needs-screen"><span class="label">Eigene Kacheln auf diesem Gerät<span class="hint">Kacheln und Strom-Anzeigen werden dann nicht geteilt.</span></span>
+        <input data-field="share.own_panel" data-kind="bool" type="checkbox" class="switch">
+      </label>
+      <button type="button" id="share-leave" class="btn ghost small" hidden>Dieses Gerät trennen</button>
+    </div>
+  </details>
+
   <details class="card" id="card-token">
     <summary><span class="title">API-Token</span><button type="button" class="help-btn" data-help="einstellungen#api-token" aria-label="Hilfe: API-Token" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
     <div class="body">
       <p class="hint">Mit diesem Token meldet sich openHAB beim Show (Ansagen, Kamera). Ein neuer Token gilt sofort: openHAB braucht dann den neuen, und andere angemeldete Browser werden abgemeldet. <span class="state" data-secret-state="api.token"></span></p>
       <button type="button" id="token-new" class="btn">API-Token neu erzeugen</button>
+    </div>
+  </details>
+
+  <h2 class="group">Gerät</h2>
+
+  <details class="card" id="card-language">
+    <summary><span class="title">Anzeige- und Antwortsprache</span><button type="button" class="help-btn" data-help="einstellungen#anzeige-und-antwortsprache" aria-label="Hilfe: Anzeige- und Antwortsprache" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <label class="field"><span class="label">Gerätesprache</span>
+        <select id="language" data-field="language" data-kind="text"></select>
+        <span class="hint">Gilt für Antworten, Anzeige, diese Seite und die Hilfe. Deutsch und Englisch sind eingebaut; alle anderen übersetzt Gemini beim ersten Mal, das dauert einige Minuten. Bis dahin ist der Rest englisch.</span>
+      </label>
+      <p id="language-state" class="status-line" role="status" hidden></p>
+    </div>
+  </details>
+
+  <details class="card" id="card-backup">
+    <summary><span class="title">Sichern und Wiederherstellen</span><button type="button" class="help-btn" data-help="einstellungen#sichern-und-wiederherstellen" aria-label="Hilfe: Sichern und Wiederherstellen" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <p class="hint">Die Sicherung ist eine Datei mit allen Einstellungen, aber ohne Schlüssel, Tokens und Passwörter. Die bleiben auf dem Gerät.</p>
+      <div class="row">
+        <button type="button" id="backup-save" class="btn">Sicherung herunterladen</button>
+        <button type="button" id="backup-load" class="btn">Sicherung laden …</button>
+        <input id="backup-file" type="file" accept=".json,application/json" hidden data-local>
+      </div>
+      <p id="backup-result" class="test-result" role="status" hidden></p>
+    </div>
+  </details>
+
+  <details class="card" id="card-update">
+    <summary><span class="title">Updates</span><button type="button" class="help-btn" data-help="einstellungen#updates" aria-label="Hilfe: Updates" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <p id="update-state" class="status-line" role="status"></p>
+      <label class="switch-row"><span class="label">Nach neuen Versionen sehen<span class="hint">Fragt höchstens zweimal am Tag bei GitHub nach, und nur, wenn diese Seite offen ist. Installiert wird nichts von selbst.</span></span>
+        <input data-field="web.update_check" data-kind="bool" type="checkbox" class="switch">
+      </label>
+    </div>
+  </details>
+
+  <details class="card" id="card-diagnose">
+    <summary><span class="title">Diagnose</span><button type="button" class="help-btn" data-help="einstellungen#diagnose" aria-label="Hilfe: Diagnose" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
+    <div class="body">
+      <p class="hint">Ein Bericht für die Fehlersuche: Versionen, Zustand und die letzten Zeilen des Protokolls. Schlüssel, Adressen, Namen und Items sind darin unkenntlich. Er verlässt das Gerät nur, wenn du ihn weitergibst.</p>
+      <div class="row">
+        <button type="button" id="diagnose-make" class="btn">Bericht erstellen</button>
+        <button type="button" id="diagnose-copy" class="btn" hidden>Kopieren</button>
+        <button type="button" id="diagnose-save" class="btn" hidden>Herunterladen</button>
+      </div>
+      <p id="diagnose-note" class="hint" role="status" hidden></p>
+      <pre id="diagnose-text" class="report" tabindex="0" hidden></pre>
     </div>
   </details>
 
@@ -521,6 +622,8 @@
 </div>
 
 <datalist id="item-names"></datalist>
+<datalist id="text-items"></datalist>
+<script src="lang.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

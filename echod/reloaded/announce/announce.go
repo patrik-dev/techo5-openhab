@@ -42,6 +42,10 @@ type Request struct {
 	Volume   int /* 0 = Konfiguration */
 	Banner   bool
 	Doorbell bool
+	// Asked: someone wants to hear it now, so the quiet time does not count.
+	Asked bool
+	// Done, if set, is called at the end: spoken is false when only the banner was shown.
+	Done func(spoken bool)
 }
 
 // Player plays an announcement's audio. Volume is 0-10.
@@ -167,7 +171,10 @@ func (a *Announcer) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			return nil
 		case r := <-a.queue:
-			a.play(ctx, r)
+			spoken := a.play(ctx, r)
+			if r.Done != nil {
+				r.Done(spoken)
+			}
 			if a.done != nil {
 				a.done(r)
 			}
@@ -180,7 +187,7 @@ func (a *Announcer) Run(ctx context.Context) error {
 // else banner only), the speech is fetched (cache) or made (TTS), and only when it is there the
 // floor is taken for chime and playback (P2-R8). Whenever the text is not spoken, the banner is
 // shown, asked for or not, so the announcement is not lost.
-func (a *Announcer) play(ctx context.Context, r Request) {
+func (a *Announcer) play(ctx context.Context, r Request) (spoken bool) {
 	shown := false
 	banner := func() {
 		if shown || a.show == nil {
@@ -192,12 +199,12 @@ func (a *Announcer) play(ctx context.Context, r Request) {
 	if r.Banner {
 		banner()
 	}
-	quiet := a.quiet != nil && a.quiet(a.clock())
+	quiet := !r.Asked && a.quiet != nil && a.quiet(a.clock())
 	ring := r.Doorbell && a.cfg.RingInQuiet
 	if quiet && !ring {
 		slog.Info("announce: quiet time (night), banner only", "chars", len(r.Text))
 		banner()
-		return
+		return false
 	}
 	if !quiet && !a.canSpeak(r.Text) {
 		banner() // nothing to say (quota, no synthesis): the text shows now, not after the wait
@@ -207,7 +214,7 @@ func (a *Announcer) play(ctx context.Context, r Request) {
 			slog.Warn("announce: voice round still running, banner only", "waited", a.idleWait)
 		}
 		banner()
-		return
+		return false
 	}
 	vol := r.Volume
 	if vol == 0 {
@@ -219,7 +226,7 @@ func (a *Announcer) play(ctx context.Context, r Request) {
 		slog.Info("announce: doorbell in the quiet time (night), chime only")
 		_ = sp.start()
 		banner()
-		return
+		return false
 	}
 	if err := a.speak(sp, r.Text); err != nil {
 		if !errors.Is(err, errNoFloor) && sp.held == nil {
@@ -227,7 +234,9 @@ func (a *Announcer) play(ctx context.Context, r Request) {
 		}
 		slog.Warn("announce: no speech", "reason", reason(err), "err", err)
 		banner()
+		return false
 	}
+	return ctx.Err() == nil
 }
 
 // canSpeak reports whether text can be spoken: it is cached, or synthesis is there and not off for

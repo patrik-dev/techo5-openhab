@@ -137,7 +137,7 @@ then has the value `"not_configured"`.
 | 500 | internal error (without details) |
 | 503 | announcement queue full |
 
-Error answers contain only a short German text, never credentials.
+Error answers contain only a short text in the language set (German here), never credentials.
 
 ## Settings page
 
@@ -155,6 +155,9 @@ in [Settings](settings.md); here only the overview for developers.
 | `GET /web/config`, `PUT /web/config` | read and save the configuration (secrets never in plain text) |
 | `POST /web/api-token` | create a new API token (shown only once) |
 | `GET /web/items`, `/web/models`, `/web/icons` | lists for the page (items, models, icons) |
+| `GET /lang.js` | the page's texts in the language set |
+| `GET /web/share`, `POST /web/share/code`, `/join`, `/leave` | shared settings: state, create a code, connect with `{"code":"…"}`, disconnect |
+| `GET /web/update`, `/web/diagnose`, `/web/translation` | new version, diagnostic report, progress of the translation |
 | `POST /web/restart` | ask for a restart of the service |
 | `POST /web/fallback/clear` | clear the note "Zuletzt hat TECHO5 übernommen" ("Gelesen"): removes only the Show's fallback file (if it is missing, that counts as done); answer `{"cleared":true}`, `500` on an error, `503` without a link to the daemon. No body, no path from the request |
 | `POST /web/ma/test` | test the connection to Music Assistant (see below) |
@@ -172,4 +175,6 @@ token or text from MA. The whole test has 6 s. It saves nothing.
 
 Protection: the page refuses foreign origins (`Origin`) and foreign host names (`Host`, against DNS
 rebinding); every change needs the CSRF header in addition. Wrong logins and failed attempts are limited
-together (`429`). Error messages contain only short German texts, never credentials.
+together (`429`). Error messages contain only short texts in the language set, never credentials.
+
+`POST /share` is only for connected devices among themselves: request and answer are encrypted, everything else gets `403`.

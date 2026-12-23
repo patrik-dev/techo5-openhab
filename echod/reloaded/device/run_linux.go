@@ -34,6 +34,7 @@ import (
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/display"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/gemini"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/live"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/mass"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/music"
@@ -44,9 +45,11 @@ import (
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/radio"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/safego"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/settings"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/share"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/timer"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/timetree"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/turn"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/update"
 )
 
 // State files of techo-reloaded on the device.
@@ -62,6 +65,10 @@ var (
 	logosDir = filepath.Join(stateDir, "logos")
 	// recentPath keeps the stations heard last (radio.Recent).
 	recentPath = filepath.Join(stateDir, "radio-recent.json")
+	// sharePath keeps the key of the devices that share their settings (package share, 0600).
+	sharePath = filepath.Join(stateDir, "share.json")
+	// langDir keeps the languages Gemini translated (package i18n).
+	langDir = "/data/techo-reloaded/lang"
 	// timetreeSessionPath keeps the TimeTree session, timetreeCachePath the events of its search
 	// window (timetree.Service, both 0600).
 	timetreeSessionPath = filepath.Join(stateDir, "timetree-session.json")
@@ -173,6 +180,7 @@ const (
 func Run(parent context.Context, store *settings.Store) (err error) {
 	started := time.Now()
 	cfg := store.Get()
+	i18n.Use(cfg.Language, langDir)
 	// ctx ends with parent (a signal) or for a restart.
 	ctx, stopRun := context.WithCancel(parent)
 	defer stopRun()
@@ -309,8 +317,10 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 		disp.SetPolicy(display.NightPolicy(sched, func() config.Display { return *levels.Load() }))
 	}
 	show := showOn(disp)
+	var noticeLight func(bool)
 	if board.HasRing {
 		li := newLights(led.Get(), sched.Active)
+		noticeLight = li.notice()
 		if !cfg.Gemini.Configured() {
 			li.setup() // no screen to say it on: orange until the page has been filled in
 		}
@@ -396,6 +406,29 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 	ann.SetQuota(runner) // one view of the free TTS quota for voice and announcements
 	ann.SetQuiet(sched.Active)
 
+	// The message of the house: the text of an openHAB item.
+	var notes *notices
+	if cfg.Notify.Item != "" && cfg.OpenHAB.Configured() {
+		notes = newNotices(cfg.Notify.Item, cfg.Notify.Speak)
+		notes.house, notes.say, notes.show, notes.screen = house, ann.Enqueue, show, disp != nil
+		notes.night, notes.light = sched.Active, noticeLight
+		runner.SetNotices(notes)
+		a.readNotice = notes.ReadAny
+	}
+	// What is the same on every device: followed from here on, so no change is missed.
+	shareChanges := store.Subscribe()
+	shared := share.New(sharePath, store, func() string { return store.Get().AirPlay.Name }, group.Addrs)
+	// The language: anything but German and English is translated by Gemini, once.
+	var ask i18n.Generate
+	if cfg.Gemini.Configured() {
+		ask = func(ctx context.Context, system, text string) (string, error) {
+			r, err := brain.Generate(ctx, gemini.Request{System: system,
+				Contents: []gemini.Content{{Role: "user", Parts: []gemini.Part{{Text: text}}}}})
+			return r.Text, err
+		}
+	}
+	translator := i18n.NewTranslator(langDir, api.HelpPages(), ask, func(err error) bool { return errors.Is(err, gemini.ErrQuota) })
+
 	// The doorbell camera. Open blocks up to ~2 s: it is called from the API's goroutines, never
 	// from the display's; taps reach the view through the display.
 	// Without a screen the viewer gets no show function: Open answers ErrNoScreen (API 503) and
@@ -452,6 +485,10 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 		RadioSearch:   radioSearch,
 		RadioLogo:     radioLogo,
 		TimeTree:      timetreeStatus(tt),
+		Share:         shared,
+		Translation:   translator.State,
+		Update:        update.New(Version),
+		Diagnose:      func() string { return diagnose(store.Get(), techo5, started, w.amazon.State()) },
 	})
 	// Only now that a is set: an overdue saved timer rings at once.
 	if err := timers.Persist(timersPath); err != nil {
@@ -548,8 +585,18 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 			}
 			return group.Run(ctx)
 		}),
+		soft("share", func(ctx context.Context) error { return shared.Run(ctx, shareChanges) }),
+		soft("translation", func(ctx context.Context) error {
+			sleepCtx(ctx, warmApart) // after what the voice needs at the start
+			translator.Run(ctx)
+			<-ctx.Done()
+			return nil
+		}),
 		// Its own part: a TimeTree failure never touches the rest of the Show.
 		soft("timetree", tt.Run),
+	}
+	if notes != nil {
+		parts = append(parts, soft("notices", func(ctx context.Context) error { return notes.Run(ctx, house) }))
 	}
 	if maW != nil {
 		parts = append(parts, soft("music assistant", maW.Run))
@@ -570,7 +617,7 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 		if !cfg.Web.Enabled {
 			sm.WebURL, sm.LoginCode = nil, nil // no page: no address, no code
 		}
-		parts = append(parts, startPanel(ctx, cfg.Panel, disp, house, runner, timers, stage, &sm, &rm, calendarModel(tt), cfg.Cameras, triggers)...)
+		parts = append(parts, startPanel(ctx, cfg.Panel, disp, house, runner, timers, stage, &sm, &rm, calendarModel(tt), cfg.Cameras, triggers, notes)...)
 	}
 	if disp == nil {
 		// No panel fetches the weather then, but the voice tool still answers from it.
@@ -643,7 +690,7 @@ func (p panelSwitch) Send(ctx context.Context, name, cmd string) error {
 // even when the panel itself has no item to follow.
 func startPanel(ctx context.Context, pc config.Panel, disp *display.Display, house *openhab.Client,
 	runner *turn.Runner, timers *timer.Timers, stage *playerStage, sm *display.SettingsModel, rm *display.RadioModel,
-	cm *display.CalendarModel, cams map[string]config.Camera, triggers *camera.Triggers) []part {
+	cm *display.CalendarModel, cams map[string]config.Camera, triggers *camera.Triggers, notes *notices) []part {
 	var names []string
 	for _, t := range pc.Tiles {
 		names = append(names, t.Item)
@@ -664,7 +711,7 @@ func startPanel(ctx context.Context, pc config.Panel, disp *display.Display, hou
 	cmd := panel.NewCommander(panelSwitch{runner, house}, store, time.Now)
 
 	// One NewHome per Store (it is the only reader of the change signals); the tiles come later.
-	home := display.NewHome(ctx, display.HomeModel{
+	hm := display.HomeModel{
 		Loading: len(pc.Tiles) > 0,
 		Store:   store,
 		Cmd:     cmd,
@@ -682,7 +729,11 @@ func startPanel(ctx context.Context, pc config.Panel, disp *display.Display, hou
 		Settings:     sm,
 		Radio:        rm,
 		Calendar:     cm,
-	})
+	}
+	if notes != nil {
+		hm.Notice, hm.OpenNotice, hm.NoticeChanged = notes.Text, notes.Open, notes.changed
+	}
+	home := display.NewHome(ctx, hm)
 	if rm != nil {
 		stage.setRadio(home.OpenRadio)
 	}

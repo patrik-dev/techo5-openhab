@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 )
 
 // DefaultPath is where the daemon reads its configuration on the device.
@@ -23,10 +24,12 @@ const DefaultPath = "/data/misc/techo-reloaded/config.json"
 
 // Config is the complete device configuration.
 type Config struct {
-	Gemini  Gemini  `json:"gemini"`
-	OpenHAB OpenHAB `json:"openhab"`
-	Wake    Wake    `json:"wake"`
-	Voice   Voice   `json:"voice"`
+	// Language is what the device speaks and shows, a code of i18n.Languages.
+	Language string  `json:"language"`
+	Gemini   Gemini  `json:"gemini"`
+	OpenHAB  OpenHAB `json:"openhab"`
+	Wake     Wake    `json:"wake"`
+	Voice    Voice   `json:"voice"`
 	// API is the local HTTP interface (announcements, camera); off without a token.
 	API API `json:"api"`
 	// Announce configures spoken and bannered announcements.
@@ -53,6 +56,23 @@ type Config struct {
 	Night Night `json:"night"`
 	// Web is the configuration page on the device.
 	Web Web `json:"web"`
+	// Notify is the openHAB item with a message for the household.
+	Notify Notify `json:"notify"`
+	// Share is what this device keeps for itself of what the devices share (package share).
+	Share Share `json:"share"`
+}
+
+// Notify follows a String item of openHAB: while it has a text, the device shows that there is a message
+// until someone hears or dismisses it, which empties the item. With Speak it is also read out at once.
+type Notify struct {
+	Item  string `json:"item"`
+	Speak bool   `json:"speak"`
+}
+
+// Share says what of the shared settings this device keeps for itself: with OwnPanel its tiles and power
+// pills.
+type Share struct {
+	OwnPanel bool `json:"own_panel"`
 }
 
 // peerName is a host name or IPv4 address, maybe with a port.
@@ -90,6 +110,8 @@ type Night struct {
 // Web switches the configuration page on the device on or off.
 type Web struct {
 	Enabled bool `json:"enabled"`
+	// UpdateCheck lets the page tell of a newer version (package update asks GitHub).
+	UpdateCheck bool `json:"update_check"`
 }
 
 // FieldError is a validation error of one field. Field is its JSON path (for example
@@ -231,7 +253,7 @@ func (a AirPlay) validate() error {
 		return fieldErr("airplay.name", "Der AirPlay-Name fehlt.", "config: airplay.name must not be empty")
 	}
 	if utf8.RuneCountInString(a.Name) > AirPlayNameMax {
-		return fieldErr("airplay.name", fmt.Sprintf("Der AirPlay-Name darf höchstens %d Zeichen lang sein.", AirPlayNameMax), "config: airplay.name must be at most %d characters", AirPlayNameMax)
+		return fieldErr("airplay.name", i18n.F("Der AirPlay-Name darf höchstens %d Zeichen lang sein.", AirPlayNameMax), "config: airplay.name must be at most %d characters", AirPlayNameMax)
 	}
 	for _, r := range a.Name {
 		if unicode.IsControl(r) {
@@ -501,7 +523,7 @@ func defaultConfig() Config {
 	c.Music.DuckVolume = 1
 	c.AirPlay = AirPlay{Enabled: true, Name: board.PlayerName, Mode: AirPlayModeAirPlay2}
 	c.Night = Night{Enabled: true, From: "23:00", To: "07:00", Screen: NightClock, Brightness: 8}
-	c.Web.Enabled = true
+	c.Web.Enabled, c.Web.UpdateCheck = true, true
 	return c
 }
 
@@ -509,6 +531,10 @@ func defaultConfig() Config {
 func (c *Config) ApplyDefaults() { c.applyDefaults() }
 
 func (c *Config) applyDefaults() {
+	if c.Language == "" {
+		c.Language = i18n.German
+	}
+	c.Notify.Item = strings.TrimSpace(c.Notify.Item)
 	if c.API.Listen == "" {
 		c.API.Listen = ":8181"
 	}
@@ -571,6 +597,12 @@ var modelName = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]*$`)
 
 // Validate checks the fields that must be usable for the daemon to run.
 func (c Config) Validate() error {
+	if _, ok := i18n.Find(c.Language); !ok {
+		return fieldErr("language", "Diese Sprache gibt es nicht.", "config: language: unknown language")
+	}
+	if c.Notify.Item != "" && !itemName.MatchString(c.Notify.Item) {
+		return fieldErr("notify.item", "Bitte einen Item-Namen aus Buchstaben, Ziffern und _ wählen (oder keins).", "config: notify.item must be an item name")
+	}
 	// An empty Gemini key and an empty openHAB address are a Show not set up yet: it runs and asks
 	// for them on its page. An address needs its token.
 	if c.OpenHAB.URL != "" {

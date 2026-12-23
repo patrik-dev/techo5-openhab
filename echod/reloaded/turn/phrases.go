@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/gemini"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 )
 
 // phrases are the answers spoken from the cache when Gemini cannot speak.
@@ -24,6 +25,9 @@ var phrases = map[string]string{
 	"error":        "Das hat leider nicht geklappt.",
 	"timer":        "Dein Timer ist abgelaufen.",
 }
+
+// phrase is the text of the phrase key in the language in use.
+func phrase(key string) string { return i18n.T(phrases[key]) }
 
 // A phrase file is: magic "TRP1", uint32 sample rate, then mono int16
 // samples, all little-endian.
@@ -42,7 +46,7 @@ func privateDir(dir string) error {
 // changed text is synthesised again instead of playing the old recording.
 func phrasePath(dir, key string) string {
 	h := fnv.New32a()
-	h.Write([]byte(phrases[key]))
+	h.Write([]byte(phrase(key)))
 	return filepath.Join(dir, fmt.Sprintf("%s-%08x.pcm", key, h.Sum32()))
 }
 
@@ -134,7 +138,8 @@ func (r *Runner) PlayPhrase(ctx context.Context, key string) string { return r.p
 // phrase is synthesised if ctx still allows it (and cached); if that fails
 // nothing is played and "" is returned.
 func (r *Runner) playPhrase(ctx context.Context, key string) string {
-	text, ok := phrases[key]
+	_, ok := phrases[key]
+	text := phrase(key)
 	if !ok {
 		slog.Error("turn: unknown phrase", "key", key)
 		return ""
@@ -193,7 +198,7 @@ func (r *Runner) warmPhrases(ctx context.Context) {
 			return
 		}
 		made++
-		sp, err := r.speak(ctx, phrases[k])
+		sp, err := r.speak(ctx, phrase(k))
 		if err != nil {
 			slog.Warn("turn: cannot synthesise phrase", "key", k, "err", err)
 			if errors.Is(err, gemini.ErrQuota) || errors.Is(err, gemini.ErrUnavailable) || ctx.Err() != nil {

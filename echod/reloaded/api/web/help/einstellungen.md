@@ -27,6 +27,9 @@ nicht eingerichtet“.
 2. Unter **openHAB** Adresse und Token eintragen, unter **Gemini** den Schlüssel.
 3. **Speichern.** Der Show startet neu und verbindet sich.
 
+Läuft schon ein anderes Gerät mit reloaded, geht es schneller: Hol dir dort einen Code und gib ihn hier unter
+**Gemeinsame Einstellungen** ein. Dann übernimmt der Show alle Zugänge auf einmal.
+
 Beides geht auch einzeln: ohne Gemini schaltet das Bedienfeld schon openHAB, ohne openHAB antwortet die
 Stimme schon auf Fragen. Ein API-Token für openHAB (Ansagen, Kamera) ist erst danach nötig.
 
@@ -53,8 +56,9 @@ Die Abschnitte sind nach Thema sortiert:
 - **Wetter & Kalender:** Wetter, TimeTree
 - **Sprache:** Weckwort und Empfindlichkeit, was die Sprache schalten darf
 - **Musik:** Radio-Favoriten, Music Assistant, AirPlay
-- **Ton & Ruhe:** Lautstärke, Ansagen, Nacht
-- **Verbindungen:** openHAB, Gemini, mehrere Geräte im Haus, API-Token
+- **Ton & Ruhe:** Lautstärke, Ansagen, Benachrichtigungen, Nacht
+- **Verbindungen:** openHAB, Gemini, mehrere Geräte im Haus, gemeinsame Einstellungen, API-Token
+- **Gerät:** Sprache, Sichern und Wiederherstellen, Updates, Diagnose
 
 ## Schlüssel und Passwörter
 
@@ -231,6 +235,21 @@ Eine Änderung braucht einen Neustart des Show.
 - **Feste Ansagesätze:** Diese Sätze legt der Show vorab als Ton ab, damit sie auch ohne Internet sofort
   klingen, etwa „Es hat an der Haustür geklingelt.“
 
+## Benachrichtigungen
+
+Damit meldet sich dein Haus: Waschmaschine fertig, morgen wird es kalt, ein Fenster steht offen. Was gemeldet
+wird, bestimmst du in openHAB. Das Gerät braucht nur ein Item vom Typ **String**.
+
+- **Text-Item:** Schreibt eine Regel einen Text in dieses Item, leuchtet das Gerät **orange**, bis jemand die
+  Benachrichtigung anhört oder als erledigt markiert. Danach leert das Gerät das Item. Nutzen mehrere Geräte
+  dasselbe Item, verschwindet sie auf allen.
+- **Sofort vorlesen:** Dieses Gerät spricht neue Texte gleich. Orange bleibt es trotzdem, bis jemand sie
+  bestätigt. Nachts spricht es nicht von selbst.
+- Leert openHAB das Item selbst, ist die Benachrichtigung ebenfalls weg. Kommt ein neuer Text, ersetzt er den
+  alten. Gezeigt werden höchstens 500 Zeichen.
+
+Wie du sie anhörst, steht unter [Benachrichtigungen](bedienung.md#benachrichtigungen).
+
 ## Nacht
 
 - **Nachtmodus** an oder aus, **von** und **bis**.
@@ -264,11 +283,72 @@ an dem Gerät beendet, das klingelt.
 - **Vorrang dieses Geräts:** Antwortet öfter das falsche Gerät, stellst du hier das bevorzugte etwas höher oder
   das andere niedriger.
 
+## Gemeinsame Einstellungen
+
+Hast du mehrere Geräte, trägst du das meiste nur einmal ein. Verbundene Geräte gleichen sich von selbst ab: Was
+du auf einem änderst, übernehmen die anderen kurz danach. Wer dafür einen Neustart braucht, startet neu.
+
+**Gemeinsam** sind: openHAB, Gemini, Music Assistant und TimeTree mit ihren Zugängen, Sprach-Freigaben, Wetter,
+Kacheln und Strom-Anzeigen, Kameras, Radio-Favoriten, Ansagesätze, das Text-Item der Benachrichtigungen und die
+Sprache.
+
+**Je Gerät** bleiben: Name, Lautstärken, Helligkeit, Nacht, Weckwort und Empfindlichkeit, AirPlay, Vorrang,
+„Sofort vorlesen“ und der API-Token.
+
+So verbindest du zwei Geräte:
+
+1. Auf dem Gerät, das schon eingerichtet ist: **Code für ein weiteres Gerät**.
+2. Auf der Seite des anderen Geräts den Code eintragen und **Verbinden** drücken. Es übernimmt die gemeinsamen
+   Einstellungen; was nur dort eingetragen war, bekommen die anderen.
+
+Der Code gilt 10 Minuten und nur einmal. Die Geräte müssen eingeschaltet sein und sich unter **Mehrere Geräte im
+Haus** sehen. Übertragen wird direkt von Gerät zu Gerät und verschlüsselt, nichts geht ins Internet.
+
+- **Eigene Kacheln auf diesem Gerät:** Kacheln und Strom-Anzeigen werden dann nicht geteilt.
+- **Dieses Gerät trennen:** Seine Einstellungen bleiben, wie sie sind, werden aber nicht mehr abgeglichen.
+- Ändert jemand dasselbe auf zwei Geräten, während sie sich nicht sehen, gilt danach der Stand mit den meisten
+  Änderungen.
+
 ## API-Token
 
 Damit meldet sich openHAB beim Show (Ansagen, Kamera). **API-Token neu erzeugen** zeigt den
 neuen Token **genau einmal**. Kopieren und in openHAB eintragen. Danach gilt der alte nicht mehr, andere
 angemeldete Browser werden abgemeldet, und der Show startet neu.
+
+## Anzeige- und Antwortsprache
+
+Die Sprache gilt für die Antworten der Stimme, die Anzeige, diese Seite und die Hilfe. **Deutsch** und
+**Englisch** sind eingebaut. Jede andere übersetzt Gemini einmal, wenn du sie zum ersten Mal wählst; dafür muss
+der Gemini-Schlüssel eingetragen sein. Das dauert einige Minuten und geht im Hintergrund, bis dahin ist der Rest
+englisch. Reicht das kostenlose Kontingent nicht, geht es später von selbst weiter.
+
+Das Weckwort und die Namen deiner Items ändern sich nicht. Feste Ansagesätze werden so gesprochen, wie du sie
+eingetragen hast. Eine Änderung braucht einen Neustart.
+
+## Sichern und Wiederherstellen
+
+- **Sicherung herunterladen** speichert alle Einstellungen dieses Geräts in einer Datei. Schlüssel, Tokens und
+  Passwörter sind **nicht** darin.
+- **Sicherung laden** füllt das Formular mit den Werten aus der Datei. Gespeichert ist damit noch nichts: Sieh
+  sie durch und drücke **Speichern**.
+
+Stammt die Datei von einem anderen Gerät, bleiben Name, Player-Kennung und Vorrang dieses Geräts erhalten. Die
+gespeicherten Schlüssel und Passwörter bleiben, wo die Adresse dieselbe ist; sonst trägst du sie neu ein.
+
+## Updates
+
+Steht oben auf dieser Seite „Version … ist da“, gibt es eine neuere Version von reloaded. Installiert wird nichts
+von selbst: Starte am PC den Installer und wähle **update**. Deine Einstellungen bleiben.
+
+**Nach neuen Versionen sehen** fragt höchstens zweimal am Tag bei GitHub nach, und nur, wenn jemand diese Seite
+öffnet. Über das Gerät wird dabei nichts mitgeschickt. Ausgeschaltet fragt das Gerät gar nicht.
+
+## Diagnose
+
+Klappt etwas nicht und jemand soll dir helfen, erstellt **Bericht erstellen** einen Text mit Versionen, Zustand
+und den letzten 300 Zeilen des Protokolls. Schlüssel, Passwörter, Adressen, E-Mail, Namen und Items sind darin
+durch Platzhalter ersetzt. Der Bericht verlässt das Gerät nicht von selbst: Du siehst ihn, kannst ihn **kopieren**
+oder **herunterladen** und entscheidest, wem du ihn gibst. Sieh ihn vorher kurz durch.
 
 ## Wenn beim Speichern etwas nicht stimmt
 

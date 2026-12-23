@@ -133,7 +133,7 @@ ist, und hat dann den Wert `"not_configured"`.
 | 500 | interner Fehler (ohne Details) |
 | 503 | Ansage-Warteschlange voll |
 
-Die Fehlerantworten enthalten nur einen kurzen deutschen Text, nie Zugangsdaten.
+Die Fehlerantworten enthalten nur einen kurzen Text in der eingestellten Sprache (hier deutsch), nie Zugangsdaten.
 
 ## Webseite (Einstellungen)
 
@@ -151,6 +151,9 @@ Menschen steht unter [Einstellungen](einstellungen.md); hier nur die Übersicht 
 | `GET /web/config`, `PUT /web/config` | Konfiguration lesen und speichern (Geheimnisse nie im Klartext) |
 | `POST /web/api-token` | Neuen API-Token erzeugen (wird nur einmal gezeigt) |
 | `GET /web/items`, `/web/models`, `/web/icons` | Hilfslisten für die Seite (Items, Modelle, Symbole) |
+| `GET /lang.js` | Texte der Seite in der eingestellten Sprache |
+| `GET /web/share`, `POST /web/share/code`, `/join`, `/leave` | gemeinsame Einstellungen: Stand, Code erzeugen, mit `{"code":"…"}` verbinden, trennen |
+| `GET /web/update`, `/web/diagnose`, `/web/translation` | neue Version, Diagnosebericht, Stand der Übersetzung |
 | `POST /web/restart` | Neustart des Dienstes anfordern |
 | `POST /web/fallback/clear` | Den Hinweis „Zuletzt hat TECHO5 übernommen“ löschen („Gelesen“): entfernt nur die Fallback-Datei der Show (fehlt sie, gilt das als erledigt); Antwort `{"cleared":true}`, `500` bei einem Fehler, `503` ohne Daemon-Anbindung. Kein Body, kein Pfad aus der Anfrage |
 | `POST /web/ma/test` | Verbindung zu Music Assistant testen (siehe unten) |
@@ -168,4 +171,6 @@ oder Text von MA. Das ganze Testen hat 6 s Zeit. Es speichert nichts.
 
 Schutz: Die Seite lehnt fremde Herkunft (`Origin`) und fremde Rechnernamen (`Host`, gegen DNS-Rebinding) ab; jede
 Änderung braucht zusätzlich die CSRF-Kopfzeile. Falsche Anmeldungen und Fehlversuche werden gemeinsam begrenzt
-(`429`). Fehlermeldungen enthalten nur kurze deutsche Texte, nie Zugangsdaten.
+(`429`). Fehlermeldungen enthalten nur kurze Texte in der eingestellten Sprache, nie Zugangsdaten.
+
+`POST /share` ist nur für verbundene Geräte untereinander: Anfrage und Antwort sind verschlüsselt, alles andere bekommt `403`.

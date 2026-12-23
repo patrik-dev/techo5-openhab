@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 )
 
 // Texts of the status (P9-R13). They never name an address, the e-mail or anything TimeTree
@@ -319,7 +320,7 @@ func (s *Service) round(ctx context.Context, first bool) {
 
 // lockedText is ErrTextLocked with the time of the next try on loc's clock.
 func lockedText(next time.Time, loc *time.Location) string {
-	return strings.Replace(ErrTextLocked, "HH:MM", next.In(loc).Format("15:04"), 1)
+	return strings.Replace(i18n.T(ErrTextLocked), "HH:MM", next.In(loc).Format("15:04"), 1)
 }
 
 // recut drops the occurrences that left the search window since the last cut.

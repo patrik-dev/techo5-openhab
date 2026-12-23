@@ -28,11 +28,14 @@ import (
 
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/api"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/mass"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/nearest"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/openhab"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/safego"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/settings"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/share"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/update"
 )
 
 // demoConfig is the made-up configuration: no real addresses, keys, places or items.
@@ -60,7 +63,20 @@ const demoConfig = `{
  "web": {"enabled": true}
 }`
 
+// demoReport is a made-up report.
+const demoReport = `techo-reloaded 2026-01-02 15:04 +01:00
+
+reloaded:      v0.12.0
+device:        cronos (Show)
+running:       26h4m0s
+memory:        MemTotal: 953344 kB, MemAvailable: 402120 kB
+
+--- log ---
+time=2026-01-02T15:03:59 level=INFO msg="api: request" method=GET path=/web/config status=200 ms=2
+`
+
 var demoItems = []openhab.Item{
+	{Name: "Demo_Meldung", Label: "Meldung Demo", Type: "String"},
 	{Name: "Demo_Licht", Label: "Licht Demo", Type: "Switch"},
 	{Name: "Demo_Leselicht", Label: "Leselicht Demo", Type: "Switch"},
 	{Name: "Demo_Dimmer", Label: "Dimmer Demo", Type: "Dimmer"},
@@ -166,7 +182,12 @@ func main() {
 	addr := flag.String("addr", "127.0.0.1:8187", "address of the page")
 	side := flag.String("side", "127.0.0.1:8188", "address of the login codes")
 	dir := flag.String("dir", "", "folder for the demo's files (default: a new temporary one)")
+	peer := flag.String("peer", "", "address of another webdemo, to try the shared settings")
 	flag.Parse()
+	var peers []string
+	if *peer != "" {
+		peers = []string{*peer}
+	}
 	if *dir == "" {
 		d, err := os.MkdirTemp("", "webdemo-")
 		if err != nil {
@@ -191,7 +212,9 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
+		i18n.Use(c.Language, filepath.Join(*dir, "lang"))
 		store := settings.New(path, c, config.Save)
+		shared := share.New(filepath.Join(*dir, "share.json"), store, func() string { return c.AirPlay.Name }, func() []string { return peers })
 		h := api.NewServer(api.Options{
 			API:      c.API,
 			Status:   func() api.Status { return api.Status{} },
@@ -222,11 +245,18 @@ func main() {
 			// Made-up stations and one made-up logo; no network.
 			RadioSearch: demoHits,
 			RadioLogo:   func(context.Context, string) ([]byte, bool) { return logo, true },
+			Share:       shared,
+			Update:      update.New("v0.12.0"),
+			Diagnose:    func() string { return demoReport },
 		})
 		cur.Store(&h)
+		ctx, stop := context.WithCancel(context.Background())
+		changes := store.Subscribe()
+		safego.Go("webdemo share", func() { _ = shared.Run(ctx, changes) })
 		safego.Go("webdemo restart", func() {
 			<-store.RestartRequested()
 			slog.Info("webdemo: restarting")
+			stop()
 			time.Sleep(1500 * time.Millisecond)
 			build()
 		})

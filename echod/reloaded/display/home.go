@@ -17,6 +17,7 @@ import (
 	"github.com/patrik-dev/techo5-openhab/echod/internal/lib/fonts"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/display/hyph"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/music"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/panel"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/safego"
@@ -75,6 +76,11 @@ type HomeModel struct {
 	Settings     *SettingsModel
 	Radio        *RadioModel
 	Calendar     *CalendarModel
+	// Notice is the message of the house ("" for none), shown as an orange pill that OpenNotice opens;
+	// NoticeChanged signals a change. nil: none.
+	Notice        func() string
+	OpenNotice    func()
+	NoticeChanged <-chan struct{}
 }
 
 // Home is the control panel scene (NewHome). SetTiles swaps its tiles in, from any goroutine: they
@@ -111,6 +117,7 @@ type home struct {
 	musicShown bool   // the music pill was drawn, so a tap there opens the player
 	musicIcon  string // the icon and text the music pill was drawn with
 	musicLabel string
+	noticeOn   bool                  // the message's pill was drawn
 	sheet      *sheetState           // the open detail sheet, nil when closed
 	settings   *settingsState        // the open settings sheet, nil when closed
 	labels     map[labelKey][]string // tile names as wrapLabel broke them, emptied with the tiles
@@ -185,14 +192,14 @@ func NewHome(ctx context.Context, m HomeModel) Home {
 	if m.Calendar != nil {
 		cal = m.Calendar.Changed
 	}
-	safego.Go("panel forward", func() { h.forward(ctx, m.Store.Changed(), cmd, weather, m.MusicChanged, radio, cal) })
+	safego.Go("panel forward", func() { h.forward(ctx, m.Store.Changed(), cmd, weather, m.MusicChanged, m.NoticeChanged, radio, cal) })
 	safego.Go("panel hyphenation", func() { hyph.German() }) // parsed off the drawing goroutine, before the first names
 	return h
 }
 
 // forward turns every signal from the store, the commander, the weather, the music, the radio and the
 // calendar into one on ready, until ctx ends.
-func (h *home) forward(ctx context.Context, store, cmd, weather, music, radio, cal <-chan struct{}) {
+func (h *home) forward(ctx context.Context, store, cmd, weather, music, notice, radio, cal <-chan struct{}) {
 	defer close(h.stopped)
 	for {
 		select {
@@ -202,6 +209,7 @@ func (h *home) forward(ctx context.Context, store, cmd, weather, music, radio, c
 		case <-cmd:
 		case <-weather:
 		case <-music:
+		case <-notice:
 		case <-radio:
 		case <-cal:
 		}
@@ -268,6 +276,10 @@ func (h *home) Tap(p image.Point) bool {
 	}
 	if h.m.Settings != nil && p.In(gearZone) {
 		h.openSettings()
+		return false
+	}
+	if h.noticeOn && p.In(h.geom.Timers[0]) {
+		h.m.OpenNotice()
 		return false
 	}
 	if p.In(h.geom.Music) {
@@ -399,7 +411,7 @@ func (h *home) Draw(cv *image.RGBA, now time.Time) time.Duration {
 	}
 	if h.m.Cmd != nil {
 		if t, ok := h.m.Cmd.TakeToast(); ok {
-			h.toast, h.toastUntil = t, now.Add(toastFor)
+			h.toast, h.toastUntil = i18n.T(t), now.Add(toastFor)
 		}
 	}
 	h.toastMu.Lock()
@@ -531,11 +543,20 @@ func (h *home) drawSidebar(cv *image.RGBA, now time.Time) []timer.Timer {
 	}
 	DrawText(cv, Face(false, size), TextColor, now.Format("15:04"), x, clockBaseline)
 	df := Face(true, 24)
-	DrawText(cv, df, SubTextColor, Ellipsize(df, germanDate(now), width), x, dateBaseline)
+	DrawText(cv, df, SubTextColor, Ellipsize(df, longDate(now), width), x, dateBaseline)
 
 	pf := Face(true, 18)
-	timers := h.timers(len(g.Timers))
-	drawTimers(cv, g.Timers, timers, now)
+	slots := g.Timers
+	h.noticeOn = false
+	if h.m.Notice != nil {
+		if s := CleanText(h.m.Notice()); s != "" {
+			h.noticeOn = true
+			pillIn(cv, slots[0], "bell-ring-outline", s, pf, NoticeColor, OnTextColor)
+			slots = slots[1:]
+		}
+	}
+	timers := h.timers(len(slots))
+	drawTimers(cv, slots, timers, now)
 
 	h.musicShown = false
 	if h.m.Music != nil {
@@ -550,12 +571,12 @@ func (h *home) drawSidebar(cv *image.RGBA, now time.Time) []timer.Timer {
 		if w := h.m.Weather.Now(); w.OK {
 			wf := Face(false, 26)
 			Icon(cv, w.Icon, image.Pt(x+14, weatherBase-9), 28, TextColor)
-			DrawText(cv, wf, TextColor, Ellipsize(wf, weatherText(w), width-36), x+36, weatherBase)
+			DrawText(cv, wf, TextColor, fitWeather(wf, w, width-36), x+36, weatherBase)
 		}
 	}
 
 	if h.disconnected(now) {
-		Pill(cv, g.Power, "lan-disconnect", disconnectText, pf)
+		Pill(cv, g.Power, "lan-disconnect", i18n.T(disconnectText), pf)
 	} else {
 		h.drawPower(cv, Face(true, 16))
 	}
@@ -637,9 +658,9 @@ func (h *home) drawTiles(cv *image.RGBA, now time.Time) {
 	g := h.geom
 	if len(h.m.Tiles) == 0 {
 		f := Face(false, 24)
-		s := emptyText
+		s := i18n.T(emptyText)
 		if h.m.Loading {
-			s = loadingText
+			s = i18n.T(loadingText)
 		}
 		w := fonts.MeasureString(f, s).Ceil()
 		c := image.Pt((g.Area.Min.X+g.Area.Max.X)/2, (g.Area.Min.Y+g.Area.Max.Y)/2)
@@ -721,7 +742,7 @@ func (h *home) drawTile(cv *image.RGBA, r image.Rectangle, t panel.Tile, now tim
 	case h.m.Store.Pending(t.Item, now):
 		state = pendingText
 	case triggered:
-		state = triggeredText
+		state = i18n.T(triggeredText)
 	case t.Kind == panel.KindScene:
 		state = ""
 	default:
@@ -833,11 +854,20 @@ func degrees(v float64) string {
 	return strconv.Itoa(n) + "°"
 }
 
+// fitWeather is weatherText, or the shorter "24° · 26° / 14°" where that is too wide.
+func fitWeather(f font.Face, w panel.Weather, width int) string {
+	s := weatherText(w)
+	if w.HaveHighLow && Ellipsize(f, s, width) != s {
+		s = degrees(w.Temp) + " · " + degrees(w.High) + " / " + degrees(w.Low)
+	}
+	return Ellipsize(f, s, width)
+}
+
 // weatherText is "4° · max 6° min 1°", without max and min when they are not known.
 func weatherText(w panel.Weather) string {
 	s := degrees(w.Temp)
 	if w.HaveHighLow {
-		s += " · max " + degrees(w.High) + " min " + degrees(w.Low)
+		s += " · " + i18n.F("max %s min %s", degrees(w.High), degrees(w.Low))
 	}
 	return s
 }

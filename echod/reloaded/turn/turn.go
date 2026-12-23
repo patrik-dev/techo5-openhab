@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/gemini"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/openhab"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/safego"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/timer"
@@ -113,6 +114,7 @@ type Runner struct {
 	music      Music    // nil: no music tools
 	weather    Weather  // nil: the weather tool says no location is set
 	calendar   Calendar // nil: calendar_search is not offered
+	notices    Notices  // nil: none
 	voice      Voice
 	voiceItems []string
 	cache      string
@@ -204,7 +206,7 @@ func (r *Runner) HandlePrepared(ctx context.Context, wav []byte, m Meta, p *Pend
 		// (the observer shows the answer); nothing is played.
 		p.Close()
 		rec.Outcome = "not_configured"
-		rec.Answer = NotConfiguredSentence
+		rec.Answer = i18n.T(NotConfiguredSentence)
 		r.writeRecord(rec)
 		return false
 	}

@@ -22,10 +22,13 @@ import (
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/announce"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/camera"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/nearest"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/openhab"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/safego"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/settings"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/share"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/update"
 )
 
 const (
@@ -149,8 +152,8 @@ type Options struct {
 	// WakeEngine is the state of Amazon's wake word engine for the page ("starting", "running",
 	// "failed"; "" if it is not chosen); nil: none.
 	WakeEngine func() string
-	Codes    *LoginCodes
-	Sessions *Sessions
+	Codes      *LoginCodes
+	Sessions   *Sessions
 	// Hostnames are the names the page may be called by besides IP addresses and localhost (the
 	// device's name and <name>.local); any other Host is refused (DNS rebinding).
 	Hostnames []string
@@ -186,6 +189,14 @@ type Options struct {
 	Nearest http.Handler
 	// NearestFound is the other devices found in the home network, for the page; nil: none.
 	NearestFound func() []nearest.Peer
+	// Share keeps the settings the devices share the same (POST /share; the page's /web/share); nil: 404.
+	Share *share.Sync
+	// Translation is how far the language in use is translated; nil: nothing to translate.
+	Translation func() i18n.Job
+	// Update looks for a newer version (GET /web/update); nil: 404.
+	Update *update.Checker
+	// Diagnose is the text for a bug report (GET /web/diagnose); nil: 404.
+	Diagnose func() string
 }
 
 type server struct {
@@ -241,6 +252,8 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	} else if r.URL.Path == nearest.Path && s.o.Nearest != nil {
 		s.o.Nearest.ServeHTTP(rec, r) // only from the configured devices
+	} else if r.URL.Path == share.Path && s.o.Share != nil {
+		s.o.Share.ServeHTTP(rec, r) // only with the code or the key
 	} else {
 		s.serveWeb(rec, r)
 	}
@@ -441,7 +454,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 }
 
 func fail(w http.ResponseWriter, code int, msg string) {
-	writeJSON(w, code, map[string]string{"error": msg})
+	writeJSON(w, code, map[string]string{"error": i18n.T(msg)})
 }
 
 // limiter is a token bucket: ratePerSec tokens per second, burst rateBurst.

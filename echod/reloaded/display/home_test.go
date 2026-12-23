@@ -567,6 +567,10 @@ func TestDegrees(t *testing.T) {
 		}
 	}
 	w := panel.Weather{Icon: "weather-cloudy", Temp: 4, High: 6, Low: 1, OK: true, HaveHighLow: true}
+	hot := panel.Weather{OK: true, Temp: 24, High: 26, Low: 14, HaveHighLow: true}
+	if got := fitWeather(Face(false, 26), hot, 248); got != "24° · 26° / 14°" {
+		t.Errorf("a warm day: %q", got)
+	}
 	if got := weatherText(w); got != "4° · max 6° min 1°" {
 		t.Errorf("weather %q", got)
 	}

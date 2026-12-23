@@ -6,7 +6,6 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/patrik-dev/techo5-openhab/echod/internal/lib/fonts"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/safego"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/timer"
 )
@@ -233,6 +233,7 @@ func (h *home) closeRadio() {
 
 // queueToast shows s at the next draw; from any goroutine.
 func (h *home) queueToast(s string) {
+	s = i18n.T(s)
 	h.toastMu.Lock()
 	h.nextToast = s
 	h.toastMu.Unlock()
@@ -289,7 +290,7 @@ func (h *home) radioHoldSlot(i int, b radioButton) {
 		hs.with = rs.cur
 		labels = append(labels, radioRow{label: replaceLabel(CleanText(rs.cur.Name), radioSheet.Dx()-48-24), act: radioReplace})
 	}
-	labels = append(labels, radioRow{label: "Entfernen", act: radioRemove}, radioRow{label: "Abbrechen", act: radioCancel})
+	labels = append(labels, radioRow{label: i18n.T("Entfernen"), act: radioRemove}, radioRow{label: i18n.T("Abbrechen"), act: radioCancel})
 	hs.sheet = radioHoldSheet(len(labels))
 	y := hs.sheet.Min.Y + radioHoldHead
 	for k := range labels {
@@ -312,7 +313,7 @@ func radioHoldSheet(n int) image.Rectangle {
 // replaceLabel is "Durch <name> ersetzen" in width px of the row font: only the name is cut, so the
 // verb always shows what the row does.
 func replaceLabel(name string, width int) string {
-	const pre, post = "Durch ", " ersetzen"
+	pre, post, _ := strings.Cut(i18n.T("Durch %s ersetzen"), "%s")
 	f := Face(true, radioRowFont)
 	if full := pre + name + post; fonts.MeasureString(f, full).Ceil() <= width {
 		return full
@@ -408,7 +409,7 @@ func (h *home) radioStep(delta int) {
 		return
 	}
 	safego.Go("radio volume", func() {
-		h.queueToast("Lautstärke " + strconv.Itoa(step(delta)))
+		h.queueToast(i18n.F("Lautstärke %d", step(delta)))
 	})
 }
 
@@ -437,7 +438,7 @@ func (h *home) radioRemove(slot int, was string) {
 // savedText is the toast of a station saved at slot: past the buttons it is only reached by voice.
 func savedText(slot int) string {
 	if slot >= RadioSlots {
-		return "Gespeichert – Platz " + strconv.Itoa(slot+1) + ", nur per Sprache"
+		return i18n.F("Gespeichert – Platz %d, nur per Sprache", slot+1)
 	}
 	return toastSaved
 }
@@ -505,23 +506,23 @@ func (h *home) drawRadio(cv *image.RGBA, now time.Time) []timer.Timer {
 	Background(cv)
 
 	tf := Face(true, 24)
-	DrawText(cv, tf, TextColor, radioTitle, radioLeft, radioTitleBase)
+	DrawText(cv, tf, TextColor, i18n.T(radioTitle), radioLeft, radioTitleBase)
 	cf := Face(false, 22)
 	clock := now.Format("15:04")
 	clockX := radioRight - fonts.MeasureString(cf, clock).Ceil()
 	DrawText(cv, cf, SubTextColor, clock, clockX, radioTitleBase)
 	timers := h.timers(maxTimerPills)
-	drawTimers(cv, radioTimerRects(len(timers), radioLeft+fonts.MeasureString(tf, radioTitle).Ceil(), clockX), timers, now)
+	drawTimers(cv, radioTimerRects(len(timers), radioLeft+fonts.MeasureString(tf, i18n.T(radioTitle)).Ceil(), clockX), timers, now)
 
 	h.drawRadioCard(cv)
 
 	lf := Face(true, 16)
-	DrawText(cv, lf, SubTextColor, "FAVORITEN", radioSlotX[0], 74)
+	DrawText(cv, lf, SubTextColor, i18n.T("FAVORITEN"), radioSlotX[0], 74)
 	for _, b := range rs.slots {
 		h.drawRadioSlot(cv, b)
 	}
 	if len(rs.chips) > 0 {
-		DrawText(cv, lf, SubTextColor, "ZULETZT GEHÖRT", radioChipX[0], 318)
+		DrawText(cv, lf, SubTextColor, i18n.T("ZULETZT GEHÖRT"), radioChipX[0], 318)
 	}
 	for _, b := range rs.chips {
 		h.drawRadioChip(cv, b)
@@ -560,7 +561,7 @@ func (h *home) drawRadioCard(cv *image.RGBA) {
 		FillRound(cv, radioLogoAt, radioLogoBig/5, IconCircleColor)
 		Icon(cv, "radio", center(radioLogoAt), 72, TextColor)
 		f := Face(false, 22)
-		for i, l := range titleLines(f, radioHint, inner, 2) {
+		for i, l := range titleLines(f, i18n.T(radioHint), inner, 2) {
 			drawMid(cv, f, SubTextColor, l, cx, radioNameBase+i*30)
 		}
 		return
@@ -569,7 +570,7 @@ func (h *home) drawRadioCard(cv *image.RGBA) {
 	nf := Face(true, 26)
 	drawMid(cv, nf, TextColor, Ellipsize(nf, CleanText(rs.cur.Name), inner), cx, radioNameBase)
 	sf := Face(false, 20)
-	song := radioLastText
+	song := i18n.T(radioLastText)
 	if rs.playing {
 		song = CleanText(rs.title)
 	}
@@ -593,10 +594,10 @@ func (h *home) drawRadioCard(cv *image.RGBA) {
 		r := radioFavButton
 		FillRound(cv, r, r.Dy()/2, PillColor)
 		f := Face(true, 18)
-		w := fonts.MeasureString(f, radioFavText).Ceil()
+		w := fonts.MeasureString(f, i18n.T(radioFavText)).Ceil()
 		x := cx - (w+28)/2
 		Icon(cv, "star-outline", image.Pt(x+10, center(r).Y), 22, TextColor)
-		DrawText(cv, f, TextColor, radioFavText, x+28, baselineIn(f, r))
+		DrawText(cv, f, TextColor, i18n.T(radioFavText), x+28, baselineIn(f, r))
 	}
 }
 
@@ -608,7 +609,7 @@ func (h *home) drawRadioSlot(cv *image.RGBA, b radioButton) {
 		FillRoundOnBackground(cv, r, radioSlotRadius, radioEmptyColor)
 		Icon(cv, "plus", image.Pt(cx, r.Min.Y+radioSlotLogoY+radioSlotLogo/2), 32, SubTextColor)
 		f := Face(false, 16)
-		drawMid(cv, f, SubTextColor, radioEmptyText, cx, r.Min.Y+radioSlotName)
+		drawMid(cv, f, SubTextColor, i18n.T(radioEmptyText), cx, r.Min.Y+radioSlotName)
 		return
 	}
 	text := TextColor
@@ -646,7 +647,7 @@ func (h *home) drawRadioHold(cv *image.RGBA) {
 	drawSheetBase(cv, sh, sheetRadius)
 	left := sh.Min.X + 24
 	sf := Face(false, 18)
-	DrawText(cv, sf, SubTextColor, "Platz "+strconv.Itoa(hs.slot+1), left, sh.Min.Y+28)
+	DrawText(cv, sf, SubTextColor, i18n.F("Platz %d", hs.slot+1), left, sh.Min.Y+28)
 	tf := Face(true, 24)
 	DrawText(cv, tf, TextColor, Ellipsize(tf, CleanText(hs.was.Name), sh.Dx()-48), left, sh.Min.Y+56)
 	bf := Face(true, radioRowFont)

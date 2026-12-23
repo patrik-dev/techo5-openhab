@@ -9,6 +9,8 @@ import (
 	"golang.org/x/image/font"
 
 	"github.com/patrik-dev/techo5-openhab/echod/internal/lib/fonts"
+
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 )
 
 // VoiceState is what a voice round is doing.
@@ -49,9 +51,9 @@ func (v *voice) Draw(cv *image.RGBA, _ time.Time) time.Duration {
 	c := image.Pt(b.Min.X+b.Dx()/2, b.Min.Y+voiceCircleY)
 	r := voiceCircleD / 2
 	Glass(cv, image.Rect(c.X-r, c.Y-r, c.X+r, c.Y+r), r)
-	text := thinkingText
+	text := i18n.T(thinkingText)
 	if v.st == VoiceListening {
-		text = listeningText
+		text = i18n.T(listeningText)
 		Icon(cv, "microphone", c, voiceIconSize, TextColor)
 	} else {
 		for i := -1; i <= 1; i++ {
@@ -124,8 +126,8 @@ func (e *exchange) Draw(cv *image.RGBA, now time.Time) time.Duration {
 // fitQuoted is fitLines for s in German quotes („…“): when s is cut, the closing quote still ends
 // the last line, after the ellipsis.
 func fitQuoted(f font.Face, s string, width, maxRows int) []string {
-	const closeQuote = "“"
-	lines := fitLines(f, "„"+s+closeQuote, width, maxRows)
+	open, closeQuote, _ := strings.Cut(i18n.T("„%s“"), "%s")
+	lines := fitLines(f, open+s+closeQuote, width, maxRows)
 	if n := len(lines); n > 0 && !strings.HasSuffix(lines[n-1], closeQuote) {
 		q := fonts.MeasureString(f, closeQuote).Ceil()
 		lines[n-1] = Ellipsize(f, lines[n-1], width-q) + closeQuote

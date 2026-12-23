@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/patrik-dev/techo5-openhab/echod/internal/lib/fonts"
+
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 )
 
 // The ringing timer: its icon, "Timer abgelaufen", its name and a white "Stopp" button.
@@ -53,7 +55,7 @@ func (r *ringing) Draw(cv *image.RGBA, _ time.Time) time.Duration {
 	b := cv.Bounds()
 	cx := b.Min.X + b.Dx()/2
 	Icon(cv, "timer-outline", image.Pt(cx, b.Min.Y+ringIconY), ringIconSize, TextColor)
-	drawCentered(cv, Face(true, ringTitleSize), TextColor, ringTitle, b.Min.Y+ringTitleBase)
+	drawCentered(cv, Face(true, ringTitleSize), TextColor, i18n.T(ringTitle), b.Min.Y+ringTitleBase)
 	if r.name != "" {
 		nf := Face(false, ringNameSize)
 		drawCentered(cv, nf, SubTextColor, Ellipsize(nf, r.name, ringNameWidth), b.Min.Y+ringNameBase)
@@ -61,8 +63,8 @@ func (r *ringing) Draw(cv *image.RGBA, _ time.Time) time.Duration {
 	GlassOn(cv, ringStop, ringStop.Dy()/2)
 	sf := Face(true, ringStopSize)
 	m := sf.Metrics()
-	w := fonts.MeasureString(sf, ringStopText).Ceil()
+	w := fonts.MeasureString(sf, i18n.T(ringStopText)).Ceil()
 	base := ringStop.Min.Y + (ringStop.Dy()-(m.Ascent+m.Descent).Ceil())/2 + m.Ascent.Ceil()
-	DrawText(cv, sf, OnTextColor, ringStopText, ringStop.Min.X+(ringStop.Dx()-w)/2, base)
+	DrawText(cv, sf, OnTextColor, i18n.T(ringStopText), ringStop.Min.X+(ringStop.Dx()-w)/2, base)
 	return 0
 }

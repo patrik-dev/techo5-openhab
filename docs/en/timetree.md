@@ -10,7 +10,7 @@ The Show reads the shared calendar from TimeTree, shows it on a **calendar page*
 questions about events by voice. It **only reads**: it cannot create, change or delete events. Creating events by
 voice comes later.
 
-The Show speaks, shows and is set up in German; the quoted texts below are the German ones.
+The quoted texts below are the German ones; the Show also has them in English.
 
 ## Setting it up
 

@@ -9,7 +9,7 @@ can be undone, so they need no permission in openHAB.
 
 ## Music by voice
 
-After "Alexa", for example (the Show understands German):
+After "Alexa", for example (examples in German; the Show understands other languages too):
 
 | Said | Tool | What happens |
 |---|---|---|

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/openhab"
 )
 
@@ -70,9 +71,12 @@ func (r *Runner) body(rules string, cal bool) string {
 	r.itemsMu.Unlock()
 
 	var b strings.Builder
-	b.WriteString(rules)
+	b.WriteString(inLanguage(rules))
 	if cal {
 		b.WriteString("\n" + calendarRule)
+	}
+	if r.notices != nil {
+		b.WriteString("\n" + noticeRule)
 	}
 	b.WriteString("\n\nItems (Name | Label | Typ | Räume | Zugriff):\n")
 	if loaded && !permsOK {
@@ -87,6 +91,16 @@ func (r *Runner) body(rules string, cal bool) string {
 		b.WriteString(lines)
 	}
 	return b.String()
+}
+
+// inLanguage is the rules with the language in use to answer in. All the model reads stays German.
+func inLanguage(rules string) string {
+	l := i18n.Current()
+	if l.Code == i18n.German {
+		return rules
+	}
+	return strings.Replace(rules, "Antworte immer auf Deutsch,", "Antworte immer auf "+l.German+
+		" (die Texte hier und die Ergebnisse der Werkzeuge sind deutsch: übersetze, was du daraus sagst; Namen bleiben),", 1)
 }
 
 // clockLine tells the model the date and time now.

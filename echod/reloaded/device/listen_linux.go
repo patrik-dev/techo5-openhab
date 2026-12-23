@@ -227,8 +227,10 @@ type assistant struct {
 
 	// group is the other devices that hear the wake word too; nil: none. decide is the contest with them
 	// about the last one: until it ends nothing is heard, but what is said is kept in pre.
-	group  *nearest.Group
-	decide *decision
+	group *nearest.Group
+	// readNotice reads the house's message out if there is one; nil: none is followed.
+	readNotice func() bool
+	decide     *decision
 
 	pre     [][]int16 // last preRoll of frames
 	boosted []int16   // the frame at the capture's level (boost), reused
@@ -568,6 +570,8 @@ func (a *assistant) onPress(ctx context.Context) {
 		}
 		a.turnBusy, a.turnCancel, a.followPending = false, nil, false
 		a.sp.Drain()
+	case a.readNotice != nil && a.readNotice():
+		slog.Info("button reads the message out")
 	case !a.floor.startVoice():
 		slog.Info("button ignored, an announcement is speaking")
 	default:

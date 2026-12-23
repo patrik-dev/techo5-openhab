@@ -102,6 +102,10 @@ def help_slug(raw):
 
 
 def anchors(path, text):
+    if path.startswith(HELP_DIR + "/en/"):
+        # The page gives an English heading the anchor of the German one in its place (api/lang.go).
+        path = path.replace("/en/", "/")
+        text = read(path)
     help_page = path.startswith(HELP_DIR + "/")
     out, seen = set(), {}
     for _, line in prose_lines(text):

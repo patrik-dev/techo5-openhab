@@ -312,10 +312,10 @@ func TestWrapTextBreaksAtWords(t *testing.T) {
 
 func TestGermanDate(t *testing.T) {
 	d := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
-	if got := germanDate(d); got != "Samstag, 19. Dezember" {
+	if got := longDate(d); got != "Samstag, 19. Dezember" {
 		t.Fatalf("germanDate = %q", got)
 	}
-	if got := germanDate(time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)); got != "Montag, 1. März" {
+	if got := longDate(time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)); got != "Montag, 1. März" {
 		t.Fatalf("germanDate = %q", got)
 	}
 }
@@ -1102,7 +1102,7 @@ func TestCalendarBelowOtherScenes(t *testing.T) {
 	if len(c.calls()) != 0 {
 		t.Fatal("agenda read before the page opened")
 	}
-	clk.add(time.Second) // a touch later than the panel's first picture, as in TestRadioBelowOtherScenes
+	clk.add(time.Second)                           // a touch later than the panel's first picture, as in TestRadioBelowOtherScenes
 	hw.gestures <- Gesture{Kind: GestureSwipeLeft} // a single page: the calendar opens
 	waitFor(t, "calendar open", func() bool { return len(c.calls()) > 0 })
 

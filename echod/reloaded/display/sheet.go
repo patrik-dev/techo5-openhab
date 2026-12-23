@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/patrik-dev/techo5-openhab/echod/internal/lib/fonts"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/panel"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/safego"
 )
@@ -243,7 +244,7 @@ func (h *home) drawSheet(cv *image.RGBA, now time.Time) {
 		state = pendingText
 	case t.Kind == panel.KindScene:
 		if h.m.Cmd != nil && h.m.Cmd.Triggered(t.Item, now) {
-			state = triggeredText
+			state = i18n.T(triggeredText)
 		}
 	default:
 		state = CleanText(panel.Format(t.Kind, raw))

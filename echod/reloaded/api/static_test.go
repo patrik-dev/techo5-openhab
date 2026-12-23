@@ -236,7 +236,7 @@ func TestStaticTimeTreeSection(t *testing.T) {
 		t.Fatal(`app.js: the end of renderTimeTree (a line "  }" after its start) was not found`)
 	}
 	body = body[:end]
-	wait, conn := strings.Index(body, "wartet auf ersten Abgleich"), strings.Index(body, "'verbunden, '")
+	wait, conn := strings.Index(body, "wartet auf ersten Abgleich"), strings.Index(body, "'verbunden, {0}")
 	if !strings.Contains(body, "!st.connected") || wait < 0 || conn < 0 || wait > conn {
 		t.Errorf("renderTimeTree says connected before the first sync:\n%s", body)
 	}

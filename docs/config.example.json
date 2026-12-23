@@ -86,6 +86,14 @@
       "low_item": ""
     }
   },
+  "language": "de",
+  "notify": {
+    "item": "",
+    "speak": false
+  },
+  "share": {
+    "own_panel": false
+  },
   "night": {
     "enabled": true,
     "from": "23:00",

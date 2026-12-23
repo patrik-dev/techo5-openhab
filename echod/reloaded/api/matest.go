@@ -9,6 +9,7 @@ import (
 
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/safego"
 )
 
@@ -34,20 +35,20 @@ type MATestResult struct {
 
 // MAConnected is the result of a test that reached Music Assistant (of the given version).
 func MAConnected(version string, playerFound bool) MATestResult {
-	s := "Verbunden mit Music Assistant " + version + ". Der " + board.Short + " ist dort als Lautsprecher bekannt."
+	s := i18n.F("Verbunden mit Music Assistant %s. Der %s ist dort als Lautsprecher bekannt.", version, board.Short)
 	if !playerFound {
-		s = "Verbunden mit Music Assistant " + version + ". Der " + board.Short + " ist dort noch nicht bekannt – läuft AirPlay auf dem " + board.Short + " und ist in Music Assistant der AirPlay-Anbieter an?"
+		s = i18n.F("Verbunden mit Music Assistant %s. Der %s ist dort noch nicht bekannt – läuft AirPlay auf dem %s und ist in Music Assistant der AirPlay-Anbieter an?", version, board.Short, board.Short)
 	}
 	return MATestResult{OK: true, Sentence: s, Version: version, PlayerFound: playerFound}
 }
 
 // MAUnreachable is the result of a test that got no answer.
 func MAUnreachable() MATestResult {
-	return MATestResult{Sentence: "Music Assistant ist unter dieser Adresse nicht erreichbar."}
+	return MATestResult{Sentence: i18n.T("Music Assistant ist unter dieser Adresse nicht erreichbar.")}
 }
 
 // MARefused is the result of a test whose token Music Assistant refused.
-func MARefused() MATestResult { return MATestResult{Sentence: "Der Token wird abgelehnt."} }
+func MARefused() MATestResult { return MATestResult{Sentence: i18n.T("Der Token wird abgelehnt.")} }
 
 // maTestBudget is the time a connection test gets in all; it must stay clearly below the HTTP server's
 // write timeout. A variable for the tests.
@@ -85,7 +86,7 @@ type maTestReq struct {
 
 // maFieldError answers 400 with the field and a German text (never the entered value).
 func maFieldError(w http.ResponseWriter, field, text string) {
-	writeJSON(w, http.StatusBadRequest, map[string]string{"field": field, "error": text})
+	writeJSON(w, http.StatusBadRequest, map[string]string{"field": field, "error": i18n.T(text)})
 }
 
 // maTest tries the connection to Music Assistant with what the form has: an empty address, token or

@@ -4,6 +4,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 )
 
 // Button is one button on a tile's detail sheet: its German label and the command it sends. Wide
@@ -48,8 +50,8 @@ func SheetRows(t Tile, raw string, last int) [][]Button {
 			an = strconv.Itoa(min(last, 100))
 		}
 		rows := [][]Button{{
-			{Label: "Aus", Cmd: "OFF", Wide: true},
-			{Label: "An", Cmd: an, Wide: true},
+			{Label: i18n.T("Aus"), Cmd: "OFF", Wide: true},
+			{Label: i18n.T("An"), Cmd: an, Wide: true},
 		}, {
 			{Label: minus + strconv.Itoa(dimmerStep), Cmd: strconv.Itoa(max(level-dimmerStep, 0)), Wide: true},
 			{Label: "+" + strconv.Itoa(dimmerStep), Cmd: strconv.Itoa(min(level+dimmerStep, 100)), Wide: true},
@@ -57,7 +59,7 @@ func SheetRows(t Tile, raw string, last int) [][]Button {
 		return append(rows, presetRows(dimmerPresets, 4)...)
 	case KindRollershutter:
 		return append([][]Button{{
-			{Label: "Hoch", Cmd: "UP"}, {Label: "Stopp", Cmd: "STOP"}, {Label: "Runter", Cmd: "DOWN"},
+			{Label: i18n.T("Hoch"), Cmd: "UP"}, {Label: i18n.T("Stopp"), Cmd: "STOP"}, {Label: i18n.T("Runter"), Cmd: "DOWN"},
 		}}, presetRows(shutterPresets, 3)...)
 	case KindSetpoint:
 		v, _, ok := splitNumber(raw)
@@ -65,13 +67,13 @@ func SheetRows(t Tile, raw string, last int) [][]Button {
 			return nil
 		}
 		return [][]Button{{
-			{Label: minus + "0,5", Cmd: setpointCmd(v - setpointStep), Wide: true},
-			{Label: "+0,5", Cmd: setpointCmd(v + setpointStep), Wide: true},
+			{Label: minus + "0" + i18n.Decimal() + "5", Cmd: setpointCmd(v - setpointStep), Wide: true},
+			{Label: "+0" + i18n.Decimal() + "5", Cmd: setpointCmd(v + setpointStep), Wide: true},
 		}}
 	case KindSwitch:
-		return [][]Button{{{Label: "An", Cmd: "ON", Wide: true}, {Label: "Aus", Cmd: "OFF", Wide: true}}}
+		return [][]Button{{{Label: i18n.T("An"), Cmd: "ON", Wide: true}, {Label: i18n.T("Aus"), Cmd: "OFF", Wide: true}}}
 	case KindScene:
-		return [][]Button{{{Label: "Auslösen", Cmd: "ON", Wide: true}}}
+		return [][]Button{{{Label: i18n.T("Auslösen"), Cmd: "ON", Wide: true}}}
 	}
 	return nil
 }

@@ -417,3 +417,9 @@ h3.with-help .help-btn { width: 26px; height: 26px; font-size: 13px; letter-spac
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* The report */
+.report { max-height: 340px; overflow: auto; margin: 12px 0 0; padding: 12px; font-size: 12px; line-height: 1.45; background: rgba(0, 0, 0, .35); border-radius: var(--radius-s); white-space: pre; }
+#share-code-box { margin: 0 0 14px; }
+#share-code-box p { margin: 0; }
+#share-join-box { margin: 14px 0 0; }

@@ -3,8 +3,9 @@
 # Settings in the browser
 
 The Echo Show has a settings page of its own. It runs on the device itself, needs no internet and loads
-nothing from other servers. It works on a computer and on a phone. The page is in German; the German
-labels are given below with a translation.
+nothing from other servers. It works on a computer and on a phone. German and
+English are built in, see [Language of the devices](#language-of-the-devices). A new device starts in German, so the
+table below names the German labels with their translation.
 
 ## Open the page
 
@@ -46,7 +47,8 @@ one column, and the sections are listed at the top under "Bereiche" (sections).
 
 The cards come in groups: **Bedienfeld** (panel: tiles to cameras), **Wetter & Kalender** (weather and
 calendar), **Sprache** (voice), **Musik** (music), **Ton & Ruhe** (sound and quiet: volume, announcements,
-night) and **Verbindungen** (connections: openHAB, Gemini, several devices, API token). A device without a
+notifications, night), **Verbindungen** (connections: openHAB, Gemini, several devices, shared settings, API token)
+and **Gerät** (device: language, backup, updates, diagnostics). A device without a
 screen has no Bedienfeld group.
 
 | Card | Contents |
@@ -65,11 +67,15 @@ screen has no Bedienfeld group.
 | **AirPlay** | AirPlay on/off, name, mode (AirPlay 2, recommended, or classic) and a line with its state |
 | **Lautstärke** (volume) | start volume, music while listening, announcement volume (0 to 10 each) |
 | **Ansagen** (announcements) | banner duration, fixed announcement sentences |
+| **Benachrichtigungen** (notifications) | text item, and "Sofort vorlesen" (read aloud at once); see [Notifications](#notifications) |
 | **Nacht** (night) | night mode on/off, from/to, screen (dark clock, dimmed, off), night brightness, voice control at night, door chime in quiet time |
 | **openHAB** | address and token |
 | **Gemini** | API key |
 | **Mehrere Geräte im Haus** (several devices at home) | automatic discovery with the devices found, addresses by hand, priority of this device |
+| **Gemeinsame Einstellungen** (shared settings) | connect devices, own tiles, disconnect; see [Shared settings](#shared-settings) |
 | **API-Token** | create a new token for openHAB |
+| **Anzeige- und Antwortsprache** (display and answer language) | language of voice, display, page and help |
+| **Sichern und Wiederherstellen** (backup and restore), **Updates**, **Diagnose** (diagnostics) | see [below](#backup-updates-diagnostics) |
 
 **Music Assistant:** enter the address the way Music Assistant opens in the browser (with `http` and the
 port, in your own network only), and the long-lived token from MA (setup: [Music Assistant](music-assistant.md)).
@@ -98,7 +104,7 @@ unsaved.
 
 **Help:** the "Hilfe" button at the top (also before logging in) shows the guide for everyday use: using
 the Show, settings, music, operation and the emergency way back. The **?** beside each section opens the
-matching place directly. The texts are Markdown files in `echod/reloaded/api/web/help/` and ship with the
+matching place directly. The texts are Markdown files in `echod/reloaded/api/web/help/` (English: `help/en/`) and ship with the
 program (`GET /help/<page>.md`, no login); the page renders them itself, without taking any HTML from the
 texts.
 
@@ -120,6 +126,46 @@ selected, and you copy it by hand. After a new token:
 - Other logged-in browsers are logged out.
 - The Show restarts.
 
+## Shared settings
+
+Several devices keep each other in step once they are connected. On the device that is set up, press **Code for another
+device** under **Connections → Shared settings**; on the other one's page enter the code and press **Connect**. The code
+has 20 characters and is valid for 10 minutes and only once; if the device restarts meanwhile, it needs a new one.
+
+| Shared | Per device |
+|---|---|
+| openHAB, Gemini, Music Assistant and TimeTree with their access data, voice permissions, weather, tiles and power readings (can be switched off: "Own tiles on this device"), cameras, radio favourites, fixed announcements, text item, language | name, player ID, volumes, brightness, night, wake word, AirPlay, priority, "Read aloud at once", API token |
+
+- **When connecting**, the state of the others applies. What only the new device knows goes to the others.
+- **Afterwards** the latest change applies, for each section of the table. If two devices change the same thing while they
+  cannot see each other, the one with more changes wins.
+- **Transfer** is directly between the devices (`POST /share`, port 8181), encrypted with a key only connected devices
+  have (AES-256-GCM). It is in `/data/misc/techo-reloaded/share.json` (mode 0600).
+- **Whoever has the code gets all shared access data.** Enter it on your own device only.
+- "Disconnect this device" deletes the key on this device. The others go on sharing.
+
+## Notifications
+
+Under **Sound & quiet → Notifications** there is an item of type String. As long as it holds a text, the devices light up
+orange; the Show also displays it on the panel. To hear it: on the Show tap the message and "Read aloud", on a Dot press
+the action button, or ask "Alexa, what's new?". The device then empties the item, and the message is gone everywhere.
+Examples: [openHAB rules](openhab-rules.md#messages-through-a-text-item).
+
+## Language of the devices
+
+German and English are built in. Gemini translates all others once, which takes a few minutes depending on your quota;
+the translation then stays on the device (`/data/techo-reloaded/lang/`). Until then, and where something is missing,
+the text is English. Names of items, tiles and stations are not translated.
+
+## Backup, updates, diagnostics
+
+- **Download backup** saves all settings as a file, but **without** keys, tokens and passwords. **Load backup** enters
+  them on the page; nothing is saved until you press "Save". Access data already on the device stays; on a new device
+  you enter it by hand.
+- **Updates** names a new version. You still install it from a computer with `install.py update`.
+- **Diagnostics** creates a report with versions, state and the last lines of the log. Keys, addresses, names and items
+  are made unrecognisable in it. Still take a quick look before you put it into an issue.
+
 ## What applies at once and what needs a restart
 
 These settings apply **at once**, without a restart:
@@ -128,6 +174,7 @@ These settings apply **at once**, without a restart:
 - Start volume of the music
 - Radio favourites (search, add, sort, remove)
 - TimeTree (on/off, e-mail, password)
+- "Look for new versions" and "Own tiles on this device"
 
 All other changes (tiles, announcements, voice, openHAB, Gemini, cameras, Music Assistant, AirPlay) need a
 **restart**. The page then shows:

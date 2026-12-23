@@ -3,7 +3,7 @@
 # Panel
 
 The panel is the Echo Show's idle screen: a dark glass background with soft patches of colour, and frosted
-glass tiles for openHAB on it. Its texts are German.
+glass tiles for openHAB on it. Its texts are in the language you set; the ones quoted here are German.
 
 ## What you see
 

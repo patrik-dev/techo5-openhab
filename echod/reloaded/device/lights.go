@@ -18,6 +18,7 @@ var (
 	lightRinging   = led.Color{R: 255, G: 120, B: 0}
 	lightBanner    = led.Color{R: 160, G: 60, B: 255}
 	lightSetup     = led.Color{R: 255, G: 70, B: 0}
+	lightNotice    = led.Color{R: 255, G: 140, B: 0}
 )
 
 // nightLight is how much of the light is left during the night.
@@ -87,6 +88,26 @@ func (l *lights) content(cue display.Cue) (led.Priority, led.Content, bool) {
 // setup breathes orange under everything else: the device waits to be set up on its page.
 func (l *lights) setup() {
 	l.claim(led.PriorityBase).Show(led.Content{Effect: led.EffectPulse, Base: l.shade(lightSetup)})
+}
+
+// notice breathes orange under everything else while there is a message.
+func (l *lights) notice() func(on bool) {
+	var (
+		mu sync.Mutex
+		cl ringClaim
+	)
+	return func(on bool) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch {
+		case on && cl == nil:
+			cl = l.claim(led.PriorityBase)
+			cl.Show(led.Content{Effect: led.EffectPulse, Base: lightNotice})
+		case !on && cl != nil:
+			cl.Release()
+			cl = nil
+		}
+	}
 }
 
 // shade is c, darker during the night.

@@ -2,7 +2,7 @@
 
 # Guide
 
-**The guide for everyday use is on the Show's settings page under Hilfe (help)**, in German. It describes
+**The guide for everyday use is on the Show's settings page under Hilfe (Help)**, in German and English. It describes
 using the Show, the settings, music, and operation with the emergency way back, and the **?** beside each
 section of the page opens the matching explanation. To open the page: tap the **gear** at the top of the
 Show's sidebar, enter the address shown under "Webseite" in a browser (or scan the QR code) and log in
@@ -13,7 +13,7 @@ repository's folder; `--host` and `--key` as for the [installation](installation
 
 ## In short: using the Show
 
-- **Speaking** (in German): "Alexa", then your wish, such as "Mach das Licht im Flur an" (turn on the
+- **Speaking** (in the language you set; the examples are German): "Alexa", then your wish, such as "Mach das Licht im Flur an" (turn on the
   hall light), "Stell einen Timer auf zehn Minuten" (a ten-minute timer), "Spiel SWR3" (play SWR3). If
   the answer ends with a question, reply without a new "Alexa".
 - **Weather:** "Wie wird das Wetter morgen?" (tomorrow's weather): today and the next six days, at the

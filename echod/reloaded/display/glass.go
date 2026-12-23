@@ -301,16 +301,21 @@ func GlassOn(cv *image.RGBA, r image.Rectangle, radius int) { FillRound(cv, r, r
 // Pill is a rounded strip with an icon at the left (none when icon is "" or unknown) and text after
 // it, cut with an ellipsis to fit.
 func Pill(cv *image.RGBA, r image.Rectangle, icon, text string, f font.Face) {
+	pillIn(cv, r, icon, text, f, PillColor, TextColor)
+}
+
+// pillIn is Pill in other colors.
+func pillIn(cv *image.RGBA, r image.Rectangle, icon, text string, f font.Face, bg, fg color.NRGBA) {
 	h := r.Dy()
-	FillRound(cv, r, h/2, PillColor)
+	FillRound(cv, r, h/2, bg)
 	pad := h / 2
 	x := r.Min.X + pad
-	if icon != "" && Icon(cv, icon, image.Pt(r.Min.X+h/2+h/8, r.Min.Y+h/2), float64(h)*0.55, TextColor) {
+	if icon != "" && Icon(cv, icon, image.Pt(r.Min.X+h/2+h/8, r.Min.Y+h/2), float64(h)*0.55, fg) {
 		x = r.Min.X + h + h/8
 	}
 	m := f.Metrics()
 	baseline := r.Min.Y + (h-(m.Ascent+m.Descent).Ceil())/2 + m.Ascent.Ceil()
-	DrawText(cv, f, TextColor, Ellipsize(f, text, r.Max.X-pad-x), x, baseline)
+	DrawText(cv, f, fg, Ellipsize(f, text, r.Max.X-pad-x), x, baseline)
 }
 
 var icons struct {

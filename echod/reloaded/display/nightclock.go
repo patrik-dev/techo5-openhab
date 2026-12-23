@@ -49,7 +49,7 @@ func (s *nightClock) Draw(cv *image.RGBA, now time.Time) time.Duration {
 	now = now.In(time.Local)
 	draw.Draw(cv, cv.Bounds(), image.NewUniform(nightGround), image.Point{}, draw.Src)
 	drawCentered(cv, s.timeFace, nightTimeText, now.Format("15:04"), 280)
-	drawCentered(cv, s.dateFace, nightDateText, germanDate(now), 330)
+	drawCentered(cv, s.dateFace, nightDateText, longDate(now), 330)
 	return now.Truncate(time.Minute).Add(time.Minute).Sub(now)
 }
 

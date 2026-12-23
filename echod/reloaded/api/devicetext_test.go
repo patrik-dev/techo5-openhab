@@ -7,11 +7,14 @@ import (
 
 func TestPageNamesTheDevice(t *testing.T) {
 	for path, f := range staticRoutes {
+		if path == langPath {
+			continue // made, not read; TestPageInEnglish
+		}
 		b, err := staticFiles.ReadFile(f[0])
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := forDevice(path, b, "Show", false); string(got) != string(b) {
+		if got := forDevice(path, b, "Show", false); string(got) != strings.ReplaceAll(string(b), "\r\n", "\n") {
 			t.Errorf("%s changed on the Show", path)
 		}
 		dot := string(forDevice(path, b, "Dot", true))

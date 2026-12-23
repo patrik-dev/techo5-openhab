@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 )
 
 const (
@@ -152,12 +154,13 @@ func (t *Timers) Persist(path string) error {
 
 // freeName returns "Timer", "Timer 2", ... — the first unused. Caller holds mu.
 func (t *Timers) freeName() string {
-	n := defaultName
+	name := i18n.T(defaultName)
+	n := name
 	for i := 2; ; i++ {
 		if _, ok := t.running[key(n)]; !ok {
 			return n
 		}
-		n = fmt.Sprintf("%s %d", defaultName, i)
+		n = fmt.Sprintf("%s %d", name, i)
 	}
 }
 

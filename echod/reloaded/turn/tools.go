@@ -202,6 +202,10 @@ func (r *Runner) run(ctx context.Context, c gemini.Call, st *turnState) map[stri
 		return r.musicNowTool()
 	case "weather":
 		return r.weatherTool(c.Args["day"])
+	case noticeReadName, noticeClearName:
+		if r.notices != nil {
+			return r.noticeTool(ctx, c.Name, st)
+		}
 	case calendarToolName:
 		if r.calendarOn() { // not offered otherwise: unknown, as any other tool not offered
 			return r.calendarTool(c.Args)
