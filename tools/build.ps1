@@ -13,7 +13,8 @@ param(
     [string]$Name = 'reloaded',
     [string]$Out = 'bin',
     [switch]$Dot,
-    [switch]$Dot5
+    [switch]$Dot5,
+    [string]$Version = 'dev'   # "v0.15.0-dev" is offered v0.15.0 once that is published
 )
 
 $ErrorActionPreference = 'Stop'
@@ -39,7 +40,7 @@ $code = 0
 Push-Location (Join-Path $repo 'echod')
 try {
     $env:GOOS = 'linux'; $env:GOARCH = 'arm'; $env:GOARM = '7'; $env:CGO_ENABLED = '0'
-    & $go build @tags -trimpath -ldflags '-s -w' -o $outFile $Pkg
+    & $go build @tags -trimpath -ldflags "-s -w -X main.version=$Version" -o $outFile $Pkg
     $code = $LASTEXITCODE
 }
 finally {

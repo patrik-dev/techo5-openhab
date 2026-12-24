@@ -45,6 +45,10 @@ const (
 	MicBoost = 1
 
 	ReleaseVersion = `^techo5-cannoli (v\d+\.\d+\.\d+)(?:\s|$|\()`
+
+	// Asset, CompatAsset: this device's files in a release (.github/workflows/release.yml).
+	Asset       = "reloaded-dot5-arm"
+	CompatAsset = "compat-dot5.json"
 )
 
 // TestedTECHO5 are the TECHO5 Dot 5 versions reloaded was tested on.

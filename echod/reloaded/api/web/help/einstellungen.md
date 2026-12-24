@@ -338,7 +338,16 @@ gespeicherten Schlüssel und Passwörter bleiben, wo die Adresse dieselbe ist; s
 ## Updates
 
 Steht oben auf dieser Seite „Version … ist da“, gibt es eine neuere Version von reloaded. Installiert wird nichts
-von selbst: Starte am PC den Installer und wähle **update**. Deine Einstellungen bleiben.
+von selbst. **Jetzt aktualisieren** lädt sie von GitHub, prüft sie und startet das Gerät neu, sobald nichts spricht oder
+klingelt. Musik stoppt dabei, deine Einstellungen und Timer bleiben. Passt etwas nicht, bleibt alles, wie es war.
+
+Zehn Minuten lang wird die neue Version beobachtet. Stürzt sie immer wieder ab, kommt die vorige von selbst zurück, und
+hier steht, dass das Update nicht stabil lief.
+
+**Alle Geräte aktualisieren** erscheint, wenn Geräte ihre Einstellungen teilen. Sie kommen nacheinander dran, das Gerät,
+an dem du gerade bist, zuletzt. Scheitert eines, bleiben die übrigen auf ihrer Version.
+
+**Jetzt nachsehen** fragt sofort bei GitHub nach.
 
 **Nach neuen Versionen sehen** fragt höchstens zweimal am Tag bei GitHub nach, und nur, wenn jemand diese Seite
 öffnet. Über das Gerät wird dabei nichts mitgeschickt. Ausgeschaltet fragt das Gerät gar nicht.

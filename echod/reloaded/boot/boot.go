@@ -149,9 +149,13 @@ func SuperviseGuarded(ctx context.Context, o Options) (err error) {
 
 // Supervise runs reloaded until ctx ends (SIGTERM to the supervisor) or it hands back to TECHO5.
 // Every way it ends removes the hold, so TECHO5 starts (techo5-run waits for the hold to go); only
-// while it runs is the hold kept, and a reloaded it started leaves it alone.
+// while it runs is the hold kept, and a reloaded it started leaves it alone. The exception is ErrAgain: the
+// program was changed (trial.go), and the hold stays for the supervisor that follows at once.
 func Supervise(ctx context.Context, o Options) error {
 	o = o.withDefaults()
+	if begin(o) {
+		return ErrAgain
+	}
 	if ok, why := Preflight(o); !ok {
 		fallBack(o, o.Now(), why) // the boot counter stays: until install.ps1, every boot stays with TECHO5
 		return nil
@@ -197,11 +201,18 @@ func run(ctx context.Context, o Options, ssh *sshKeeper) error {
 			return nil
 		}
 		now := o.Now()
+		t := ReadTrial(o.StateDir)
+		if t.Phase == Staged && activate(o, t) == nil {
+			return ErrAgain
+		}
 		if code == 0 && err == nil {
 			// A deploy or a restart: start again at once. One that ends at once again and again is
 			// a loop all the same.
 			cleans = within(append(cleans, now), now)
 			if len(cleans) >= cleanLimit {
+				if t.Phase == OnTrial && undo(o, t, "beendet sich immer wieder") {
+					return ErrAgain
+				}
 				fallBack(o, now, fmt.Sprintf("reloaded hat sich %d-mal in 10 Minuten beendet – TECHO5 übernimmt.", len(cleans)))
 				return nil
 			}
@@ -210,6 +221,9 @@ func run(ctx context.Context, o Options, ssh *sshKeeper) error {
 		}
 		crashes = within(append(crashes, now), now)
 		slog.Warn("Aufpasser: reloaded abgestürzt", "code", code, "err", err, "in_10_min", len(crashes))
+		if t.Phase == OnTrial && len(crashes) >= trialCrashes && undo(o, t, fmt.Sprintf("%d Abstürze", len(crashes))) {
+			return ErrAgain
+		}
 		if len(crashes) >= crashLimit {
 			fallBack(o, now, fmt.Sprintf("reloaded ist %d-mal in 10 Minuten abgestürzt (zuletzt Code %d) – TECHO5 übernimmt.", len(crashes), code))
 			return nil
@@ -288,6 +302,7 @@ func runOnce(ctx context.Context, o Options, env []string, ssh *sshKeeper) (int,
 		case <-settle:
 			settle = nil
 			writeBoots(o, 0)
+			settleTrial(o)
 			slog.Info("Aufpasser: reloaded läuft seit 10 Minuten, Startzähler 0")
 		case <-sshTick:
 			ssh.check()
@@ -396,6 +411,9 @@ func ClearFallback(stateDir string) error {
 	}
 	return nil
 }
+
+// Release removes the hold when the supervisor that should have followed did not start.
+func Release(o Options, why string) { releaseHold(o.withDefaults(), why) }
 
 func releaseHold(o Options, why string) {
 	err := os.Remove(o.Hold)

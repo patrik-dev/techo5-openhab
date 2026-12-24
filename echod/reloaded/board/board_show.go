@@ -34,6 +34,10 @@ const (
 
 	// ReleaseVersion finds TECHO5's version in /etc/techo5-release.
 	ReleaseVersion = `daemon echod version (v\d+\.\d+\.\d+)(?:\s|$|\()`
+
+	// Asset, CompatAsset: this device's files in a release (.github/workflows/release.yml).
+	Asset       = "reloaded-arm"
+	CompatAsset = "compat.json"
 )
 
 // TestedTECHO5 are the TECHO5 versions reloaded was tested on.

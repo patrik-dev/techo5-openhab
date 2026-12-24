@@ -50,6 +50,9 @@ SWAP_CONFIG_CMD = ("if [ -f " + NEW_CONFIG + " ]; then if [ -e " + CONFIG + " ];
 # Removes what was copied, when it is not swapped in.
 DROP_NEW_CMD = "rm -f " + NEW_BINARY + " " + NEW_CONFIG
 
+# An update the device made itself (boot/trial.go) is over once a program was put in place from here.
+FORGET_UPDATE_CMD = "rm -f " + " ".join(DIR + "/" + f for f in ("update.json", "reloaded.update", "reloaded.old"))
+
 # Step 0: the folders (the configuration's 700) and no configuration left from an earlier failed run:
 # only the one written now is ever swapped in.
 PREPARE_CMD = "mkdir -p " + DIR + " " + MISC + "; chmod 700 " + MISC + "; rm -f " + NEW_CONFIG
@@ -81,7 +84,8 @@ def detached(command):
 def swap_cmd(with_config):
     """Step 6: the old supervisor killed (SIGKILL keeps the hold), reloaded stopped, the new binary
     (and with_config the wizard's configuration) put in place, rc.local started as at boot."""
-    parts = ["pkill -9 -f " + SUPERVISOR_MATCH, STOP_CHILD_CMD, "mv -f " + NEW_BINARY + " " + BINARY]
+    parts = ["pkill -9 -f " + SUPERVISOR_MATCH, STOP_CHILD_CMD, "mv -f " + NEW_BINARY + " " + BINARY,
+             FORGET_UPDATE_CMD]
     if with_config:
         parts.append(SWAP_CONFIG_CMD)
     parts.append(START_RC_LOCAL_CMD)

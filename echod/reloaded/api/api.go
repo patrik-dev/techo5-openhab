@@ -195,6 +195,8 @@ type Options struct {
 	Translation func() i18n.Job
 	// Update looks for a newer version (GET /web/update); nil: 404.
 	Update *update.Checker
+	// Updater installs one (POST /web/update); nil: the page only tells.
+	Updater *update.Installer
 	// Diagnose is the text for a bug report (GET /web/diagnose); nil: 404.
 	Diagnose func() string
 }

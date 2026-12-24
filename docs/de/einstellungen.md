@@ -164,7 +164,8 @@ Namen von Items, Kacheln und Sendern werden nicht übersetzt.
 - **Sicherung herunterladen** speichert alle Einstellungen als Datei, aber **ohne** Schlüssel, Tokens und Passwörter.
   **Sicherung laden** trägt sie auf der Seite ein; gespeichert wird erst mit „Speichern“. Was an Zugängen schon auf dem
   Gerät ist, bleibt; auf einem neuen Gerät trägst du sie von Hand ein.
-- **Updates** nennt eine neue Version. Installiert wird sie weiter am Rechner mit `install.py update`.
+- **Updates** nennt eine neue Version und installiert sie auf Knopfdruck, auf Wunsch auf allen Geräten mit gemeinsamen
+  Einstellungen. Läuft sie nicht stabil, kommt die vorige zurück (siehe [Betrieb](betrieb.md#update-über-die-webseite)).
 - **Diagnose** erstellt einen Bericht mit Versionen, Zustand und den letzten Zeilen des Protokolls. Schlüssel, Adressen,
   Namen und Items sind darin unkenntlich. Sieh ihn trotzdem kurz durch, bevor du ihn in ein Issue stellst.
 

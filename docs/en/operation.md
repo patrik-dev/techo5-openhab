@@ -56,6 +56,19 @@ shows the reason too.
 A TECHO5 version reloaded was not tested with is **not** a reason to fall back: reloaded keeps running,
 and the settings page shows a note (see [Installation](installation.md#another-techo5-version)).
 
+## Update from the settings page
+
+"Update now" (settings, **Updates**) downloads the latest release from GitHub to
+`/data/techo-reloaded/reloaded.update`. Before the swap the device checks the checksum from `SHA256SUMS`, the TECHO5
+version, and that the new program starts here and accepts the configuration. Then reloaded ends and the supervisor
+swaps the program. The old one stays as `reloaded.old`.
+
+The new version is on trial for ten minutes. If it crashes three times in that time, or the device restarts four times,
+the supervisor brings the old one back and the settings page says so. After that `reloaded.old` is deleted. The state is
+in `update.json` and survives a power cut.
+
+The checksum protects against a damaged download, not against a forged release: it comes from the same source.
+
 ## Emergency way without a computer
 
 **Unplug the Show and plug it in again, each time only once reloaded's clock and tiles are on the screen

@@ -28,6 +28,7 @@ var dynamic = map[string]*regexp.Regexp{
 	"display":  regexp.MustCompile(`^(toast[A-Z].*|shortDays|weekdays|months|settingsLabels)$`),
 	"i18n":     regexp.MustCompile(`^msg[A-Z]`),
 	"panel":    regexp.MustCompile(`^Toast[A-Z]`),
+	"update":   regexp.MustCompile(`^msg[A-Z]`),
 	"timetree": regexp.MustCompile(`^ErrText[A-Z]`),
 	"turn":     regexp.MustCompile(`^phrases$`),
 }

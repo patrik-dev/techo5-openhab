@@ -78,6 +78,8 @@ TECHO5 then runs after every reboot too. Configuration and logs stay on the Show
 
 ### Install a new version
 
+On the settings page under **Updates** with "Update now", or from a computer:
+
 ```sh
 git pull
 python3 tools/install.py update --host show.local --key ~/.ssh/id_ed25519

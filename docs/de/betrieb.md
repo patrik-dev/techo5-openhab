@@ -57,6 +57,19 @@ Grund und Uhrzeit, bis jemand „Gelesen“ drückt. `install.py status` zeigt d
 Eine TECHO5-Version, mit der reloaded nicht getestet ist, ist **kein** Grund für einen Rückfall: reloaded
 läuft weiter, und die Einstellungsseite zeigt einen Hinweis (siehe [Installation](installation.md#andere-techo5-version)).
 
+## Update über die Webseite
+
+„Jetzt aktualisieren“ (Einstellungen, **Updates**) lädt das neueste Release von GitHub in
+`/data/techo-reloaded/reloaded.update`. Vor dem Tausch prüft das Gerät die Prüfsumme aus `SHA256SUMS`, die
+TECHO5-Version und, ob das neue Programm hier startet und die Konfiguration annimmt. Dann beendet sich reloaded, und der
+Aufpasser tauscht das Programm aus. Das alte bleibt als `reloaded.old` liegen.
+
+Zehn Minuten lang ist die neue Version auf Probe. Stürzt sie in dieser Zeit dreimal ab oder startet das Gerät
+viermal neu, holt der Aufpasser die alte zurück, und die Webseite sagt es. Danach wird `reloaded.old` gelöscht. Der
+Stand steht in `update.json` und übersteht auch einen Stromausfall.
+
+Die Prüfsumme schützt vor einem beschädigten Download, nicht vor einem gefälschten Release: Sie kommt aus derselben Quelle.
+
 ## Notweg ohne Rechner
 
 **Den Stecker ziehen und wieder einstecken, jedes Mal erst wenn Uhr und Kacheln von reloaded zu sehen

@@ -158,6 +158,7 @@ in [Settings](settings.md); here only the overview for developers.
 | `GET /lang.js` | the page's texts in the language set |
 | `GET /web/share`, `POST /web/share/code`, `/join`, `/leave` | shared settings: state, create a code, connect with `{"code":"…"}`, disconnect |
 | `GET /web/update`, `/web/diagnose`, `/web/translation` | new version, diagnostic report, progress of the translation |
+| `POST /web/update/look`, `/start`, `/all`, `GET /web/update/house` | look now, install with `{"version":"v1.2.3"}` (the latest only), all devices of the group, their state |
 | `POST /web/restart` | ask for a restart of the service |
 | `POST /web/fallback/clear` | clear the note "Zuletzt hat TECHO5 übernommen" ("Gelesen"): removes only the Show's fallback file (if it is missing, that counts as done); answer `{"cleared":true}`, `500` on an error, `503` without a link to the daemon. No body, no path from the request |
 | `POST /web/ma/test` | test the connection to Music Assistant (see below) |

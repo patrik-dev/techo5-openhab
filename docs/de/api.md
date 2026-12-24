@@ -154,6 +154,7 @@ Menschen steht unter [Einstellungen](einstellungen.md); hier nur die Übersicht 
 | `GET /lang.js` | Texte der Seite in der eingestellten Sprache |
 | `GET /web/share`, `POST /web/share/code`, `/join`, `/leave` | gemeinsame Einstellungen: Stand, Code erzeugen, mit `{"code":"…"}` verbinden, trennen |
 | `GET /web/update`, `/web/diagnose`, `/web/translation` | neue Version, Diagnosebericht, Stand der Übersetzung |
+| `POST /web/update/look`, `/start`, `/all`, `GET /web/update/house` | sofort nachsehen, mit `{"version":"v1.2.3"}` installieren (nur die neueste), alle Geräte der Gruppe, deren Stand |
 | `POST /web/restart` | Neustart des Dienstes anfordern |
 | `POST /web/fallback/clear` | Den Hinweis „Zuletzt hat TECHO5 übernommen“ löschen („Gelesen“): entfernt nur die Fallback-Datei der Show (fehlt sie, gilt das als erledigt); Antwort `{"cleared":true}`, `500` bei einem Fehler, `503` ohne Daemon-Anbindung. Kein Body, kein Pfad aus der Anfrage |
 | `POST /web/ma/test` | Verbindung zu Music Assistant testen (siehe unten) |

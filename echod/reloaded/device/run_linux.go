@@ -419,6 +419,13 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 	// What is the same on every device: followed from here on, so no change is missed.
 	shareChanges := store.Subscribe()
 	shared := share.New(sharePath, store, func() string { return store.Get().AirPlay.Name }, group.Addrs)
+	// The update of this device, started on its page or by another one of the group.
+	checker := update.New(Version)
+	updater := (&update.Installer{Checker: checker, Dir: boot.DefaultOptions().StateDir, Asset: board.Asset, Compat: board.CompatAsset,
+		TECHO5: func() (string, error) { return compat.ReadTECHO5(compat.ReleasePath) }, Config: config.DefaultPath,
+		Restart: store.RequestRestart, Supervised: os.Getenv(boot.SupervisedEnv) == "1"}).Init()
+	updater.Peers = shared
+	shared.SetUpdater(Version, updater)
 	// The language: anything but German and English is translated by Gemini, once.
 	var ask i18n.Generate
 	if cfg.Gemini.Configured() {
@@ -488,7 +495,8 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 		TimeTree:      timetreeStatus(tt),
 		Share:         shared,
 		Translation:   translator.State,
-		Update:        update.New(Version),
+		Update:        checker,
+		Updater:       updater,
 		Diagnose:      func() string { return diagnose(store.Get(), techo5, started, w.amazon.State()) },
 	})
 	// Only now that a is set: an overdue saved timer rings at once.

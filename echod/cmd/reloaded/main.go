@@ -78,6 +78,12 @@ func main() {
 		slog.Info("Aufpasser startet", "version", version)
 		err := boot.SuperviseGuarded(ctx, boot.DefaultOptions()) // a panic still hands back to TECHO5
 		stop()
+		if errors.Is(err, boot.ErrAgain) {
+			// An update was put in place or taken back: the supervisor goes on from that program.
+			bin := boot.DefaultOptions().Bin
+			err = syscall.Exec(bin, []string{bin, "-supervise"}, os.Environ())
+			boot.Release(boot.DefaultOptions(), "Aufpasser nicht neu gestartet")
+		}
 		if err != nil {
 			slog.Error("Aufpasser", "err", err)
 			os.Exit(1)
@@ -117,6 +123,10 @@ func main() {
 		// A saved change needs a fresh start: the same binary again, in this process (the hold stays).
 		stop()
 		closeCrash()
+		if os.Getenv(boot.SupervisedEnv) == "1" && boot.ReadTrial(boot.DefaultOptions().StateDir).Phase == boot.Staged {
+			slog.Info("reloaded beendet sich für ein Update")
+			return // the supervisor puts the new program in place and starts it
+		}
 		runErr = restart()
 	}
 	device.ExitOnError(runErr)

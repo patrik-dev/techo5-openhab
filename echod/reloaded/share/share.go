@@ -215,6 +215,9 @@ type Sync struct {
 	now    func() time.Time
 	poke   chan struct{}
 
+	version string // SetUpdater
+	updater Updater
+
 	mu     sync.Mutex
 	f      file
 	code   string
@@ -613,7 +616,11 @@ func (s *Sync) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "message", http.StatusBadRequest)
 		return
 	}
-	ans, ok := s.answer(e)
+	ask := s.answer
+	if e.Kind == "update" {
+		ask = func(e envelope) (envelope, bool) { return s.answerUpdate(r.Context(), e) }
+	}
+	ans, ok := ask(e)
 	if !ok {
 		http.Error(w, "unknown", http.StatusForbidden)
 		return

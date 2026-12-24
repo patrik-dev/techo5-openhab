@@ -338,7 +338,16 @@ stored keys and passwords stay where the address is the same; otherwise you ente
 ## Updates
 
 If the top of this page says “Version … is available”, there is a newer version of reloaded. Nothing is installed
-by itself: start the installer on the PC and choose **update**. Your settings are kept.
+by itself. **Update now** downloads it from GitHub, checks it and restarts the device as soon as nothing is speaking or
+ringing. Music stops, your settings and timers are kept. If something does not fit, everything stays as it was.
+
+The new version is watched for ten minutes. If it keeps crashing, the previous one comes back by itself, and it says here
+that the update did not run reliably.
+
+**Update all devices** appears when devices share their settings. They are updated one after the other, the device you are
+on last. If one fails, the remaining ones keep their version.
+
+**Check now** asks GitHub at once.
 
 **Look for new versions** asks GitHub twice a day at most, and only when someone opens this
 page. Nothing about the device is sent. Switched off, the device does not ask at all.

@@ -78,6 +78,8 @@ Danach läuft TECHO5 auch nach jedem Neustart. Konfiguration und Protokolle blei
 
 ### Neue Version aufspielen
 
+Auf der Einstellungsseite unter **Updates** mit „Jetzt aktualisieren“, oder am Rechner:
+
 ```sh
 git pull
 python3 tools/install.py update --host show.local --key ~/.ssh/id_ed25519

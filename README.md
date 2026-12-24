@@ -136,7 +136,9 @@ git pull            # or download the new zip of the repository
 python3 tools/install.py update --host show.local --key ~/.ssh/id_ed25519
 ```
 
-The settings page tells you when there is a new release (**Updates**, can be switched off).
+Or without a computer: the settings page tells you when there is a new release (**Updates**, can be switched off), and
+"Update now" installs it, if you like on all devices with shared settings. If the new version does not run reliably,
+the previous one comes back by itself.
 
 `update` installs the latest release (or the one named with `--version v1.2.3`) and keeps the
 configuration.

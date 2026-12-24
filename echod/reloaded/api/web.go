@@ -82,6 +82,10 @@ var webRoutes = map[string]webRoute{
 	"/web/share/join":     {http.MethodPost, (*server).shareJoin},
 	"/web/share/leave":    {http.MethodPost, (*server).shareLeave},
 	"/web/update":         {http.MethodGet, (*server).update},
+	"/web/update/look":    {http.MethodPost, (*server).updateLook},
+	"/web/update/start":   {http.MethodPost, (*server).updateStart},
+	"/web/update/house":   {http.MethodGet, (*server).updateHouse},
+	"/web/update/all":     {http.MethodPost, (*server).updateAll},
 	"/web/diagnose":       {http.MethodGet, (*server).diagnose},
 	"/web/translation":    {http.MethodGet, (*server).translation},
 }

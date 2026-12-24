@@ -2122,21 +2122,123 @@
     show(line, line.textContent !== '');
   }
 
+  // loadUpdate shows the version, how an update of this device stands, and the other devices. While one
+  // runs it asks again every 2 s; once this device answers with another version, the page is loaded anew.
+  let updateTimer = 0;
+  let updateFrom = '';     // the version running when the update began
+  let updateLatest = '';
+  let updateSilent = 0;    // when the device stopped answering (it restarts)
   async function loadUpdate() {
-    const line = $('update-state');
-    line.className = 'status-line';
+    window.clearTimeout(updateTimer);
     const r = await call('GET', '/web/update');
+    if (r.status === 401 && updateFrom) { state.reloadAfterLogin = true; showLogin(t('Der Show ist neu gestartet – bitte erneut anmelden.')); return; }
     const u = r.status === 200 ? r.data : null;
-    show($('update-note'), !!(u && u.newer));
-    if (!u) { line.textContent = ''; return; }
-    if (u.newer) {
-      line.textContent = t('Installiert: {0}. Neu: {1}.', u.current, u.latest) + ' ' + t('Installieren: am PC den Installer mit „update“ starten.');
-      $('update-text').textContent = t('Version {0} ist da (installiert: {1}).', u.latest, u.current) + ' ' + t('Installieren: am PC den Installer mit „update“ starten.');
-    } else if (u.latest) {
-      line.textContent = t('Installiert: {0}. Neueste veröffentlichte Version: {1}.', u.current, u.latest);
-      line.classList.add('ok');
-    } else line.textContent = t('Installiert: {0}.', u.current);
+    if (!u && updateFrom) {
+      updateSilent = updateSilent || Date.now();
+      if (Date.now() - updateSilent > 180000) {
+        updateFrom = '';
+        updateLine(t('Der Show braucht länger als erwartet. Bitte die Seite in ein paar Minuten neu laden.'), 'bad');
+        return;
+      }
+      updateLine(t('Das Gerät startet neu …'));
+      updateTimer = window.setTimeout(loadUpdate, 2000);
+      return;
+    }
+    updateSilent = 0;
+    if (u && updateFrom && (u.current !== updateFrom || !u.state.phase && !u.state.error)) { window.location.reload(); return; }
+    renderUpdate(u);
+    const house = u && await loadHouse(u);
+    if (u && u.state.phase) updateFrom = u.current;
+    else updateFrom = '';
+    if (updateFrom || house) updateTimer = window.setTimeout(loadUpdate, 2000);
   }
+
+  function updateLine(text, cls) {
+    $('update-state').className = 'status-line' + (cls ? ' ' + cls : '');
+    $('update-state').textContent = text;
+  }
+
+  function progressText(s) {
+    if (s.phase === 'load') return s.total ? t('Lädt: {0} von {1} MB', Math.round(s.done / 1e6) || 0, Math.round(s.total / 1e6)) : t('Lädt …');
+    if (s.phase === 'check') return t('Prüft die neue Version …');
+    return t('Startet neu, sobald nichts spricht …');
+  }
+
+  function renderUpdate(u) {
+    show($('update-note'), !!(u && u.newer && !u.state.phase));
+    show($('update-start'), !!(u && u.can && !u.state.phase));
+    show($('update-look'), !(u && u.state.phase));
+    show($('update-progress'), !!(u && u.state.phase));
+    if (!u) { updateLine(''); return; }
+    updateLatest = u.latest;
+    if (u.state.phase) {
+      $('update-bar').value = u.state.phase === 'load' ? (u.state.total ? 100 * (u.state.done || 0) / u.state.total : 0) : 100;
+      updateLine(t('Update auf {0}.', u.state.target) + ' ' + progressText(u.state));
+      return;
+    }
+    if (u.state.error) result($('update-result'), t('Update auf {0}:', u.state.target) + ' ' + u.state.error, 'bad');
+    if (u.newer) {
+      updateLine(t('Installiert: {0}. Neu: {1}.', u.current, u.latest));
+      $('update-text').textContent = t('Version {0} ist da (installiert: {1}).', u.latest, u.current);
+    } else if (u.latest) updateLine(t('Installiert: {0}. Neueste veröffentlichte Version: {1}.', u.current, u.latest), u.can ? '' : 'ok');
+    else updateLine(t('Installiert: {0}.', u.current));
+  }
+
+  // loadHouse shows the devices that share their settings with this one. It reports whether an update of all
+  // is under way.
+  async function loadHouse(u) {
+    const r = await call('GET', '/web/update/house');
+    const h = r.status === 200 ? r.data : null;
+    const peers = h ? h.peers : [];
+    show($('update-peers'), peers.length > 0);
+    const list = $('update-peer-list');
+    clear(list);
+    peers.forEach(function (p) {
+      let text = p.name + ': ' + p.version;
+      if (p.state.phase) text += ' – ' + progressText(p.state);
+      else if (p.state.error) text += ' – ' + p.state.error;
+      list.appendChild(el('li', { text: text }));
+    });
+    const running = !!(h && h.running);
+    show($('update-all'), !running && !u.state.phase && peers.some(function (p) { return p.can; }));
+    if (running) {
+      show($('update-start'), false);
+      show($('update-look'), false);
+      result($('update-result'), h.name ? t('Gerade ist dran: {0}. Dieses Gerät kommt zuletzt.', h.name) : t('Die Geräte werden nacheinander aktualisiert.'));
+    } else if (h && h.error && !u.state.phase && !u.state.error) result($('update-result'), h.error, 'bad');
+    return running;
+  }
+
+  async function startUpdate(path, body, ask) {
+    if (state.restarting) return;
+    if (state.dirty) { result($('update-result'), t('Bitte zuerst speichern oder die Seite neu laden.'), 'bad'); return; }
+    if (!window.confirm(ask)) return;
+    result($('update-result'), '');
+    ['update-start', 'update-all', 'update-look'].forEach(function (id) { $(id).disabled = true; });
+    const r = await call('POST', path, body);
+    ['update-start', 'update-all', 'update-look'].forEach(function (id) { $(id).disabled = false; });
+    if (expired(r)) return;
+    if (r.status >= 300 || !r.status) { result($('update-result'), errText(r, 'Das Update ließ sich nicht starten.'), 'bad'); return; }
+    loadUpdate();
+  }
+  $('update-start').addEventListener('click', function () {
+    startUpdate('/web/update/start', { version: updateLatest },
+      t('Version {0} jetzt installieren? Das Gerät startet danach neu, Musik stoppt.', updateLatest));
+  });
+  $('update-all').addEventListener('click', function () {
+    startUpdate('/web/update/all', undefined,
+      t('Version {0} jetzt auf allen Geräten installieren? Sie starten nacheinander neu, Musik stoppt.', updateLatest));
+  });
+  $('update-look').addEventListener('click', async function () {
+    $('update-look').disabled = true;
+    result($('update-result'), '');
+    const r = await call('POST', '/web/update/look');
+    $('update-look').disabled = false;
+    if (expired(r)) return;
+    if (r.status !== 200) { result($('update-result'), errText(r, 'GitHub ist gerade nicht erreichbar. Bitte später noch einmal versuchen.'), 'bad'); return; }
+    loadUpdate();
+  });
+  $('update-open').addEventListener('click', function () { goTo('card-update'); });
 
   // download hands text to the browser as a file.
   function download(name, text, type) {

@@ -132,6 +132,9 @@ Mehr: [docs/de/anleitung.md](docs/de/anleitung.md) (Alltag), [docs/de/einstellun
 
 ## Aktualisieren
 
+Auf der Einstellungsseite unter **Updates** mit „Jetzt aktualisieren“, auf Wunsch auf allen Geräten mit gemeinsamen
+Einstellungen. Läuft die neue Version nicht stabil, kommt die vorige von selbst zurück. Oder am Rechner:
+
 ```sh
 git pull            # oder das neue Zip des Repositorys herunterladen
 python3 tools/install.py update --host show.local --key ~/.ssh/id_ed25519

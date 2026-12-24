@@ -14,7 +14,8 @@ func TestNewer(t *testing.T) {
 		a, b string
 		want bool
 	}{{"v0.13.0", "v0.12.9", true}, {"v0.12.10", "v0.12.9", true}, {"v1.0.0", "v0.99.99", true}, {"v0.12.1", "v0.12.1", false},
-		{"v0.12.0", "v0.12.1", false}, {"v0.13.0", "dev", false}, {"", "v0.1.0", false}, {"v0.13.0-rc1", "v0.12.0", false}} {
+		{"v0.12.0", "v0.12.1", false}, {"v0.13.0", "dev", false}, {"", "v0.1.0", false}, {"v0.13.0-rc1", "v0.12.0", false},
+		{"v0.14.0", "v0.14.0-dev", true}, {"v0.14.1", "v0.14.0-dev", true}, {"v0.13.1", "v0.14.0-dev", false}} {
 		if got := Newer(c.a, c.b); got != c.want {
 			t.Errorf("Newer(%q, %q) = %t", c.a, c.b, got)
 		}
@@ -58,5 +59,17 @@ func TestCheckAsksSeldom(t *testing.T) {
 	now, code, tag = now.Add(again+time.Second), 200, "<b>x"
 	if i := c.Check(ctx, true); i.Latest != "v0.13.0" {
 		t.Errorf("%+v", i)
+	}
+}
+
+func TestFits(t *testing.T) {
+	for _, c := range []struct {
+		latest, current string
+		want            bool
+	}{{"v0.14.0", "v0.13.1", true}, {"v0.14.0", "dev", true}, {"v0.14.0", "v0.14.0-dev", true}, {"v0.13.1", "v0.14.0-dev", false},
+		{"v0.14.0", "v0.14.0", false}, {"", "dev", false}} {
+		if got := Fits(c.latest, c.current); got != c.want {
+			t.Errorf("Fits(%q, %q) = %t", c.latest, c.current, got)
+		}
 	}
 }

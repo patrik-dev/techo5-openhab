@@ -162,7 +162,8 @@ the text is English. Names of items, tiles and stations are not translated.
 - **Download backup** saves all settings as a file, but **without** keys, tokens and passwords. **Load backup** enters
   them on the page; nothing is saved until you press "Save". Access data already on the device stays; on a new device
   you enter it by hand.
-- **Updates** names a new version. You still install it from a computer with `install.py update`.
+- **Updates** names a new version and installs it at the press of a button, if you like on all devices with shared
+  settings. If it does not run reliably, the previous one comes back (see [Operation](operation.md#update-from-the-settings-page)).
 - **Diagnostics** creates a report with versions, state and the last lines of the log. Keys, addresses, names and items
   are made unrecognisable in it. Still take a quick look before you put it into an issue.
 

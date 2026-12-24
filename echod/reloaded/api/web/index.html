@@ -75,6 +75,7 @@
   </div>
   <div id="update-note" class="banner" hidden>
     <span id="update-text"></span>
+    <span class="row"><button type="button" id="update-open" class="btn ghost small">Zu den Updates</button></span>
   </div>
   <div id="setup-note" class="banner warn" hidden>
     <strong>Dieser Show ist noch nicht eingerichtet.</strong>
@@ -568,6 +569,17 @@
     <summary><span class="title">Updates</span><button type="button" class="help-btn" data-help="einstellungen#updates" aria-label="Hilfe: Updates" title="Hilfe">?</button><span class="chev" aria-hidden="true"></span></summary>
     <div class="body">
       <p id="update-state" class="status-line" role="status"></p>
+      <div id="update-progress" class="progress" hidden><progress id="update-bar" max="100" value="0" aria-label="Fortschritt des Updates"></progress></div>
+      <div id="update-peers" hidden>
+        <p class="hint">Geräte mit gemeinsamen Einstellungen:</p>
+        <ul id="update-peer-list" class="peer-list"></ul>
+      </div>
+      <div class="row">
+        <button type="button" id="update-start" class="btn primary" hidden>Jetzt aktualisieren</button>
+        <button type="button" id="update-all" class="btn" hidden>Alle Geräte aktualisieren</button>
+        <button type="button" id="update-look" class="btn">Jetzt nachsehen</button>
+      </div>
+      <p id="update-result" class="test-result" role="status" hidden></p>
       <label class="switch-row"><span class="label">Nach neuen Versionen sehen<span class="hint">Fragt höchstens zweimal am Tag bei GitHub nach, und nur, wenn diese Seite offen ist. Installiert wird nichts von selbst.</span></span>
         <input data-field="web.update_check" data-kind="bool" type="checkbox" class="switch">
       </label>

@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/api"
+	"github.com/patrik-dev/techo5-openhab/echod/reloaded/board"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/config"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/i18n"
 	"github.com/patrik-dev/techo5-openhab/echod/reloaded/mass"
@@ -215,6 +216,12 @@ func main() {
 		i18n.Use(c.Language, filepath.Join(*dir, "lang"))
 		store := settings.New(path, c, config.Save)
 		shared := share.New(filepath.Join(*dir, "share.json"), store, func() string { return c.AirPlay.Name }, func() []string { return peers })
+		// The real newest release is downloaded and checked, but no program for a device starts here.
+		checker := update.New("v0.12.0")
+		updater := (&update.Installer{Checker: checker, Dir: *dir, Asset: board.Asset, Compat: board.CompatAsset,
+			TECHO5: func() (string, error) { return board.TestedTECHO5[0], nil }, Restart: store.RequestRestart,
+			Peers: shared, Supervised: true}).Init()
+		shared.SetUpdater("v0.12.0", updater)
 		h := api.NewServer(api.Options{
 			API:      c.API,
 			Status:   func() api.Status { return api.Status{} },
@@ -246,7 +253,8 @@ func main() {
 			RadioSearch: demoHits,
 			RadioLogo:   func(context.Context, string) ([]byte, bool) { return logo, true },
 			Share:       shared,
-			Update:      update.New("v0.12.0"),
+			Update:      checker,
+			Updater:     updater,
 			Diagnose:    func() string { return demoReport },
 		})
 		cur.Store(&h)

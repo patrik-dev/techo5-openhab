@@ -15,6 +15,7 @@ func TestHouseRoutes(t *testing.T) {
 		sh = share.New(filepath.Join(t.TempDir(), "share.json"), o.Settings, func() string { return "Show" }, func() []string { return nil })
 		o.Share = sh
 		o.Update = update.New("dev")
+		o.Updater = (&update.Installer{Checker: o.Update, Dir: t.TempDir()}).Init()
 		o.Diagnose = func() string { return "report" }
 	})
 	l := e.login()
@@ -29,6 +30,11 @@ func TestHouseRoutes(t *testing.T) {
 		{"POST", "/web/share/code", "", 200, `"minutes":10`},
 		{"GET", "/web/share", "", 200, `"on":true`},
 		{"POST", "/web/share/leave", "", 200, `"on":false`},
+		{"GET", "/web/update", "", 200, `"current":"dev"`},
+		{"GET", "/web/update/house", "", 200, `"peers":[]`},
+		{"POST", "/web/update/start", `{}`, 400, "Ungültige"},
+		{"POST", "/web/update/start", `{"version":"v1.0.0"}`, 409, "nicht mit dem Installer"},
+		{"POST", "/web/update/all", "", 409, "nicht mit dem Installer"},
 		{"GET", "/web/diagnose", "", 200, `"text":"report"`},
 		{"GET", "/web/translation", "", 200, `"running":false`},
 	} {

@@ -1,5 +1,5 @@
-// Package update looks whether a newer version of reloaded has been published. It only tells: nothing is
-// downloaded or installed.
+// Package update looks whether a newer version of reloaded has been published, and installs it when someone
+// asks for it (install.go). Nothing is downloaded or installed by itself.
 package update
 
 import (
@@ -15,13 +15,16 @@ import (
 )
 
 const (
-	// Page is where the versions are; the address asked names nothing of this device.
-	Page   = "https://github.com/patrik-dev/techo5-openhab/releases/latest"
-	latest = "https://api.github.com/repos/patrik-dev/techo5-openhab/releases/latest"
-
 	keep    = 12 * time.Hour
 	again   = 30 * time.Minute // after a failure
 	timeout = 5 * time.Second
+)
+
+// Where the versions are; the addresses asked name nothing of this device. Variables so that a build for a
+// test can look elsewhere (-ldflags -X).
+var (
+	releases = "https://github.com/patrik-dev/techo5-openhab/releases"
+	latest   = "https://api.github.com/repos/patrik-dev/techo5-openhab/releases/latest"
 )
 
 // Info is the version running and the newest one ("" if it is not known).
@@ -52,6 +55,22 @@ func New(current string) *Checker {
 func (c *Checker) Check(ctx context.Context, ask bool) Info {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	return c.check(ctx, ask)
+}
+
+// Look asks now, however old the last answer is.
+func (c *Checker) Look(ctx context.Context) (Info, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	v, err := c.fetch(ctx)
+	if err == nil {
+		c.latest, c.next = v, c.now().Add(keep)
+	}
+	return c.check(ctx, false), err
+}
+
+// check is under mu.
+func (c *Checker) check(ctx context.Context, ask bool) Info {
 	if ask && !c.now().Before(c.next) {
 		if v, err := c.fetch(ctx); err == nil {
 			c.latest, c.next = v, c.now().Add(keep)
@@ -59,7 +78,7 @@ func (c *Checker) Check(ctx context.Context, ask bool) Info {
 			c.next = c.now().Add(again)
 		}
 	}
-	return Info{Current: c.current, Latest: c.latest, Newer: Newer(c.latest, c.current), URL: Page}
+	return Info{Current: c.current, Latest: c.latest, Newer: Newer(c.latest, c.current), URL: releases + "/latest"}
 }
 
 func (c *Checker) fetch(ctx context.Context) (string, error) {
@@ -94,8 +113,20 @@ func (c *Checker) fetch(ctx context.Context) (string, error) {
 
 var version = regexp.MustCompile(`^v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})$`)
 
+// Fits reports whether latest can be installed over current: it is newer, or current is no published version.
+func Fits(latest, current string) bool {
+	return Newer(latest, current) || version.MatchString(latest) && !version.MatchString(current) && !before.MatchString(current)
+}
+
+// before is a build on the way to a version ("v0.14.0-dev"): older than it, newer than those before.
+var before = regexp.MustCompile(`^(v?\d{1,6}\.\d{1,6}\.\d{1,6})-[0-9A-Za-z.]+$`)
+
 // Newer reports whether version a comes after b. A version that is none ("dev") is never older or newer.
 func Newer(a, b string) bool {
+	early := before.FindStringSubmatch(b)
+	if early != nil {
+		b = early[1]
+	}
 	x, y := version.FindStringSubmatch(a), version.FindStringSubmatch(b)
 	if x == nil || y == nil {
 		return false
@@ -107,5 +138,5 @@ func Newer(a, b string) bool {
 			return p > q
 		}
 	}
-	return false
+	return early != nil
 }
