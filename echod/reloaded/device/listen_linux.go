@@ -536,7 +536,8 @@ func (a *assistant) onDecided(ctx context.Context, d nearest.Decision) {
 	score := a.decide.score
 	a.decide = nil
 	args := []any{"answers_here", d.Won, "why", d.Why, "ms", d.Took.Milliseconds(), "rank", d.Mine.Rank,
-		"score_db", math.Round(d.Mine.Score*10) / 10, "mean_db", math.Round(d.Mine.Mean*10) / 10}
+		"score_db", math.Round(d.Mine.Score*10) / 10, "mean_db", math.Round(d.Mine.Mean*10) / 10,
+		"floor_dbfs", math.Round(a.src.StandoutFloor()*10) / 10}
 	if d.Best != nil {
 		args = append(args, "other_rank", d.Best.Rank, "other_score_db", math.Round(d.Best.Score*10)/10, "other_mean_db", math.Round(d.Best.Mean*10)/10)
 	}

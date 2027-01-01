@@ -13,7 +13,7 @@ Einstellungsseite, die auf dem Show selbst läuft (Port 8181, ohne Cloud). Auf d
 Programm **reloaded** anstelle des Assistenten von TECHO5, und geht etwas schief, gibt es den Show von
 selbst an TECHO5 zurück.
 
-Als Vorschau läuft es auch auf drei **Echo Dots** (2., 3. und 5. Generation), dort ohne Bedienfeld. Mehrere Geräte im
+Als Vorschau läuft es auch auf vier **Echo Dots** (2. bis 5. Generation), dort ohne Bedienfeld. Mehrere Geräte im
 selben Heimnetz finden sich von selbst, nur das antwortet, das dich am besten gehört hat, und als Gruppe spielen sie
 gemeinsam Musik.
 
@@ -201,7 +201,7 @@ Danach bleibt TECHO5, bis reloaded wieder installiert wird. Einzelheiten: [docs/
 
 techo5-openhab baut auf [TECHO5](https://github.com/HuskerMinion/techo5) und dessen Mitwirkenden auf: das
 Linux-System auf dem Show, der Geräte-Daemon, von dem `echod/` in diesem Projekt eine Kopie ist (Release
-v1.6.84, unverändert außerhalb von `echod/reloaded/` und `echod/cmd/reloaded*/` bis auf den Modulpfad in
+v1.6.84, fast unverändert außerhalb von `echod/reloaded/` und `echod/cmd/reloaded*/` bis auf den Modulpfad in
 den Imports, `github.com/patrik-dev/techo5-openhab/echod`; siehe [UPSTREAM.md](UPSTREAM.md)), das
 Weckwort, der Ton
 und die Installer. TECHO5 wiederum ist aus [EchoLocal](https://github.com/ygelfand/echolocal) von Yuri

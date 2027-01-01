@@ -125,7 +125,8 @@ type Group struct {
 
 	net   mdns
 	after func(time.Duration) <-chan time.Time
-	poke  chan struct{} // an unknown device sent a claim: look for it
+	poke  chan struct{}            // an unknown device sent a claim: look for it
+	hello func(netip.Addr, string) // greet, or a test's
 
 	mu    sync.Mutex
 	fixed map[netip.Addr]string // the configured peers' addresses, with the port to reach them on
@@ -164,13 +165,31 @@ func New(o Options) *Group {
 	}
 	id := make([]byte, 8)
 	_, _ = rand.Read(id)
-	return &Group{
+	g := &Group{
 		id: hex.EncodeToString(id), name: o.Name, peers: o.Peers, auto: o.Discover, port: port, offset: o.Offset, speaks: o.Speaking,
 		net: realMDNS{}, after: time.After, poke: make(chan struct{}, 1),
 		fixed: map[netip.Addr]string{}, found: map[netip.Addr]found{},
 		client: &http.Client{Timeout: Window, Transport: &http.Transport{MaxIdleConnsPerHost: 2, IdleConnTimeout: 10 * time.Minute}},
 		addrs:  map[netip.Addr]string{}, heard: map[netip.Addr]arrived{},
 	}
+	g.hello = g.greet
+	return g
+}
+
+// greet sends a claim without a word to a device just found. One that does not know this device yet refuses
+// it as any stranger's and looks for it at once (lookSoon), instead of half a minute later: until then it
+// would refuse the real claims, and both would answer.
+func (g *Group) greet(ip netip.Addr, port string) {
+	body, err := json.Marshal(Claim{From: g.id})
+	if err != nil {
+		return
+	}
+	safego.Go("nearest greeting", func() {
+		resp, err := g.client.Post("http://"+net.JoinHostPort(ip.String(), port)+Path, "application/json", bytes.NewReader(body))
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+	})
 }
 
 // Run keeps the peers' addresses up to date until ctx ends.
@@ -370,8 +389,12 @@ func (g *Group) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var c Claim
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, bodyMax)).Decode(&c); err != nil || c.From == "" || c.Word == "" {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, bodyMax)).Decode(&c); err != nil || c.From == "" {
 		http.Error(w, "claim", http.StatusBadRequest)
+		return
+	}
+	if c.Word == "" { // a greeting (greet), and this device knows the other one already
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	b, _ := json.Marshal(g.took(ip, c))

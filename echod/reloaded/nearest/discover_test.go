@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -70,6 +72,7 @@ func (h *house) join(t *testing.T, name, ip string) (*Group, *seat, context.Canc
 	g := New(Options{Discover: true, Name: name, Listen: ":8181"})
 	s := &seat{h: h, ip: ip}
 	g.net = s
+	g.hello = func(netip.Addr, string) {}
 	g.after = func(time.Duration) <-chan time.Time { return time.After(time.Millisecond) }
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -113,6 +116,38 @@ func TestDevicesFindEachOther(t *testing.T) {
 	defer a.mu.Unlock()
 	if len(a.addrs) != 1 || a.addrs[netip.MustParseAddr("192.168.1.99")] != "8181" {
 		t.Errorf("claims go to %v", a.addrs)
+	}
+}
+
+// A device that just started tells the others, which then look for it at once.
+func TestNewDeviceGreets(t *testing.T) {
+	old := New(Options{Discover: true})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.RemoteAddr = "192.168.1.11:5"
+		old.ServeHTTP(w, r)
+	}))
+	defer srv.Close()
+	to := netip.MustParseAddrPort(srv.Listener.Addr().String())
+	g := New(Options{Discover: true})
+	l := lan{nets: []netip.Prefix{netip.MustParsePrefix("192.168.1.11/24")}}
+	rs := []record{{id: "old", port: 8181, addrs: []netip.Addr{netip.MustParseAddr("192.168.1.10")}}}
+	if fresh := g.learn(l, rs, time.Now()); len(fresh) != 1 {
+		t.Fatalf("new: %v", fresh)
+	}
+	if fresh := g.learn(l, rs, time.Now()); len(fresh) != 0 {
+		t.Errorf("known, yet new: %v", fresh)
+	}
+	g.greet(to.Addr(), strconv.Itoa(int(to.Port())))
+	until(t, "the other one looks", func() bool { return len(old.poke) == 1 })
+
+	// Known, a greeting is no claim: it can not end a contest.
+	old.learn(lan{nets: []netip.Prefix{netip.MustParsePrefix("192.168.1.10/24")}},
+		[]record{{id: "new", port: 8181, addrs: []netip.Addr{netip.MustParseAddr("192.168.1.11")}}}, time.Now())
+	r := httptest.NewRequest("POST", Path, strings.NewReader(`{"from":"new"}`))
+	r.RemoteAddr = "192.168.1.11:5"
+	w := httptest.NewRecorder()
+	if old.ServeHTTP(w, r); w.Code != 204 || len(old.heard) != 0 {
+		t.Errorf("greeting: %d, heard %v", w.Code, old.heard)
 	}
 }
 

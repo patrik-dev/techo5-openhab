@@ -473,6 +473,11 @@ func newDetect() *Detect {
 		cut := muted && mute.Get().CutHere()
 		was := e.Quieted()
 		e.Quiet(cut)
+		if muted {
+			mic.Get().HoldStandout()
+		} else {
+			mic.Get().ReleaseStandout(unmuteSettle())
+		}
 		// The stop word is spared while an alarm or timer rings: it has to stop when told, and the sound
 		// could otherwise hold it for as long as ten seconds. With nothing ringing it settles too, or
 		// the unmute sound could be heard as "stop" and cut itself short, and music with it.

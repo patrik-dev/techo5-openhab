@@ -122,7 +122,9 @@ func (g *Group) discover(ctx context.Context) {
 				warned = true
 				slog.Warn("nearest: looking for the other devices failed, trying again", "err", err)
 			}
-			g.learn(l, rs, time.Now())
+			for ip, port := range g.learn(l, rs, time.Now()) {
+				g.hello(ip, port)
+			}
 			if looks++; looks >= firstLooks {
 				wait = lookEvery
 			}
@@ -142,11 +144,11 @@ func (g *Group) discover(ctx context.Context) {
 	}
 }
 
-// learn takes what a look heard, and forgets who was not heard for long.
-func (g *Group) learn(l lan, rs []record, now time.Time) {
+// learn takes what a look heard, and forgets who was not heard for long. It returns who is new.
+func (g *Group) learn(l lan, rs []record, now time.Time) map[netip.Addr]string {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	changed := false
+	changed, fresh := false, map[netip.Addr]string{}
 	for _, r := range rs {
 		if r.id == g.id || r.id == "" || r.port < 1 || r.port > 65535 {
 			continue
@@ -167,6 +169,7 @@ func (g *Group) learn(l lan, rs []record, now time.Time) {
 				continue
 			}
 			changed = true
+			fresh[ip] = strconv.Itoa(r.port)
 		}
 		g.found[ip] = found{id: r.id, name: cleanName(r.name), port: strconv.Itoa(r.port), seen: now}
 	}
@@ -184,6 +187,7 @@ func (g *Group) learn(l lan, rs []record, now time.Time) {
 		}
 		slog.Info("nearest: other devices found", "devices", names)
 	}
+	return fresh
 }
 
 // Found is the other devices that were found, by name.

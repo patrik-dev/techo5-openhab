@@ -12,7 +12,7 @@ openHAB rules and shows a door station's picture when someone rings. A settings 
 itself (port 8181, no cloud) sets it all up. It runs as a program called **reloaded** in place of
 TECHO5's own assistant, and hands the Show back to TECHO5 by itself when something goes wrong.
 
-It also runs, as a preview, on three **Echo Dots** (2nd, 3rd and 5th gen), without the panel. Several devices in one home
+It also runs, as a preview, on four **Echo Dots** (2nd to 5th gen), without the panel. Several devices in one home
 find each other, only the one that heard you best answers, and they can play music together as a group.
 
 Your openHAB can also **leave a message**: write a text into a String item, and the devices light up orange until
@@ -199,7 +199,7 @@ then stays until reloaded is installed again. Details: [docs/en/operation.md](do
 
 techo5-openhab stands on [TECHO5](https://github.com/HuskerMinion/techo5) and its contributors: the
 Linux system on the Show, the device daemon that this project's `echod/` is a copy of (release
-v1.6.84, unchanged outside `echod/reloaded/` and `echod/cmd/reloaded*/` apart from the module path in
+v1.6.84, nearly unchanged outside `echod/reloaded/` and `echod/cmd/reloaded*/` apart from the module path in
 its imports, `github.com/patrik-dev/techo5-openhab/echod`; see [UPSTREAM.md](UPSTREAM.md)), the wake
 word, the audio
 and the installers. TECHO5 in turn grew from [EchoLocal](https://github.com/ygelfand/echolocal) by
