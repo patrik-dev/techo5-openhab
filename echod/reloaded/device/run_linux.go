@@ -196,11 +196,12 @@ func Run(parent context.Context, store *settings.Store) (err error) {
 		}
 	}()
 
-	if layout.Board != board.Name {
-		return errors.New("dieses reloaded ist für " + board.Name + ", dieses Gerät ist " + layout.Board)
+	here, ok := board.Running(layout.Board)
+	if !ok {
+		return errors.New("dieses reloaded ist für " + board.Name + ", dieses Gerät ist " + here)
 	}
 	_ = os.MkdirAll("/run/techo5", 0o755)
-	_ = os.WriteFile("/run/techo5/board", []byte(layout.Board+"\n"), 0o644)
+	_ = os.WriteFile("/run/techo5/board", []byte(here+"\n"), 0o644)
 
 	// Same rule as TECHO5's daemon: feed the watchdog on this board unless booted into rescue.
 	if os.Getenv("TECHO5_RESCUE") == "" {

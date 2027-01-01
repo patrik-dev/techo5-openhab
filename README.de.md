@@ -13,7 +13,7 @@ Einstellungsseite, die auf dem Show selbst läuft (Port 8181, ohne Cloud). Auf d
 Programm **reloaded** anstelle des Assistenten von TECHO5, und geht etwas schief, gibt es den Show von
 selbst an TECHO5 zurück.
 
-Als Vorschau läuft es auch auf zwei **Echo Dots** (2. und 5. Generation), dort ohne Bedienfeld. Mehrere Geräte im
+Als Vorschau läuft es auch auf drei **Echo Dots** (2., 3. und 5. Generation), dort ohne Bedienfeld. Mehrere Geräte im
 selben Heimnetz finden sich von selbst, nur das antwortet, das dich am besten gehört hat, und als Gruppe spielen sie
 gemeinsam Musik.
 
@@ -41,8 +41,12 @@ Die Bilder zeigen erfundene Daten.
 | Echo Show 5, 2. Generation (2021, `cronos`, Modell C76N8S) | v1.6.84 | getestet |
 | Echo Show 5, 2. Generation | jede andere Version | nicht getestet: der Installer hält an und nennt sie (siehe [Aktualisieren](#aktualisieren)) |
 | Echo Dot, 2. Generation (2016, `biscuit`, Modell RS03QR) | TECHO5 Dot v1.0.113 | Vorschau, siehe [Echo Dot](docs/de/installation.md#echo-dot) |
+| Echo Dot, 3. Generation (2019, `crumpet`, Modell C78MP8) | TECHO5 Dot v1.0.121 | Vorschau, siehe [Echo Dot](docs/de/installation.md#echo-dot) |
+| Echo Dot, 3. Generation (2018, `donut`, Modell D9N29T) | TECHO5 Dot v1.0.121 | dasselbe Programm, auf diesem Modell noch nicht erprobt |
 | Echo Dot, 5. Generation (2022, `cannoli`, Modell C2N6L4) | TECHO5 Dot v1.0.113 | Vorschau, siehe [Echo Dot](docs/de/installation.md#echo-dot) |
 | alle anderen Geräte, die TECHO5 oder TECHO5 Dot unterstützt (Show 5 1. Gen., Show 8, Spot, andere Dots, …) | alle | nicht unterstützt |
+
+Bilder der USB-Anschlüsse je Gerät: [docs/de/geraete.md](docs/de/geraete.md).
 
 Jedes Release nennt die TECHO5-Versionen, mit denen es getestet ist (`compat.json` im Release und die
 Release-Notizen).

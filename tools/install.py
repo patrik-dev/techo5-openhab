@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""techo5-openhab installer: puts reloaded on an Echo Show 5 (2nd gen) or, with --device dot or
-dot5, an Echo Dot (2nd or 5th gen) running TECHO5, over SSH.
+"""techo5-openhab installer: puts reloaded on an Echo Show 5 (2nd gen) or, with --device dot,
+dot3 or dot5, an Echo Dot (2nd, 3rd or 5th gen) running TECHO5, over SSH.
 
   python3 tools/install.py install   --host HOST --key KEYFILE [--version vX.Y.Z | --file PATH --sums PATH] [--force]
   python3 tools/install.py update    --host HOST --key KEYFILE [--version vX.Y.Z | --file PATH --sums PATH] [--force]
@@ -361,7 +361,7 @@ def parser():
     p.add_argument("--host", required=True, help="the Show's address, e.g. 192.0.2.10 or show.local")
     p.add_argument("--key", required=True, help="the SSH private key TECHO5 was installed with")
     p.add_argument("--device", choices=sorted(release.ASSETS), default="show",
-                   help="show: Echo Show 5 2nd gen, dot: Echo Dot 2nd gen, dot5: Echo Dot 5th gen (default: %(default)s)")
+                   help="show: Echo Show 5 2nd gen, dot: Echo Dot 2nd gen, dot3: Echo Dot 3rd gen, dot5: Echo Dot 5th gen (default: %(default)s)")
     p.add_argument("--version", help="release tag, e.g. v1.0.0 (default: the latest release)")
     p.add_argument("--file", help="a local reloaded-arm instead of a download (needs --sums)")
     p.add_argument("--sums", help="SHA256SUMS for --file")

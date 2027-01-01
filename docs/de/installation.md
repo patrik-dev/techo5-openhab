@@ -48,7 +48,7 @@ Optionen für `install` und `update`:
 
 | Option | Bedeutung |
 |---|---|
-| `--device dot`, `--device dot5` | Für einen Echo Dot der 2. (`dot`) oder 5. Generation (`dot5`), siehe [Echo Dot](#echo-dot). Standard ist `show`. |
+| `--device dot`, `--device dot3`, `--device dot5` | Für einen Echo Dot der 2. (`dot`), 3. (`dot3`) oder 5. Generation (`dot5`), siehe [Echo Dot](#echo-dot). Standard ist `show`. |
 | `--version v1.2.3` | Dieses Release statt des neuesten. |
 | `--file reloaded-arm --sums SHA256SUMS` | Eine eigene Datei statt eines Downloads, zum Beispiel selbst gebaut (unten). Beide zusammen; nicht mit `--version`. |
 | `--force` | Auch auf einer TECHO5-Version installieren, mit der dieses Release nicht getestet ist (oder deren Version unbekannt ist). Auf eigenes Risiko. |
@@ -59,8 +59,9 @@ fehlt), 3 TECHO5-Version nicht getestet oder unbekannt (ohne `--force`).
 
 ## Echo Dot
 
-reloaded läuft auch auf einem Echo Dot der 2. Generation (`biscuit`) und der 5. Generation (`cannoli`) mit TECHO5
-Dot. Alle Befehle bekommen dort `--device dot` beziehungsweise `--device dot5`. Das ist eine Vorschau; anders als
+reloaded läuft auch auf einem Echo Dot der 2. Generation (`biscuit`), der 3. Generation (`crumpet` von 2019,
+`donut` von 2018 noch nicht erprobt) und der 5. Generation (`cannoli`) mit TECHO5 Dot. Alle Befehle bekommen dort
+`--device dot`, `--device dot3` beziehungsweise `--device dot5`. Das ist eine Vorschau; anders als
 auf dem Show gilt:
 
 - Es gibt keinen Bildschirm: Der **Ring** zeigt Zuhören, Nachdenken, Timer und Lautstärke. Atmet er orange,
@@ -78,7 +79,10 @@ kopiert sie beim ersten Mal nach `/data/techo-reloaded/amazon` (24 bis 33 MB, 45
 sie nicht mit und lädt nichts herunter; ist das Fire OS überschrieben, fehlt die Auswahl. Sie braucht dauerhaft etwa
 40 % eines Prozessorkerns. Läuft sie nicht, hört die übliche Erkennung allein weiter.
 
+Wo die USB-Kontakte sitzen, zeigt [Geräte und ihr USB-Anschluss](geraete.md).
+
 Selbst bauen: wie unten, mit `go build -tags dot … -o ../dist/reloaded-dot-arm ./cmd/reloaded`,
+für die 3. Generation mit `-tags dot,donut … -o ../dist/reloaded-dot3-arm`,
 für die 5. Generation mit `-tags dot,cannoli … -o ../dist/reloaded-dot5-arm`.
 
 ## Mehrere Geräte

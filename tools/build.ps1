@@ -1,10 +1,12 @@
 <#
 .SYNOPSIS
   Cross-compiles a package of the echod module for the Echo Show 5 (cronos, linux/arm v7)
-  or, with -Dot, for the Echo Dot 2nd gen (biscuit), or, with -Dot5, 5th gen (cannoli).
+  or, with -Dot, for the Echo Dot 2nd gen (biscuit), with -Dot3, 3rd gen (donut,
+  crumpet), or, with -Dot5, 5th gen (cannoli).
 .EXAMPLE
   ./tools/build.ps1                                         # ./cmd/reloaded -> bin/reloaded-arm
   ./tools/build.ps1 -Dot                                    # -> bin/reloaded-dot-arm
+  ./tools/build.ps1 -Dot3                                   # -> bin/reloaded-dot3-arm
   ./tools/build.ps1 -Dot5                                   # -> bin/reloaded-dot5-arm
   ./tools/build.ps1 -Pkg ./cmd/echod -Name echod            # -> bin/echod-arm
 #>
@@ -13,6 +15,7 @@ param(
     [string]$Name = 'reloaded',
     [string]$Out = 'bin',
     [switch]$Dot,
+    [switch]$Dot3,
     [switch]$Dot5,
     [string]$Version = 'dev'   # "v0.15.0-dev" is offered v0.15.0 once that is published
 )
@@ -31,6 +34,7 @@ $outDir = if ([System.IO.Path]::IsPathRooted($Out)) { $Out } else { Join-Path $r
 New-Item -ItemType Directory -Force $outDir | Out-Null
 $tags = @()
 if ($Dot) { $Name = "$Name-dot"; $tags = @('-tags', 'dot') }
+if ($Dot3) { $Name = "$Name-dot3"; $tags = @('-tags', 'dot,donut') }
 if ($Dot5) { $Name = "$Name-dot5"; $tags = @('-tags', 'dot,cannoli') }
 $outFile = Join-Path $outDir "$Name-arm"
 

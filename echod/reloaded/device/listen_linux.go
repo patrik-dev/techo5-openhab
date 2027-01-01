@@ -650,7 +650,10 @@ func (a *assistant) finishCapture(ctx context.Context, injected bool) {
 		end = endOther
 	}
 	diag := captureDiag(c, a.capEnd, end)
-	if c.SpeechMs() < minSpeechMs {
+	// A question asked for by the wake word or the button may be soft; a follow-up, which nobody asked
+	// for, keeps the fixed floor.
+	soft := !a.capFollow && c.QuietSpeechMs(a.capEnd.Floor()) >= minSpeechMs
+	if c.SpeechMs() < minSpeechMs && !soft {
 		a.dropPending()
 		if a.capFollow {
 			slog.Info("follow-up: nothing said", diag...)
@@ -672,7 +675,7 @@ func (a *assistant) finishCapture(ctx context.Context, injected bool) {
 // heard, room_armed how the room rule was armed (none, speech, or deaf: only by the part after the
 // chime the end detector is deaf for), rms the level of each 100 ms window (the first trackMax).
 func captureDiag(c *Capture, te *turnEnd, end string) []any {
-	return []any{"listen_ms", c.Ms(), "speech_ms", c.SpeechMs(), "end", end,
+	return []any{"listen_ms", c.Ms(), "speech_ms", c.SpeechMs(), "soft_ms", c.QuietSpeechMs(te.Floor()), "end", end,
 		"room_rms", te.Room(), "floor_rms", te.Floor(), "peak_rms", te.Peak(), "room_armed", te.Armed(), "rms", c.Track()}
 }
 

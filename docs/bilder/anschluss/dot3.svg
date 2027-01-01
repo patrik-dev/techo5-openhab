@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 470" width="640" height="470" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<rect width="640" height="470" fill="#ffffff"/>
+<text x="320" y="30" font-size="16" fill="#57606a" text-anchor="middle">Speaker / Lautsprecher</text>
+<path d="M20 48H620V250Q600 330 470 385H170Q40 330 20 250Z" fill="#1a7f4b" stroke="#116329" stroke-width="2"/>
+<circle cx="80" cy="215" r="30" fill="#c9b27a"/><circle cx="80" cy="215" r="21" fill="#24292f"/><path d="M70 215h20M80 205v20" stroke="#8c959f" stroke-width="4"/>
+<circle cx="545" cy="135" r="30" fill="#c9b27a"/><circle cx="545" cy="135" r="21" fill="#24292f"/><path d="M535 135h20M545 125v20" stroke="#8c959f" stroke-width="4"/>
+<rect x="243" y="123" width="34" height="34" rx="3" fill="#2da44e" stroke="#1f2328"/>
+<text x="260" y="114" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="bold">TM5</text>
+<rect x="313" y="123" width="34" height="34" rx="3" fill="#ffffff" stroke="#1f2328"/>
+<text x="330" y="114" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="bold">TM4</text>
+<rect x="383" y="123" width="34" height="34" rx="3" fill="#57606a" stroke="#1f2328"/>
+<text x="400" y="114" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="bold">TM3</text>
+<rect x="173" y="198" width="34" height="34" rx="3" fill="#d4a72c" stroke="#1f2328"/>
+<rect x="243" y="198" width="34" height="34" rx="3" fill="#d4a72c" stroke="#1f2328"/>
+<rect x="313" y="198" width="34" height="34" rx="3" fill="#57606a" stroke="#1f2328"/>
+<text x="330" y="255" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="bold">TM1</text>
+<rect x="383" y="198" width="34" height="34" rx="3" fill="#d4a72c" stroke="#1f2328"/>
+<text x="400" y="255" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="bold">TM51</text>
+<text x="130" y="418" font-size="20" fill="#1f2328" text-anchor="middle" font-weight="bold">D+</text>
+<text x="130" y="438" font-size="14" fill="#1f2328" text-anchor="middle">green / grün</text>
+<text x="300" y="418" font-size="20" fill="#1f2328" text-anchor="middle" font-weight="bold">D−</text>
+<text x="300" y="438" font-size="14" fill="#1f2328" text-anchor="middle">white / weiß</text>
+<text x="490" y="418" font-size="20" fill="#1f2328" text-anchor="middle" font-weight="bold">GND</text>
+<text x="490" y="438" font-size="14" fill="#1f2328" text-anchor="middle">black / schwarz</text>
+<g fill="none" stroke-width="3"><path d="M243 140H150Q130 140 130 160V398" stroke="#7ee787"/><path d="M313 148Q295 155 295 180V398" stroke="#ffffff"/><path d="M295 386V398" stroke="#8c959f"/><path d="M347 222Q370 290 490 398" stroke="#24292f"/></g>
+<text x="320" y="463" font-size="12" fill="#57606a" text-anchor="middle">Schematic, not to scale. TM3 is ground too. / Skizze, nicht maßstäblich. TM3 ist ebenfalls Masse.</text>
+</svg>

@@ -110,6 +110,33 @@ func (c *Capture) Ms() int { return len(c.pcm) * 1000 / captureRate }
 // SpeechMs is how much of the capture was loud enough to be speech.
 func (c *Capture) SpeechMs() int { return c.speech * speechWindow * 1000 / captureRate }
 
+// In a quiet room someone soft-spoken, or heard right after an unmute while the microphone's gain is still
+// low, stays below speechFloor and yet stands far above the room: quietSpeechOver times the quietest
+// window. quietSpeechLeast is the least a window must reach all the same.
+const (
+	quietSpeechOver  = 10 // 20 dB
+	quietSpeechLeast = 100
+)
+
+// QuietSpeechMs is how much of the capture after the chime was speech measured against the room's quietest
+// window (floor, or noRoom), never stricter than speechFloor.
+func (c *Capture) QuietSpeechMs(floor int) int {
+	if floor < 0 {
+		return 0
+	}
+	least := min(max(floor*quietSpeechOver, quietSpeechLeast), speechFloor)
+	n := 0
+	for i := int(afterChime.Milliseconds()) / windowMs; i < c.tracked; i++ {
+		if int(c.track[i]) >= least {
+			n++
+		}
+	}
+	return n * windowMs
+}
+
+// windowMs is how long a speech window is.
+const windowMs = speechWindow * 1000 / captureRate
+
 // Track is the level (RMS) of each 100 ms window the capture measured, the
 // first trackMax of them, comma separated: numbers only, for tuning from the log.
 func (c *Capture) Track() string {

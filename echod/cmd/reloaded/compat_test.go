@@ -24,6 +24,8 @@ func release(t *testing.T, version string) string {
 		line = "techo5-dot " + version + " (ff8bd2f)\n"
 	case "cannoli":
 		line = "techo5-cannoli " + version + " (ff8bd2f)\n"
+	case "donut":
+		line = "techo5-donut " + version + " (ec7e97e)\n"
 	}
 	if err := os.WriteFile(p, []byte(line), 0o600); err != nil {
 		t.Fatal(err)

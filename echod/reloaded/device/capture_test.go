@@ -271,3 +271,42 @@ func TestWakeCaptureEnd(t *testing.T) {
 		t.Fatal("capture did not end after the speech")
 	}
 }
+
+// levels is a capture whose 100 ms windows have these levels.
+func levels(ls ...int16) *Capture {
+	c := NewCapture(10*time.Second, nil)
+	for _, l := range ls {
+		f := make([]int16, speechWindow)
+		for i := range f {
+			f[i] = l
+		}
+		c.Add(f)
+	}
+	return c
+}
+
+func TestQuietSpeech(t *testing.T) {
+	// "Wie wird das Wetter?" on an Echo Dot 3 a second after the unmute (1 January 2027): dropped as silence.
+	c := levels(22, 6, 31, 8, 8, 5, 3, 4, 4, 4, 3, 3, 2, 2, 2, 1, 2, 2, 62, 142, 117, 135, 269, 237, 271, 305, 181, 96, 37, 14, 11, 11, 10, 10)
+	if c.SpeechMs() != 100 || c.QuietSpeechMs(1) != 800 {
+		t.Errorf("soft question: %d ms loud, %d ms soft; want 100 and 800", c.SpeechMs(), c.QuietSpeechMs(1))
+	}
+	// Nothing said: a still room, a steady hum, the chime alone.
+	for name, x := range map[string]struct {
+		c     *Capture
+		floor int
+	}{
+		"still room":   {levels(4, 5, 30, 8, 5, 12, 60, 40, 9, 5, 5), 5},
+		"steady hum":   {levels(150, 150, 150, 150, 150, 150, 160, 200, 180, 150, 150), 150},
+		"chime":        {levels(250, 280, 260, 200, 150, 9, 8, 7, 7, 7), 7},
+		"room unknown": {levels(5, 5, 5, 5, 5, 250, 250, 250, 250), noRoom},
+	} {
+		if got := x.c.QuietSpeechMs(x.floor); got != 0 {
+			t.Errorf("%s: %d ms, want 0", name, got)
+		}
+	}
+	// In a loud room the fixed floor stays the limit.
+	if got := levels(90, 90, 90, 90, 90, 90, 320, 320, 290).QuietSpeechMs(90); got != 200 {
+		t.Errorf("loud room: %d ms, want 200", got)
+	}
+}

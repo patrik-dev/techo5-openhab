@@ -30,6 +30,8 @@ jobs:
         run: go test ./reloaded/... ./cmd/reloaded/... ./cmd/reloaded-compatjson/...
       - name: Test (host, Echo Dot)
         run: go test -tags dot ./reloaded/... ./cmd/reloaded/... ./cmd/reloaded-compatjson/...
+      - name: Test (host, Echo Dot 3)
+        run: go test -tags dot,donut ./reloaded/... ./cmd/reloaded/... ./cmd/reloaded-compatjson/...
       - name: Test (host, Echo Dot 5)
         run: go test -tags dot,cannoli ./reloaded/... ./cmd/reloaded/... ./cmd/reloaded-compatjson/...
       # The vendored TECHO5 packages are ARM-only: host vet covers only our own packages.
@@ -56,6 +58,13 @@ jobs:
           GOARCH: arm
           GOARM: '7'
           CGO_ENABLED: '0'
+      - name: Vet (linux/arm v7, Echo Dot 3)
+        run: go vet -tags dot,donut ./reloaded/... ./cmd/reloaded/... ./cmd/reloaded-compatjson/...
+        env:
+          GOOS: linux
+          GOARCH: arm
+          GOARM: '7'
+          CGO_ENABLED: '0'
       - name: Vet (linux/arm v7, Echo Dot 5)
         run: go vet -tags dot,cannoli ./reloaded/... ./cmd/reloaded/... ./cmd/reloaded-compatjson/...
         env:
@@ -65,6 +74,13 @@ jobs:
           CGO_ENABLED: '0'
       - name: Build (linux/arm v7, Echo Dot)
         run: go build -tags dot -trimpath -o /dev/null ./cmd/reloaded
+        env:
+          GOOS: linux
+          GOARCH: arm
+          GOARM: '7'
+          CGO_ENABLED: '0'
+      - name: Build (linux/arm v7, Echo Dot 3)
+        run: go build -tags dot,donut -trimpath -o /dev/null ./cmd/reloaded
         env:
           GOOS: linux
           GOARCH: arm

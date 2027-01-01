@@ -12,7 +12,7 @@ openHAB rules and shows a door station's picture when someone rings. A settings 
 itself (port 8181, no cloud) sets it all up. It runs as a program called **reloaded** in place of
 TECHO5's own assistant, and hands the Show back to TECHO5 by itself when something goes wrong.
 
-It also runs, as a preview, on two **Echo Dots** (2nd and 5th gen), without the panel. Several devices in one home
+It also runs, as a preview, on three **Echo Dots** (2nd, 3rd and 5th gen), without the panel. Several devices in one home
 find each other, only the one that heard you best answers, and they can play music together as a group.
 
 Your openHAB can also **leave a message**: write a text into a String item, and the devices light up orange until
@@ -39,8 +39,12 @@ The pictures show made-up data.
 | Echo Show 5, 2nd gen (2021, `cronos`, model C76N8S) | v1.6.84 | tested |
 | Echo Show 5, 2nd gen | any other version | not tested: the installer stops and names it (see [Update](#update)) |
 | Echo Dot, 2nd gen (2016, `biscuit`, model RS03QR) | TECHO5 Dot v1.0.113 | preview, see [Echo Dot](docs/en/installation.md#echo-dot) |
+| Echo Dot, 3rd gen (2019, `crumpet`, model C78MP8) | TECHO5 Dot v1.0.121 | preview, see [Echo Dot](docs/en/installation.md#echo-dot) |
+| Echo Dot, 3rd gen (2018, `donut`, model D9N29T) | TECHO5 Dot v1.0.121 | the same program, not yet tried on this model |
 | Echo Dot, 5th gen (2022, `cannoli`, model C2N6L4) | TECHO5 Dot v1.0.113 | preview, see [Echo Dot](docs/en/installation.md#echo-dot) |
 | every other device TECHO5 or TECHO5 Dot supports (Show 5 1st gen, Show 8, Spot, other Dots, ...) | any | not supported |
+
+Pictures of each device's USB connection: [docs/en/devices.md](docs/en/devices.md).
 
 Each release lists the TECHO5 versions it was tested with (`compat.json` in the release, and the
 release notes).

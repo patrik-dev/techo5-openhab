@@ -241,5 +241,17 @@ class DocsLinksTest(unittest.TestCase):
         self.assertNotIn("docs/messung.md", self.files)
 
 
+class PictureTest(unittest.TestCase):
+    def test_no_camera_data(self):
+        """A phone's photo carries where and when it was taken, and a preview of the uncropped picture."""
+        found = []
+        for p in sorted(exported_files()):
+            if p.startswith("docs/") and p.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+                data = (REPO_ROOT / p).read_bytes()
+                if any(m in data for m in (b"Exif\0\0", b"eXIf", b"EXIF", b"http://ns.adobe.com/xap/")):
+                    found.append(p)
+        self.assertEqual(found, [], "strip the metadata before adding a photo")
+
+
 if __name__ == "__main__":
     unittest.main()
