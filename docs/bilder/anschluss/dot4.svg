@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 430" width="640" height="430" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<rect width="640" height="430" fill="#ffffff"/>
+<rect x="60" y="50" width="430" height="315" rx="14" fill="#1a7f4b" stroke="#116329" stroke-width="2"/>
+<rect x="130" y="90" width="40" height="40" rx="3" fill="#cf222e" stroke="#1f2328"/>
+<text x="150" y="82" font-size="15" fill="#ffffff" text-anchor="middle" font-weight="bold">TM91</text>
+<rect x="380" y="90" width="40" height="40" rx="3" fill="#57606a" stroke="#1f2328"/>
+<text x="400" y="82" font-size="15" fill="#ffffff" text-anchor="middle" font-weight="bold">TM92</text>
+<rect x="130" y="190" width="40" height="40" rx="3" fill="#d4a72c" stroke="#1f2328"/>
+<rect x="380" y="190" width="40" height="40" rx="3" fill="#ffffff" stroke="#1f2328"/>
+<text x="400" y="182" font-size="15" fill="#ffffff" text-anchor="middle" font-weight="bold">TM49</text>
+<rect x="130" y="290" width="40" height="40" rx="3" fill="#d4a72c" stroke="#1f2328"/>
+<rect x="380" y="290" width="40" height="40" rx="3" fill="#2da44e" stroke="#1f2328"/>
+<text x="400" y="282" font-size="15" fill="#ffffff" text-anchor="middle" font-weight="bold">TM48</text>
+<path d="M130 90l40 40M170 90l-40 40" stroke="#ffffff" stroke-width="5"/>
+<text x="150" y="152" font-size="14" fill="#ffffff" text-anchor="middle" font-weight="bold">12 V! cover / abdecken</text>
+<path d="M420 110H525" stroke="#24292f" stroke-width="3" fill="none"/><text x="580" y="110" font-size="20" fill="#1f2328" text-anchor="middle" font-weight="bold">GND</text><text x="580" y="128" font-size="13" fill="#1f2328" text-anchor="middle">black / schwarz</text>
+<path d="M420 210H525" stroke="#8c959f" stroke-width="3" fill="none"/><text x="580" y="210" font-size="20" fill="#1f2328" text-anchor="middle" font-weight="bold">D−</text><text x="580" y="228" font-size="13" fill="#1f2328" text-anchor="middle">white / weiß</text>
+<path d="M420 310H525" stroke="#2da44e" stroke-width="3" fill="none"/><text x="580" y="310" font-size="20" fill="#1f2328" text-anchor="middle" font-weight="bold">D+</text><text x="580" y="328" font-size="13" fill="#1f2328" text-anchor="middle">green / grün</text>
+<text x="320" y="405" font-size="12" fill="#57606a" text-anchor="middle">Schematic, not to scale. Go by the labels on the board. / Skizze, nicht maßstäblich. Es gilt die Beschriftung der Platine.</text>
+</svg>

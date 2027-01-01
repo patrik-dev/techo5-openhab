@@ -41,6 +41,7 @@ The pictures show made-up data.
 | Echo Dot, 2nd gen (2016, `biscuit`, model RS03QR) | TECHO5 Dot v1.0.113 | preview, see [Echo Dot](docs/en/installation.md#echo-dot) |
 | Echo Dot, 3rd gen (2019, `crumpet`, model C78MP8) | TECHO5 Dot v1.0.121 | preview, see [Echo Dot](docs/en/installation.md#echo-dot) |
 | Echo Dot, 3rd gen (2018, `donut`, model D9N29T) | TECHO5 Dot v1.0.121 | the same program, not yet tried on this model |
+| Echo Dot, 4th gen without clock (2020, `brownie`, model B7W64E) | TECHO5 Dot v1.0.121 | preview, see [Echo Dot](docs/en/installation.md#echo-dot) |
 | Echo Dot, 5th gen (2022, `cannoli`, model C2N6L4) | TECHO5 Dot v1.0.113 | preview, see [Echo Dot](docs/en/installation.md#echo-dot) |
 | every other device TECHO5 or TECHO5 Dot supports (Show 5 1st gen, Show 8, Spot, other Dots, ...) | any | not supported |
 

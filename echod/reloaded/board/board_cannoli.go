@@ -1,4 +1,4 @@
-//go:build cannoli
+//go:build cannoli && !brownie
 
 package board
 

@@ -48,7 +48,7 @@ Options for `install` and `update`:
 
 | Option | Meaning |
 |---|---|
-| `--device dot`, `--device dot3`, `--device dot5` | For an Echo Dot, 2nd gen (`dot`), 3rd gen (`dot3`) or 5th gen (`dot5`), see [Echo Dot](#echo-dot). The default is `show`. |
+| `--device dot`, `--device dot3`, `--device dot4`, `--device dot5` | For an Echo Dot, 2nd gen (`dot`), 3rd gen (`dot3`), 4th gen (`dot4`) or 5th gen (`dot5`), see [Echo Dot](#echo-dot). The default is `show`. |
 | `--version v1.2.3` | This release instead of the latest. |
 | `--file reloaded-arm --sums SHA256SUMS` | A file of your own instead of a download, for example one you built (below). Both together; not with `--version`. |
 | `--force` | Install even on a TECHO5 version this release was not tested with (or whose version is unknown). At your own risk. |
@@ -59,11 +59,13 @@ tested or unknown (without `--force`).
 
 ## Echo Dot
 
-reloaded also runs on a 2nd gen (`biscuit`), a 3rd gen (`crumpet` of 2019; `donut` of 2018 not yet tried) and a
-5th gen Echo Dot (`cannoli`) with TECHO5 Dot. Every command takes `--device dot`, `--device dot3` or `--device dot5` there. This is a preview; it differs from the Show:
+reloaded also runs on a 2nd gen (`biscuit`), a 3rd gen (`crumpet` of 2019; `donut` of 2018 not yet tried), a
+4th gen without clock (`brownie`) and a 5th gen Echo Dot (`cannoli`) with TECHO5 Dot. Every command takes `--device dot`, `--device dot3`, `--device dot4` or `--device dot5` there. This is a preview; it differs from the Show:
 
 - There is no screen: the **ring** shows listening, thinking, timers and the volume. Breathing orange means
-  the Gemini key is missing.
+  the Gemini key is missing, or TECHO5 is running in place of reloaded. That happens after three starts in a row
+  without reloaded running for ten minutes in between, for example while trying it out by pulling the plug. Then run
+  `install.py install`; the configuration is kept.
 - The **action button** (the dot) starts listening without the wake word, stops a ringing timer or cancels.
   Held, it makes a new login code for the settings page (valid for 5 minutes, the ring lights up briefly).
   Read the code over SSH: `ssh -i KEY root@HOST cat /run/techo-reloaded/login-code`
@@ -80,6 +82,7 @@ Where the USB pads are: [Devices and their USB connection](devices.md).
 
 To build it yourself: as below, with `go build -tags dot … -o ../dist/reloaded-dot-arm ./cmd/reloaded`,
 for the 3rd gen with `-tags dot,donut … -o ../dist/reloaded-dot3-arm`,
+for the 4th gen with `-tags dot,cannoli,brownie … -o ../dist/reloaded-dot4-arm`,
 for the 5th gen with `-tags dot,cannoli … -o ../dist/reloaded-dot5-arm`.
 
 ## Several devices

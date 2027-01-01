@@ -94,5 +94,30 @@ class Dot3Test(unittest.TestCase):
         self.assertNotIn("swap", dot.labels)
 
 
+class Dot4Test(unittest.TestCase):
+    """--device dot4: the 4th gen Dot's own files; no other Dot takes them."""
+
+    def setUp(self):
+        self.env = Env()
+        self.addCleanup(self.env.close)
+        files = {"reloaded-dot4-arm": BINARY, "compat-dot4.json": b'{"techo5":["v1.0.121"],"board":"brownie"}'}
+        self.env.assets.update(files)
+        self.env.assets["SHA256SUMS"] = sums_for(files)
+
+    def test_install(self):
+        dot = FakeShow(release=b"techo5-brownie v1.0.121 (ec7e97e)\n", has_config=True)
+        code, out, err = run(self.env, dot, "install", "--device", "dot4")
+        self.assertEqual(code, 0, err)
+        self.assertEqual([u.rsplit("/", 1)[1] for u in self.env.fetched],
+                         ["SHA256SUMS", "reloaded-dot4-arm", "compat-dot4.json"])
+        self.assertIn(device.LOGIN_CODE, out)
+
+    def test_other_dot(self):
+        dot = FakeShow(release=DOT_RELEASE, has_config=True)
+        code, _, _ = run(self.env, dot, "install", "--device", "dot4")
+        self.assertEqual(code, 3)
+        self.assertNotIn("swap", dot.labels)
+
+
 if __name__ == "__main__":
     unittest.main()

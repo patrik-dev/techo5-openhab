@@ -10,6 +10,7 @@ liegen die Kontakte auf der Platine. Danach läuft alles über WLAN, auch reload
 | [Echo Show 5, 2. Generation](#echo-show-5-2-generation) (`cronos`) | C76N8S | Buchse |
 | [Echo Dot, 2. Generation](#echo-dot-2-generation) (`biscuit`) | RS03QR | Buchse (Micro-USB) |
 | [Echo Dot, 3. Generation](#echo-dot-3-generation) (`crumpet`, `donut`) | C78MP8, D9N29T | Kontakte unter dem Boden |
+| [Echo Dot, 4. Generation](#echo-dot-4-generation) (`brownie`, ohne Uhr) | B7W64E | Kontakte unter dem Gummifuß |
 | [Echo Dot, 5. Generation](#echo-dot-5-generation) (`cannoli`) | C2N6L4 | Kontakte unter dem Gummifuß |
 
 **Für alle Geräte mit Kontakten gilt:**
@@ -45,6 +46,24 @@ Auf der Platine stehen die Beschriftungen in dieser Lage auf dem Kopf. Ein Foto 
 Projekt [echo-mt8167-installer](https://github.com/Devily0204/echo-mt8167-installer/blob/main/docs/DotBoard.jpeg).
 Die weiteren Schritte unterscheiden sich: [`crumpet`](https://github.com/HuskerMinion/techo5-dot/blob/main/docs/install-crumpet.md) (2019),
 [`donut`](https://github.com/HuskerMinion/techo5-dot/blob/main/docs/install-donut.md) (2018).
+
+## Echo Dot, 4. Generation
+
+Das Modell ohne Uhr. Unter dem Gummifuß sitzen vier Torx-T6-Schrauben, darunter sechs Kontakte.
+
+**TM91 führt 12 V. Berührt er eine der USB-Adern, ist die Platine zerstört.** Decke ihn zuerst ab, zum Beispiel mit
+Nagellack oder Kapton-Band, und miss vor dem ersten Einstecken nach.
+
+| Ader | Kontakt |
+|---|---|
+| D+ (meist grün) | TM48 |
+| D− (meist weiß) | TM49 |
+| Masse (meist schwarz) | TM92 oder TM80 |
+
+![Die sechs Kontakte des Echo Dot 4: TM91 mit 12 V oben links, rechts von oben TM92, TM49 und TM48](../bilder/anschluss/dot4.svg)
+
+Berühre die winzigen Bauteile daneben nicht: Fehlt eines am Verstärker, bleibt der Dot stumm. Prüfe den Ton deshalb
+vorher unter Fire OS. Die weiteren Schritte: [`brownie`](https://github.com/HuskerMinion/techo5-dot/blob/main/docs/install-brownie.md).
 
 ## Echo Dot, 5. Generation
 
